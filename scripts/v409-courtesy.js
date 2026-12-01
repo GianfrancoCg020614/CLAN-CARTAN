@@ -22,6 +22,7 @@
   const field=element('label',label);
   const input=element('input');
   input.type='date';
+  input.required=true;
   input.min=limaDate.format(new Date());
   if(value&&new Date(value)>=new Date(input.min+'T00:00:00-05:00'))input.value=limaDate.format(new Date(value));
   field.append(input);
@@ -83,17 +84,28 @@
     card.className='cc166-card cc409-card';
     card.append(element('h3',businesses.get(service)));
     const mutate=(action,values,message)=>void request({p_action:action,p_service:service,...values},message);
+    const state=element('p');
+    state.className='cc409-state';
+    state.dataset.active=String(target?row.active:row.registration_enabled);
+    card.append(state);
+
     if(target){
-     card.append(element('p',row.active
+     state.textContent=row.active
       ?row.ends_at?'Cortesía hasta el '+format.format(lastDay(row.ends_at)):'Cortesía activa sin vencimiento'
-      :'Sin cortesía activa'));
-     const {field,input}=dateField('Último día de cortesía (opcional)',row.active&&row.ends_at?lastDay(row.ends_at):null);
-     const save=button(row.active?'Cambiar vigencia':'Otorgar cortesía',true);
+      :'Sin cortesía activa';
+     const grant=button(row.active?'Quitar fecha de fin':'Dar sin vencimiento',!row.active);
+     grant.onclick=()=>mutate('grant',{p_until:null},'Cortesía guardada');
+     if(!row.active)card.append(grant);
+     const dates=element('details');
+     dates.append(element('summary',row.active?'Cambiar fecha de fin':'Dar hasta una fecha'));
+     const {field,input}=dateField('Último día de cortesía',row.active&&row.ends_at?lastDay(row.ends_at):null);
+     const save=button('Guardar fecha',true);
      save.onclick=()=>{
-      if(!input.reportValidity())return;
-      mutate('grant',{p_until:endOfLimaDay(input.value)},'Cortesía guardada');
+      if(input.reportValidity())mutate('grant',{p_until:endOfLimaDay(input.value)},'Cortesía guardada');
      };
-     card.append(field,save);
+     dates.append(field,save);
+     if(row.active&&row.ends_at)dates.append(grant);
+     card.append(dates);
      if(row.active){
       const stop=button('Retirar cortesía');
       stop.onclick=()=>{
@@ -102,25 +114,28 @@
       card.append(stop);
      }
     }else{
-     const toggle=button(row.registration_enabled?'Desactivar para nuevos registros':'Activar para nuevos registros',!row.registration_enabled);
+     state.textContent=row.registration_enabled?'Nuevos registros: cortesía activa':'Nuevos registros: requieren pago';
+     const toggle=button(row.registration_enabled?'Desactivar altas gratis':'Activar altas gratis',!row.registration_enabled);
      toggle.onclick=()=>mutate('registration',{p_enabled:!row.registration_enabled},
       row.registration_enabled?'Cortesía desactivada para nuevos registros':'Cortesía activada para nuevos registros');
-     card.append(element('p',row.registration_enabled?'Nuevos registros: cortesía activa':'Nuevos registros: requieren pago'),toggle);
+     card.append(toggle);
      if(Date.parse(row.last_bulk_end)>Date.now()){
-      card.append(element('p','Fin programado para cortesías ya otorgadas · '+format.format(lastDay(row.last_bulk_end))));
+      card.append(element('p','Fin programado · '+format.format(lastDay(row.last_bulk_end))));
      }
      const end=element('details');
-     end.append(element('summary','Finalizar cortesías ya otorgadas'));
-     const {field,input}=dateField('Último día de cortesía (vacío para finalizar ahora)');
-     const finish=button('Confirmar fin de cortesías');
-     finish.onclick=()=>{
-      if(!input.reportValidity())return;
-      const when=input.value?'al terminar el '+format.format(lastDay(endOfLimaDay(input.value))):'ahora';
+     end.append(element('summary','Gestionar cortesías ya otorgadas'));
+     const {field,input}=dateField('Último día de cortesía');
+     const schedule=button('Programar fin',true);
+     const stop=button('Finalizar ahora');
+     function confirmEnd(until){
+      const when=until?'al terminar el '+format.format(lastDay(until)):'ahora';
       if(window.confirm('¿Finalizar '+when+' las cortesías ya otorgadas en '+businesses.get(service)+'? Las vigencias pagadas se conservan.')){
-       mutate('end_existing',{p_until:endOfLimaDay(input.value)},'Fin de cortesías guardado');
+       mutate('end_existing',{p_until:until},'Fin de cortesías guardado');
       }
-     };
-     end.append(element('p','Afecta a quienes ya tienen cortesía en este negocio. El acceso de los próximos registros se controla por separado.'),field,finish);
+     }
+     schedule.onclick=()=>{if(input.reportValidity())confirmEnd(endOfLimaDay(input.value));};
+     stop.onclick=()=>confirmEnd(null);
+     end.append(element('p','Solo afecta a los clientes que ya tienen cortesía.'),field,schedule,stop);
      card.append(end);
     }
     cards.append(card);
