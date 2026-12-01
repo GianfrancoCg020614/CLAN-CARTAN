@@ -28,3 +28,21 @@
 #cc166-panel .cc409-card details[open] > :is(p, label, button) {
   margin-bottom: 10px;
 }
+
+#cc166-panel .cc409-state {
+  width: fit-content;
+  padding: 5px 9px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-alt);
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+#cc166-panel .cc409-state[data-active='true'] {
+  border-color: color-mix(in srgb, var(--ui-good) 45%, var(--ui-line));
+  background: color-mix(in srgb, var(--ui-good) 12%, var(--ui-surface));
+  color: var(--ui-good);
+}
+#cc166-panel .cc409-card details { border-top: 1px solid var(--ui-line); }
+#cc166-panel .cc409-card button { min-height: 44px; }

@@ -75,11 +75,13 @@ with sync_playwright() as playwright:
         cards = page.locator('.cc409-card')
         expect(cards).to_have_count(3)
         cobra = cards.filter(has=page.get_by_role('heading', name='COBRA YA', exact=True))
-        cobra.get_by_role('button', name='Desactivar para nuevos registros').click()
+        cobra.get_by_role('button', name='Desactivar altas gratis').click()
         expect(cobra.get_by_text('Nuevos registros: requieren pago')).to_be_visible()
-        cobra.get_by_text('Finalizar cortesías ya otorgadas').click()
+        cobra.get_by_text('Gestionar cortesías ya otorgadas').click()
+        cobra.get_by_role('button', name='Programar fin').click()
+        assert len(mutations) == 1
         cobra.locator('input[type=date]').fill('2099-12-31')
-        cobra.get_by_role('button', name='Confirmar fin de cortesías').click()
+        cobra.get_by_role('button', name='Programar fin').click()
         expect(page.get_by_text('Fin de cortesías guardado')).to_be_visible()
         assert mutations[-1]['p_until'] == '2100-01-01T05:00:00.000Z'
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
@@ -89,7 +91,7 @@ with sync_playwright() as playwright:
         page.locator('.cc246-user-details > summary').click()
         page.get_by_text('Cortesía por negocio', exact=True).click()
         expect(cards).to_have_count(3)
-        cobra.get_by_role('button', name='Otorgar cortesía').click()
+        cobra.get_by_role('button', name='Dar sin vencimiento').click()
         expect(cobra.get_by_text('Cortesía activa sin vencimiento')).to_be_visible()
         assert mutations[-1]['p_user'] == CUSTOMER
         assert mutations[-1]['p_until'] is None
