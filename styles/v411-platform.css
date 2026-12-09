@@ -124,6 +124,6 @@ html[data-cc-theme] #cc166-panel.cc176-admin .cc394-metric[data-tone] {
   border-color:color-mix(in srgb,var(--v412-tone) 40%,var(--ui-line))!important;
   overflow-wrap:anywhere;
 }
-html[data-cc-theme] #cc166-panel .cc394-metric[data-tone=warning] { --v412-tone:#F59E0B; }
-html[data-cc-theme] #cc166-panel .cc394-metric[data-tone=delivery] { --v412-tone:#7C3AED; }
-html[data-cc-theme] #cc166-panel .cc394-metric[data-tone=wallet] { --v412-tone:#14B8A6; }
+html[data-cc-theme] #cc166-panel.cc176-admin .cc394-metric[data-tone=warning] { --v412-tone:#F59E0B; }
+html[data-cc-theme] #cc166-panel.cc176-admin .cc394-metric[data-tone=delivery] { --v412-tone:#7C3AED; }
+html[data-cc-theme] #cc166-panel.cc176-admin .cc394-metric[data-tone=wallet] { --v412-tone:#14B8A6; }
