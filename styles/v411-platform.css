@@ -65,6 +65,22 @@ html[data-cc-theme] :is(.cy371-table,.mc158table,.ma1612-table,.sb195-table) tbo
   border-top-color:var(--v411-brand)!important;
   box-shadow:inset 0 2px color-mix(in srgb,var(--v411-brand) 35%,transparent), 0 12px 28px #07152a22!important;
 }
+#cy53layer.cy371-layer .cy411-preview {
+  padding:12px;
+  border:1px solid color-mix(in srgb,var(--v411-brand) 45%,var(--ui-line));
+  border-radius:12px;
+  background:color-mix(in srgb,var(--v411-brand) var(--v411-panel-tint),var(--ui-surface));
+  color:var(--ui-text);
+}
+#cy53layer.cy371-layer .cy411-preview p { margin:0 0 7px; color:inherit; }
+#cy53layer.cy371-layer .cy411-preview details {
+  border-color:var(--ui-line);
+  background:var(--ui-surface);
+  color:inherit;
+}
+html[data-cc-theme] #cc166-panel .cc401-wallet-tabs {
+  background:linear-gradient(115deg,color-mix(in srgb,#14B8A6 var(--v411-panel-tint),var(--ui-surface)),var(--ui-surface));
+}
 #cy411-dates {
   margin:8px 0 0;
   padding-inline-start:28px;

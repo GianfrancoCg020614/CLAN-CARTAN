@@ -12,7 +12,7 @@ results=[]
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
  for width in [1920,1366,768,390,320]:
-  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844});pending=[];writes=[];errors=[];loan_payloads=[]
+  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844},locale='es-PE');pending=[];writes=[];errors=[];loan_payloads=[]
   today=datetime.now(timezone.utc).date().isoformat()
   def route(r):
    req=r.request;n=req.url.split('/rest/v1/')[-1].split('?')[0];data=req.post_data_json or {}
@@ -61,6 +61,9 @@ with sync_playwright() as p:
     expect(form.locator('[name=final_due]')).to_have_value('2096-02-29')
     expect(form.locator('#cy411-dates li')).to_have_count(3)
     if width in (1366,390):page.screenshot(path=str(V411/f'prestamo-{width}.png'),animations='disabled')
+    if width==390:
+     form.locator('#cy411-dates li').last.scroll_into_view_if_needed()
+     page.screenshot(path=str(V411/'cronograma-390.png'),animations='disabled')
     form.locator('[type=submit]').click()
     expect(form.get_by_text('Prueba sintética de envío')).to_be_visible()
     assert loan_payloads[-1]['issued_on']=='2095-12-31'
