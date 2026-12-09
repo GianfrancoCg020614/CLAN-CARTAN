@@ -33,13 +33,32 @@
  }
  function lastDay(value){return new Date(Date.parse(value)-1);}
 
+ function accessPreview(name,free){
+  const item=element('li');
+  const state=element('span',free?'Ingreso gratis':'Activación pagada');
+  state.className='cc409-state';
+  state.dataset.active=String(free);
+  item.append(element('strong',name),state);
+  return item;
+ }
+
  function mount(host,{api,target=null}){
   const session=window.CC_V53_SESSION;
   const cards=element('div');
   cards.className='cc409-grid';
   const status=element('p');
   status.setAttribute('role','status');
-  host.append(status,cards);
+  host.append(status);
+  const preview=element('details');
+  preview.className='cc413-preview';
+  const accessList=element('ul');
+  if(!target){
+   preview.hidden=true;
+   preview.append(element('summary','Ver como nuevo usuario'),
+    element('p','Así se muestran los accesos con la configuración guardada.'),accessList);
+   host.append(preview);
+  }
+  host.append(cards);
   let pending=false,attempt=null;
 
   async function request(params,success){
@@ -77,6 +96,12 @@
   }
 
   function draw(rows){
+   if(!target){
+    const entries=rows.map(row=>accessPreview(businesses.get(row.service),row.registration_enabled));
+    entries.push(accessPreview('STREAM BULL’S',false));
+    accessList.replaceChildren(...entries);
+    preview.hidden=false;
+   }
    cards.replaceChildren();
    for(const row of rows){
     const service=row.service;
@@ -116,8 +141,13 @@
     }else{
      state.textContent=row.registration_enabled?'Nuevos registros: cortesía activa':'Nuevos registros: requieren pago';
      const toggle=button(row.registration_enabled?'Desactivar altas gratis':'Activar altas gratis',!row.registration_enabled);
-     toggle.onclick=()=>mutate('registration',{p_enabled:!row.registration_enabled},
-      row.registration_enabled?'Cortesía desactivada para nuevos registros':'Cortesía activada para nuevos registros');
+     toggle.onclick=()=>{
+      const action=row.registration_enabled?'Desactivar':'Activar';
+      if(window.confirm('¿'+action+' el ingreso gratis para nuevos registros en '+businesses.get(service)+'? Las cortesías ya otorgadas mantienen su vigencia.')){
+       mutate('registration',{p_enabled:!row.registration_enabled},
+        row.registration_enabled?'Cortesía desactivada para nuevos registros':'Cortesía activada para nuevos registros');
+      }
+     };
      card.append(toggle);
      if(Date.parse(row.last_bulk_end)>Date.now()){
       card.append(element('p','Fin programado · '+format.format(lastDay(row.last_bulk_end))));
