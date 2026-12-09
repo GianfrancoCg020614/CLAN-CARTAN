@@ -341,7 +341,7 @@ function applyStreamShell(top,role,heading){
   if(!app.hidden)(app.querySelector('.sb389-back,.cc177-back')||top.querySelector('button'))?.focus({preventScroll:true});
  },'cc166-secondary sb389-back cc405-back'),'back'));
  top.append(addPanelIcon(button('Volver a CLAN CARTAN',closeToHome,'cc166-secondary sb389-exit'),'back'));
- const update=button('',()=>void load(),'cc166-secondary');update.setAttribute('aria-label','Actualizar datos');update.append(window.CCIcons?.node('refresh')||'↻');top.append(update);
+ const update=addPanelIcon(button('Actualizar',()=>void load(),'cc166-secondary cc414-refresh'),'refresh');update.setAttribute('aria-label','Actualizar datos');top.append(update);
  if(!app.querySelector('.sb389-scrim')){const scrim=button('',()=>closePanelMenu(),'sb389-scrim');scrim.setAttribute('aria-label','Cerrar menú de STREAM BULL’S');app.append(scrim);}
  sidebar?.toggleAttribute('inert',matchMedia('(max-width:850px)').matches&&!app.classList.contains('sb389-menu-open'));
 }
@@ -1442,19 +1442,19 @@ function streamPriorities(page){
 }
 function streamOperations(page){
  title(page,'STREAM BULL’S · Centro de operaciones',data.admin?'Supervisión de publicaciones y pedidos.':data.super?'Tus publicaciones, compras y entregas.':access('STREAM_BULLS').ok?'Tus cuentas, clientes y compras.':'Explora el catálogo y consulta tus compras.');
- const own=data.orders.filter(o=>o.buyer_id===user),salesRows=data.orders.filter(o=>o.seller_id===user);
+ const own=data.orders.filter(o=>o.buyer_id===user);
  streamPriorities(page);
  const stats=make('div','cc166-stats');
  stats.append(metric(data.admin?'Pedidos consultados':'Mis compras',String(data.admin?data.orders.length:own.length),'blue'));
- if(data.admin||data.super){stats.append(metric('Entregas pendientes',String((data.admin?data.orders:salesRows).filter(o=>o.status==='PAID_AWAITING_DELIVERY').length),'gold'));stats.append(metric(data.admin?'Publicaciones activas consultadas':'Mis publicaciones activas consultadas',String((data.admin?data.products:(data.ownProducts||data.products)).filter(p=>p.status==='ACTIVE'&&(data.admin||p.seller_id===user)).length),'aqua'));}
+ if(data.admin)stats.append(metric('Entregas pendientes',String(data.orders.filter(o=>o.status==='PAID_AWAITING_DELIVERY').length),'gold'));
+ if(data.admin||data.super){stats.append(metric(data.admin?'Publicaciones activas consultadas':'Mis publicaciones activas consultadas',String((data.admin?data.products:(data.ownProducts||data.products)).filter(p=>p.status==='ACTIVE'&&(data.admin||p.seller_id===user)).length),'aqua'));}
  page.append(stats);
- const tools=card('Qué necesitas hacer','Abre la sección correspondiente. Los pedidos y publicaciones se consultan desde el servidor.');
- const actions=make('div','cc166-actions');
- if(!data.admin)actions.append(button('Mis compras',()=>nav('orders'),'cc166-primary'));
- if(data.admin||data.super)actions.append(button(data.admin?'Supervisar pedidos':'Ventas y entregas',()=>nav('sales'),'cc166-primary'));
- if(data.super&&!data.admin)actions.append(button('Mis publicaciones',()=>nav('publish'),'cc166-secondary'));
- actions.append(button(data.admin?'Ver usuarios':'Ver catálogo',()=>nav(data.admin?'admin':'shop'),'cc166-secondary'));
- tools.append(actions);page.append(tools);
+ const tools=make('section','cc166-actions');
+ tools.setAttribute('aria-label','Acciones de STREAM BULL’S');
+ if(!data.admin)tools.append(addPanelIcon(button('Mis compras',()=>nav('orders'),'cc166-primary'),'bag'));
+ if(data.admin)tools.append(addPanelIcon(button('Supervisar pedidos',()=>nav('sales'),'cc166-primary'),'report'));
+ tools.append(addPanelIcon(button(data.admin?'Ver usuarios':'Ver catálogo',()=>nav(data.admin?'admin':'shop'),'cc166-secondary'),data.admin?'people':'store'));
+ page.append(tools);
 }
 function businessPage(page,code){
  if(data.admin){

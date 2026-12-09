@@ -71,7 +71,7 @@
     layer.innerHTML = '<div class="ma1611-wrap"><header class="ma1611-head">'+
       '<button type="button" data-ma388-menu aria-label="Abrir menú" aria-expanded="false">'+uiIcon('menu','☰')+'</button>'+
       '<img class="ma1611-brand-logo" src="assets/logo-alquiler-v304.avif" alt="MI ALQUILER · CLAN CARTAN" width="100" height="68">'+
-      '<button type="button" id="ma1611close" class="ma1611-close">← <span>Volver a<br>CLAN CARTAN</span></button>'+
+      '<button type="button" id="ma1611close" class="ma1611-close" aria-label="Volver a CLAN CARTAN">← <span>Volver a<br>CLAN CARTAN</span></button>'+
       '<label class="ma388-search"><span aria-hidden="true">'+uiIcon('search','⌕')+'</span><input id="ma388search" type="search" placeholder="Buscar inmueble, inquilino, DNI o código…" aria-label="Buscar en MI ALQUILER" autocomplete="off" maxlength="120"></label>'+
       '<button type="button" data-ma388-wallet aria-label="Billetera única CLAN CARTAN">'+uiIcon('wallet','<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h17v14H3V7Zm0 0 13-5 2 5M15 12h7v5h-7v-5Z"/></svg>')+'</button><button type="button" data-ma388-profile aria-label="Abrir perfil">'+uiIcon('profile','<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0M17 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0"/></svg>')+'</button></header>'+
       '<div class="ma388-layout"><button type="button" class="ma388-scrim" data-ma388-menu aria-label="Cerrar menú"></button><aside class="ma388-sidebar"><nav class="ma1611-nav" aria-label="Secciones de Mi Alquiler"></nav><small>MI ALQUILER · V398</small></aside>'+

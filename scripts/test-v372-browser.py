@@ -272,9 +272,9 @@ with sync_playwright() as p:
     print('PASS mobile agenda, WhatsApp preview, popup close and actual PDF download')
 
 
-    page.locator('[data-action="stat:loans"]').click();page.wait_for_selector('#cy371controls [data-action=refresh]')
+    page.locator('[data-action="stat:loans"]').click();page.wait_for_selector('.cc398-theme-bar [data-action=refresh]')
     offline=True
-    page.locator('#cy371controls [data-action=refresh]').click()
+    page.locator('.cc398-theme-bar [data-action=refresh]').click()
     page.wait_for_timeout(500)
     assert page.locator('#cy371status').inner_text()
     offline=False

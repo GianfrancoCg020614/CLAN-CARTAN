@@ -173,9 +173,9 @@ with sync_playwright() as p:
     page.locator('[data-action=close-modal]').click()
     print('PASS mobile 390px, 320px, landscape, drawer and dialogs')
 
-    page.locator('[data-action="stat:loans"]').click();page.wait_for_selector('#cy371controls [data-action=refresh]')
+    page.locator('[data-action="stat:loans"]').click();page.wait_for_selector('.cc398-theme-bar [data-action=refresh]')
     offline=True
-    page.locator('#cy371controls [data-action=refresh]').click()
+    page.locator('.cc398-theme-bar [data-action=refresh]').click()
     page.wait_for_timeout(500)
     assert page.locator('#cy371status').inner_text()
     offline=False
