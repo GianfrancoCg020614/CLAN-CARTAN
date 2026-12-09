@@ -165,3 +165,8 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy415-loan-amounts > [data-tone=bala
   grid-column:1 / -1;
   font-size:1.25rem;
 }
+html[data-cc-theme] #cy53layer.cy371-layer .cy371-dialog :is(details,.cy371-facts:not(.cy415-loan-amounts)>div) {
+  background:var(--ui-alt);
+  border-color:var(--ui-line);
+  color:var(--ui-text);
+}

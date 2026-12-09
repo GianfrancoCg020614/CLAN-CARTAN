@@ -38,7 +38,7 @@ with sync_playwright() as p:
     value={'id':'fixture-loan','client_id':'fixture-client','full_name':'Cliente sintético','status':'ACTIVE',
            'currency':'PEN','principal':'500.00','total_due':'550.00','paid':'100.00','balance':'450.00',
            'monthly_rate':10,'months':1,'issued_on':'2095-12-31','final_due':'2096-01-31',
-           'installments':[],'payments':[],'corrections':[],'extensions':[]}
+           'installments':[{'installment_number':1,'due_on':'2096-01-31','amount':'550.00','paid_total':'100.00'}],'payments':[],'corrections':[],'extensions':[]}
    elif n=='rpc/cy371_mutate':
     if data['p_kind']=='loan':
      loan_payloads.append(data['p_data'])
