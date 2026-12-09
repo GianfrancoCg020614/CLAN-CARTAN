@@ -31,7 +31,7 @@ function set(next,persist=true){
 function ensure(){
  scheduled=false;
  for(const [selector,hostSelector]of [
-  ['#mc158layer','.mc395-toolbar'],['#cy53layer.cy371-layer','.cy371-main'],
+  ['#mc158layer','.mc395-toolbar'],['#cy53layer.cy371-layer','.cc398-theme-bar'],
   ['#ma1611layer.ma388-layer','.ma1612-top,.ma3-header,.ma4-head'],['#cc166-panel','#cc166-top-actions']
  ]){
   const root=document.querySelector(selector);if(!root)continue;

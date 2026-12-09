@@ -69,6 +69,7 @@ with sync_playwright() as p:
     assert loan_payloads[-1]['issued_on']=='2095-12-31'
     page.locator('dialog[open] [data-action=close-modal]').click()
     page.locator('.cy371-tabs [data-action="nav:clients"]').click()
+    expect(page.locator('#cy53layer [data-action=refresh]')).to_have_count(1)
     page.locator('#cy371sort').select_option('name')
     page.locator('.cy371-tabs [data-action="nav:reports"]').click()
     previous=page.locator('[data-action=previous-view]')
@@ -79,7 +80,11 @@ with sync_playwright() as p:
     expect(previous).to_be_hidden()
    elif module=='cochera':
     page.locator('.mc396-tabs [data-view=carts]').click()
+    expect(page.locator('.mc158main [data-action=new]')).to_have_count(1)
     page.locator('#mc158state').select_option('RETIRED')
+    page.locator('.mc396-tabs [data-view=sales]').click()
+    expect(page.locator('.mc158main [data-action=pick-sale]')).to_have_count(1)
+    page.locator('[data-action=previous-section]').click()
     page.locator('.mc396-tabs [data-view=reports]').click()
     expect(page.locator('.mc158main h2')).to_have_text('Reportes')
     previous=page.locator('[data-action=previous-section]')
@@ -136,6 +141,7 @@ with sync_playwright() as p:
    results.append({'module':module,'width':width,'status':'pass'});print('PASS',module,width,flush=True)
   page.locator('.cc167-tab').first.click();page.wait_for_selector('#cc166-panel.sb389-mode');
   if width<=850:page.locator('[data-sb389-menu]').click()
+  expect(page.get_by_label('Actualizar datos',exact=True)).to_have_text('Actualizar')
   page.get_by_role('button',name='Mis compras',exact=True).click()
   assert page.locator('#cc166-nav [aria-label="Mis compras"]').get_attribute('aria-current')=='page'
   assert page.locator('.sb389-exit').is_visible()

@@ -127,3 +127,20 @@ html[data-cc-theme] #cc166-panel.cc176-admin .cc394-metric[data-tone] {
 html[data-cc-theme] #cc166-panel.cc176-admin .cc394-metric[data-tone=warning] { --v412-tone:#F59E0B; }
 html[data-cc-theme] #cc166-panel.cc176-admin .cc394-metric[data-tone=delivery] { --v412-tone:#7C3AED; }
 html[data-cc-theme] #cc166-panel.cc176-admin .cc394-metric[data-tone=wallet] { --v412-tone:#14B8A6; }
+
+/* Shared visual feedback for the public site, business panels and dialogs. */
+html[data-cc-theme] :is(#cc77home,#app,#cc166-panel,#cy53layer,#mc158layer,#ma1611layer,dialog)
+:is(button,a,input,select,textarea,summary):focus-visible {
+  outline: 2px solid var(--ui-text);
+  outline-offset: 2px;
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#cc166-panel.sb389-mode) button.cc414-refresh:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border-color: color-mix(in srgb,var(--ui-good) 55%,var(--ui-line));
+  background: color-mix(in srgb,var(--ui-good) var(--v411-tint),var(--ui-surface));
+  color: var(--ui-good);
+}
