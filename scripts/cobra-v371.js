@@ -330,8 +330,8 @@ async function pickClient(title,onSelect){
 function addMonths(value,months){const d=new Date(value+'T12:00:00'),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+Number(months));d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 const supportedCurrencies=['PEN','USD','EUR','MXN','CLP','COP','ARS','BOB','BRL','UYU','PYG','GBP','CAD','GTQ','CRC','DOP','PAB','VES','NIO','HNL','SVC','CUP','JMD','HTG','TTD','BZD','GYD','SRD','AWG','ANG','BSD','BBD','XCD','CHF','AUD','NZD','JPY','CNY','INR','KRW','ZAR','EGP','MAD','NGN','KES','GHS','AED','SAR','TRY','SEK','NOK','DKK','PLN','CZK','HUF','RON','UAH','RUB','IDR','MYR','SGD','THB','PHP','VND','HKD','TWD','ILS'];
 function loanForm(c){
- const peruToday=()=>tools.todayAt('America/Lima',new Date(Date.now()+clockOffset));
- const start=peruToday();
+ const loanClock=()=>new Date(Date.now()+clockOffset);
+ const start=tools.todayAt('America/Lima',loanClock());
  const dlg=dialog('Nuevo préstamo',`<form class="cy371-form"><p>Cliente: <strong>${esc(c.full_name)}</strong> · ${esc(c.client_code||'')}</p><div class="cy371-form-grid">${field('Capital *','principal','','required min="0.01" max="100000000" step="0.01" inputmode="decimal"','number')}<label>Moneda *<select name="currency">${supportedCurrencies.map(x=>`<option value="${x}" ${x===(portfolioCurrency||'PEN')?'selected':''}>${x}</option>`).join('')}</select></label>${field('Interés mensual (%) *','monthly_rate','10','required min="0" max="100" step="0.01"','number')}${field('Fecha de inicio *','issued_on',start,'required','date')}${field('Plazo en meses *','months','3','required min="1" max="120" step="1"','number')}${field('Fecha de vencimiento final *','final_due',tools.addCalendarMonths(start,3),'required','date')}${field('Número de cuotas *','installments','1','required min="1" max="360" step="1"','number')}</div><div class="cy411-preview"><p id="cy371preview" aria-live="polite"></p><details open><summary>Fechas de las cuotas</summary><ol id="cy411-dates"></ol></details></div><p>Interés simple mensual sobre capital inicial. Las cuotas distribuyen el total. Los cálculos definitivos los valida Supabase.</p>${area('Garantía (opcional)','collateral','',1000)}${area('Observaciones del préstamo','notes','',1000)}${formFooter('Guardar préstamo')}</form>`);
  const f=dlg.querySelector('form');
  const issued=f.elements.issued_on, final=f.elements.final_due;
@@ -345,7 +345,7 @@ function loanForm(c){
   final.setCustomValidity('');
   schedule.replaceChildren();
   if(final.value&&issued.value&&final.value<=issued.value)final.setCustomValidity('El vencimiento debe ser posterior al inicio.');
-  else if(final.value&&final.value<=peruToday())final.setCustomValidity('Indica un vencimiento futuro.');
+  else if(final.value&&final.value<=tools.todayAt('UTC',loanClock()))final.setCustomValidity('Indica un vencimiento futuro.');
   try{
    if(final.validationMessage)throw Error(final.validationMessage);
    const dates=tools.installmentDates(issued.value,final.value,Number(f.elements.installments.value));

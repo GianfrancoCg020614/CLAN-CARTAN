@@ -2,7 +2,7 @@
 
 En **COBRA YA → Nuevo préstamo**, el calendario empieza con la fecha de Lima. Al cambiar el inicio o el plazo, el vencimiento se ajusta al mismo día del mes de destino o al último día de ese mes. El usuario puede editar el vencimiento final. El cronograma se actualiza al modificar las fechas o la cantidad de cuotas y distribuye los días con el mismo redondeo de PostgreSQL.
 
-La RPC existente conserva el control de acceso y la protección contra reintentos. Guarda la fecha en `cy_loans.issued_on`. La ficha y el documento del cronograma muestran la fecha registrada. El vencimiento debe ser futuro y posterior al inicio. La migración cambia funciones y deja intactas las filas existentes. La firma anterior sigue disponible y conserva su fecha predeterminada.
+La RPC existente conserva el control de acceso y la protección contra reintentos. Guarda la fecha en `cy_loans.issued_on`. La ficha y el documento del cronograma muestran la fecha registrada. El vencimiento debe ser futuro según la fecha UTC del servidor y posterior al inicio. La migración cambia funciones y deja intactas las filas existentes. La firma anterior sigue disponible y conserva su fecha predeterminada.
 
 **Apariencia.** Los cuatro negocios tienen acentos propios en fondos, encabezados y controles. La interfaz conserva el tema compartido y el flujo existente de navegación. Las transiciones nuevas respetan la preferencia de movimiento reducido.
 
