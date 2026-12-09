@@ -116,11 +116,12 @@ html[data-cc-theme] #cc166-panel .cc412-priorities {
   color:var(--ui-text);
 }
 html[data-cc-theme] #cc166-panel .cc412-priorities h3 { margin:0; }
-html[data-cc-theme] #cc166-panel .cc394-metric[data-tone] {
+#cc166-panel .cc394-home > .cc394-status:empty { min-height:0; margin:0; }
+html[data-cc-theme] #cc166-panel.cc176-admin .cc394-metric[data-tone] {
   --v412-tone:#2563EB;
   color:var(--ui-text);
-  background:linear-gradient(135deg,color-mix(in srgb,var(--v412-tone) var(--v411-tint),var(--ui-surface)),var(--ui-surface));
-  border-color:color-mix(in srgb,var(--v412-tone) 35%,var(--ui-line));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--v412-tone) var(--v411-tint),var(--ui-surface)),var(--ui-surface))!important;
+  border-color:color-mix(in srgb,var(--v412-tone) 40%,var(--ui-line))!important;
   overflow-wrap:anywhere;
 }
 html[data-cc-theme] #cc166-panel .cc394-metric[data-tone=warning] { --v412-tone:#F59E0B; }
