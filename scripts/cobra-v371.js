@@ -330,10 +330,36 @@ async function pickClient(title,onSelect){
 function addMonths(value,months){const d=new Date(value+'T12:00:00'),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+Number(months));d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 const supportedCurrencies=['PEN','USD','EUR','MXN','CLP','COP','ARS','BOB','BRL','UYU','PYG','GBP','CAD','GTQ','CRC','DOP','PAB','VES','NIO','HNL','SVC','CUP','JMD','HTG','TTD','BZD','GYD','SRD','AWG','ANG','BSD','BBD','XCD','CHF','AUD','NZD','JPY','CNY','INR','KRW','ZAR','EGP','MAD','NGN','KES','GHS','AED','SAR','TRY','SEK','NOK','DKK','PLN','CZK','HUF','RON','UAH','RUB','IDR','MYR','SGD','THB','PHP','VND','HKD','TWD','ILS'];
 function loanForm(c){
- const dlg=dialog('Nuevo préstamo',`<form class="cy371-form"><p>Cliente: <strong>${esc(c.full_name)}</strong> · ${esc(c.client_code||'')}</p><div class="cy371-form-grid">${field('Capital *','principal','','required min="0.01" max="100000000" step="0.01" inputmode="decimal"','number')}<label>Moneda *<select name="currency">${supportedCurrencies.map(x=>`<option value="${x}" ${x===(portfolioCurrency||'PEN')?'selected':''}>${x}</option>`).join('')}</select></label>${field('Interés mensual (%) *','monthly_rate','10','required min="0" max="100" step="0.01"','number')}${field('Plazo en meses *','months','3','required min="1" max="120" step="1"','number')}${field('Fecha de vencimiento final *','final_due',addMonths(today(),3),'required','date')}${field('Número de cuotas *','installments','1','required min="1" max="360" step="1"','number')}</div><p id="cy371preview" class="cy371-preview"></p><p>Interés simple mensual sobre capital inicial. Las cuotas distribuyen el total. Los cálculos definitivos los valida Supabase.</p>${area('Garantía (opcional)','collateral','',1000)}${area('Observaciones del préstamo','notes','',1000)}${formFooter('Guardar préstamo')}</form>`);
- const f=dlg.querySelector('form');f.elements.months.oninput=()=>{f.elements.final_due.value=addMonths(today(),f.elements.months.value||1);};
- const update=()=>{try{const cents=decimal(f.elements.principal.value||'0'),rate=decimal(f.elements.monthly_rate.value||'0'),months=BigInt(f.elements.months.value||1);const interest=(cents*rate*months+5000n)/10000n;$('cy371preview').textContent='Total estimado: '+money(tools.major(cents+interest),f.elements.currency.value);}catch{$('cy371preview').textContent='Completa los importes para ver el total estimado.';}};
- f.addEventListener('input',update);update();bindForm(dlg,'loan',d=>({...Object.fromEntries(d),client_id:c.id}),id=>loanDetail(id));
+ const peruToday=()=>tools.todayAt('America/Lima',new Date(Date.now()+clockOffset));
+ const start=peruToday();
+ const dlg=dialog('Nuevo préstamo',`<form class="cy371-form"><p>Cliente: <strong>${esc(c.full_name)}</strong> · ${esc(c.client_code||'')}</p><div class="cy371-form-grid">${field('Capital *','principal','','required min="0.01" max="100000000" step="0.01" inputmode="decimal"','number')}<label>Moneda *<select name="currency">${supportedCurrencies.map(x=>`<option value="${x}" ${x===(portfolioCurrency||'PEN')?'selected':''}>${x}</option>`).join('')}</select></label>${field('Interés mensual (%) *','monthly_rate','10','required min="0" max="100" step="0.01"','number')}${field('Fecha de inicio *','issued_on',start,'required','date')}${field('Plazo en meses *','months','3','required min="1" max="120" step="1"','number')}${field('Fecha de vencimiento final *','final_due',tools.addCalendarMonths(start,3),'required','date')}${field('Número de cuotas *','installments','1','required min="1" max="360" step="1"','number')}</div><div class="cy371-preview"><p id="cy371preview" aria-live="polite"></p><details open><summary>Fechas de las cuotas</summary><ol id="cy411-dates"></ol></details></div><p>Interés simple mensual sobre capital inicial. Las cuotas distribuyen el total. Los cálculos definitivos los valida Supabase.</p>${area('Garantía (opcional)','collateral','',1000)}${area('Observaciones del préstamo','notes','',1000)}${formFooter('Guardar préstamo')}</form>`);
+ const f=dlg.querySelector('form');
+ const issued=f.elements.issued_on, final=f.elements.final_due;
+ const schedule=dlg.querySelector('#cy411-dates'), preview=dlg.querySelector('#cy371preview');
+ function update(event){
+  if(event?.target===issued||event?.target===f.elements.months){
+   const term=Number(f.elements.months.value);
+   try{final.value=issued.value&&Number.isInteger(term)&&term>=1&&term<=120?tools.addCalendarMonths(issued.value,term):'';}
+   catch{final.value='';}
+  }
+  final.setCustomValidity('');
+  schedule.replaceChildren();
+  if(final.value&&issued.value&&final.value<=issued.value)final.setCustomValidity('El vencimiento debe ser posterior al inicio.');
+  else if(final.value&&final.value<=peruToday())final.setCustomValidity('Indica un vencimiento futuro.');
+  try{
+   if(final.validationMessage)throw Error(final.validationMessage);
+   const dates=tools.installmentDates(issued.value,final.value,Number(f.elements.installments.value));
+   const cents=decimal(f.elements.principal.value||'0'), rate=decimal(f.elements.monthly_rate.value||'0');
+   const interest=(cents*rate*BigInt(f.elements.months.value||1)+5000n)/10000n;
+   preview.textContent='Total estimado: '+money(tools.major(cents+interest),f.elements.currency.value);
+   schedule.replaceChildren(...dates.map(value=>{
+    const item=document.createElement('li');item.textContent=date(value);return item;
+   }));
+  }catch(error){preview.textContent=error.message||'Revisa los datos del préstamo.';}
+ }
+ f.addEventListener('input',update);
+ update();
+ bindForm(dlg,'loan',d=>({...Object.fromEntries(d),client_id:c.id}),id=>loanDetail(id));
 }
 function decimal(value){if(!/^\d+(\.\d{1,2})?$/.test(String(value)))throw Error('Usa como máximo dos decimales.');const [a,b='']=String(value).split('.');return BigInt(a)*100n+BigInt((b+'00').slice(0,2));}
 async function paymentPicker(c){
@@ -405,7 +431,7 @@ async function printReceipt(id){
  try{const r=await api('cy372_receipt',{p_payment:id,p_timezone:timeZone}),lines=tools.receiptLines(r);popup.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>COBRA YA · Abono ${esc(r.id)}</title><style>body{font:15px system-ui;margin:32px;color:#15102d}img{width:100px}dl div{padding:9px 0;border-bottom:1px solid #ddd}dt{font-size:12px;color:#555}dd{margin:4px 0;overflow-wrap:anywhere}</style><img src="${esc(location.origin)}/assets/logo-cobraya-v304.avif" alt="CobraYa! CLAN CARTAN"><h1>🐍 COBRA YA!</h1><h2>Comprobante interno de abono</h2><dl>${lines.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p>No constituye un comprobante tributario autorizado. El saldo corresponde al momento de la consulta.</p><strong>www.ClanCartan.com</strong></html>`);popup.document.close();popup.focus();popup.print();}catch(e){popup.close();throw e;}
 }
 
-function printCurrent(){if(!currentLoan)return;const l=currentLoan,w=window.open('','_blank','width=900,height=700');if(!w){status('Permite ventanas emergentes para imprimir.',true);return;}w.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>${esc(code(l))} · COBRA YA</title><style>body{font:14px system-ui;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style><h1>COBRA YA · CLAN CARTAN</h1><h2>${esc(code(l))} · ${esc(l.full_name)}</h2><p>Capital: ${esc(money(l.principal,l.currency))} · Total: ${esc(money(l.total_due,l.currency))} · Pendiente: ${esc(money(l.balance,l.currency))}</p><h3>Cronograma</h3><table><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</table><h3>Historial de abonos</h3>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · ${esc(money(p.amount,l.currency))} · ${esc(p.payment_method||'')} · ${esc(p.memo||'')}</p>`).join('')||'<p>Sin abonos.</p>'}</html>`);w.document.close();w.focus();setTimeout(()=>w.print(),350);}
+function printCurrent(){if(!currentLoan)return;const l=currentLoan,w=window.open('','_blank','width=900,height=700');if(!w){status('Permite ventanas emergentes para imprimir.',true);return;}w.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>${esc(code(l))} · COBRA YA</title><style>body{font:14px system-ui;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style><h1>COBRA YA · CLAN CARTAN</h1><h2>${esc(code(l))} · ${esc(l.full_name)}</h2><p>Capital: ${esc(money(l.principal,l.currency))} · Total: ${esc(money(l.total_due,l.currency))} · Pendiente: ${esc(money(l.balance,l.currency))}</p><p>Inicio: ${esc(date(l.issued_on))} · Vencimiento: ${esc(date(l.final_due))}</p><h3>Cronograma</h3><table><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</table><h3>Historial de abonos</h3>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · ${esc(money(p.amount,l.currency))} · ${esc(p.payment_method||'')} · ${esc(p.memo||'')}</p>`).join('')||'<p>Sin abonos.</p>'}</html>`);w.document.close();w.focus();setTimeout(()=>w.print(),350);}
 async function handle(e){
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const [action,a,c,d]=b.dataset.action.split(':');
  try{

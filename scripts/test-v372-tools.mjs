@@ -9,3 +9,10 @@ const instant=new Date('2026-11-14T01:00:00Z');assert.equal(t.todayAt('America/L
 assert.equal(t.whatsappLink('123','texto'),null);assert.ok(t.whatsappLink('+51 999 111 222',today).startsWith('https://wa.me/51999111222?text='));
 const receipt={id:'operation-fixture',loan_id:loan.id,loan_code:loan.loan_code,full_name:loan.full_name,currency:'PEN',amount:'50.00',paid_on:'2026-11-13',current_balance:'150.00',balance_as_of:'2026-11-13T18:00:00Z',internal_receipt:true,status:'Registrado'};assert.match(t.receiptMessage(receipt),/Saldo actual al consultar/);assert.match(t.receiptMessage(receipt),/no es comprobante tributario/);assert.ok(t.receiptMessage(receipt).endsWith('www.ClanCartan.com'));assert.throws(()=>t.receiptMessage({...receipt,amount:undefined}));
 console.log('PASS V372 messages: exact decimal amounts, dates/timezones, paid/overdue distinctions, privacy, missing-data refusal and receipt wording.');
+assert.equal(t.addCalendarMonths('2028-01-31',1),'2028-02-29');
+assert.equal(t.addCalendarMonths('2027-01-31',1),'2027-02-28');
+assert.equal(t.addCalendarMonths('2095-12-31',2),'2096-02-29');
+assert.deepEqual(Array.from(t.installmentDates('2095-12-31','2096-02-29',3)),['2096-01-20','2096-02-09','2096-02-29']);
+assert.throws(()=>t.installmentDates('2096-02-29','2096-02-28',3));
+assert.throws(()=>t.installmentDates('2095-12-31','2096-02-29',361));
+console.log('PASS V411: calendario sin zona horaria, fin de mes, año bisiesto y distribución de fechas');

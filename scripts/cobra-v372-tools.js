@@ -9,6 +9,20 @@ const date=v=>iso(v).split('-').reverse().join('/');
 function todayAt(zone,now=new Date()){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);const get=t=>parts.find(p=>p.type===t).value;return `${get('year')}-${get('month')}-${get('day')}`;}
 function addDays(v,n){const d=new Date(iso(v)+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 const loanCode=l=>l.loan_code||l.id;
+function addCalendarMonths(value, months){
+ const d=new Date(iso(value)+'T12:00:00Z');
+ const day=d.getUTCDate();
+ d.setUTCDate(1);
+ d.setUTCMonth(d.getUTCMonth()+months+1,0);
+ d.setUTCDate(Math.min(day,d.getUTCDate()));
+ return iso(d.toISOString().slice(0,10));
+}
+function installmentDates(start,end,count){
+ const from=iso(start),to=iso(end);
+ const days=(Date.parse(to)-Date.parse(from))/86400000;
+ if(days<=0||!Number.isInteger(count)||count<1||count>360)throw Error('Revisa las fechas y el número de cuotas.');
+ return Array.from({length:count},(_,index)=>addDays(from,Math.round(days*(index+1)/count)));
+}
 function verifyLoan(l){
  if(!l?.id||!l.full_name||!loanCode(l)||!Array.isArray(l.installments)||!l.installments.length||l.status==='CANCELLED')throw Error('No se puede verificar el préstamo.');
  let total=0n,paid=0n;for(const i of l.installments){iso(i.due_on);const a=minor(i.amount),p=minor(i.paid_total);if(p>a)throw Error('El cronograma requiere revisión.');total+=a;paid+=p;}
@@ -51,5 +65,5 @@ async function receiptPdf(r){
  c.fillStyle='#625971';c.font='23px sans-serif';y=Math.max(y+25,1390);wrap('Comprobante interno: no constituye un comprobante tributario autorizado. El saldo indicado corresponde al momento de la consulta, no a un saldo histórico reconstruido.',70,1050,32);y+=25;c.fillStyle='#6331a8';c.font='bold 30px sans-serif';wrap('www.ClanCartan.com',70,1050,36);
  const bytes=Uint8Array.from(atob(canvas.toDataURL('image/jpeg',0.95).split(',')[1]),v=>v.charCodeAt(0));return jpegPdf(bytes,canvas.width,canvas.height);
 }
-window.Cobra372=Object.freeze({minor,major,amount,iso,date,todayAt,addDays,verifyLoan,reminder,receiptLines,receiptMessage,whatsappLink,receiptPdf});
+window.Cobra372=Object.freeze({minor,major,amount,iso,date,todayAt,addDays,addCalendarMonths,installmentDates,verifyLoan,reminder,receiptLines,receiptMessage,whatsappLink,receiptPdf});
 })();

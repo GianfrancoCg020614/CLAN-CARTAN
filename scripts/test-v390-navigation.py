@@ -2,15 +2,17 @@
 import json,shutil
 from pathlib import Path
 from datetime import datetime,timezone
+from zoneinfo import ZoneInfo
 from playwright.sync_api import expect,sync_playwright
 OUT=Path('artifacts/v390');OUT.mkdir(parents=True,exist_ok=True)
 Path('artifacts/v403').mkdir(parents=True,exist_ok=True)
 BACK=Path('artifacts/v405');BACK.mkdir(parents=True,exist_ok=True)
+V411=Path('artifacts/v411');V411.mkdir(parents=True,exist_ok=True)
 results=[]
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
- for width in [1366,390,320]:
-  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844});pending=[];writes=[];errors=[]
+ for width in [1920,1366,768,390,320]:
+  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844});pending=[];writes=[];errors=[];loan_payloads=[]
   today=datetime.now(timezone.utc).date().isoformat()
   def route(r):
    req=r.request;n=req.url.split('/rest/v1/')[-1].split('?')[0];data=req.post_data_json or {}
@@ -30,7 +32,12 @@ with sync_playwright() as p:
    elif n=='rpc/cy371_access':value={'allowed':True,'admin':False,'expires_at':'2099-12-31'}
    elif n in ['rpc/cy371_dashboard','rpc/cy372_dashboard']:value={'portfolios':[],'currencies':[],'clients':0,'active':0,'today':0,'tomorrow':0,'late':0,'soon':0,'paid':0,'attention':0,'local_date':today,'timezone':'UTC','verified_at':datetime.now(timezone.utc).isoformat()}
    elif n=='rpc/cy371_list':value={'rows':[],'total':0}
-   elif n=='rpc/cy371_mutate':writes.append(data);pending.append(r);return
+   elif n=='rpc/cy371_search':value=[{'kind':'client','id':'fixture-client','full_name':'Cliente sintético'}]
+   elif n=='rpc/cy371_mutate':
+    if data['p_kind']=='loan':
+     loan_payloads.append(data['p_data'])
+     return r.fulfill(status=422,json={'message':'Prueba sintética de envío'})
+    writes.append(data);pending.append(r);return
    r.fulfill(json=value)
   c.route('**/rest/v1/**',route);c.route('**/functions/v1/**',lambda r:r.fulfill(json={}))
   page=c.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto('http://127.0.0.1:8000/',wait_until='domcontentloaded');page.wait_for_function('window.cc166ReturnToBusinesses&&window.cy53&&window.mc158Open&&window.ma1611MiAlquiler')
@@ -42,6 +49,22 @@ with sync_playwright() as p:
    ('alquiler','ma1611MiAlquiler.open()','#ma1611layer','#ma1611close','#ma1612dialog','[data-ma-action=new-property]')]:
    page.evaluate(opener);page.locator(layer+' '+new).first.wait_for();page.locator(layer+' '+new).first.click();page.locator(modal).wait_for();page.keyboard.press('Escape');assert page.locator(modal).count()==0;assert page.locator(layer).is_visible()
    if module=='cobra':
+    page.locator('[data-action=new-loan]').first.click()
+    page.locator('#cy371pickClient').fill('Cliente')
+    page.locator('#cy371pickResults button').first.click()
+    form=page.locator('dialog[open] form')
+    expect(form.locator('[name=issued_on]')).to_have_value(datetime.now(ZoneInfo('America/Lima')).date().isoformat())
+    form.locator('[name=issued_on]').fill('2095-12-31')
+    form.locator('[name=months]').fill('2')
+    form.locator('[name=installments]').fill('3')
+    form.locator('[name=principal]').fill('100')
+    expect(form.locator('[name=final_due]')).to_have_value('2096-02-29')
+    expect(form.locator('#cy411-dates li')).to_have_count(3)
+    if width in (1366,390):page.screenshot(path=str(V411/f'prestamo-{width}.png'),animations='disabled')
+    form.locator('[type=submit]').click()
+    expect(form.get_by_text('Prueba sintética de envío')).to_be_visible()
+    assert loan_payloads[-1]['issued_on']=='2095-12-31'
+    page.locator('dialog[open] [data-action=close-modal]').click()
     page.locator('.cy371-tabs [data-action="nav:clients"]').click()
     page.locator('#cy371sort').select_option('name')
     page.locator('.cy371-tabs [data-action="nav:reports"]').click()
@@ -91,6 +114,7 @@ with sync_playwright() as p:
     colours=page.locator(layer+' '+stats).evaluate_all("ns=>ns.map(n=>getComputedStyle(n).backgroundImage)")
     assert len(set(colours))>=3,(module,theme,colours)
     page.screenshot(path='artifacts/v403/'+module+'-'+str(width)+'-'+theme+'.png')
+    if width==390:page.screenshot(path=str(V411/f'{module}-{theme}-{width}.png'),animations='disabled')
     if module=='cobra':
      page.locator(layer).evaluate('(n)=>n.scrollTop=95');page.wait_for_timeout(100)
      assert page.locator('.cy371-search label').evaluate("n=>{const r=n.getBoundingClientRect();return !!document.elementFromPoint(r.right-20,r.top+r.height/2)?.closest('.cy371-header')}")
@@ -119,7 +143,9 @@ with sync_playwright() as p:
   previous.click()
   assert page.locator('#cc166-nav [aria-label="Mis compras"]').get_attribute('aria-current')=='false'
   for theme in ['light','dark']:
-   page.evaluate('(v)=>CCTheme.set(v)',theme);page.wait_for_timeout(350);assert page.locator('#cc166-panel [data-cc-theme-toggle]').count()==1;page.screenshot(path='artifacts/v398/stream-'+str(width)+'-'+theme+'.png')
+   page.evaluate('(v)=>CCTheme.set(v)',theme);page.wait_for_timeout(350)
+   if width==390:page.screenshot(path=str(V411/f'stream-{theme}-{width}.png'),animations='disabled')
+   assert page.locator('#cc166-panel [data-cc-theme-toggle]').count()==1;page.screenshot(path='artifacts/v398/stream-'+str(width)+'-'+theme+'.png')
   page.locator('.sb389-exit').click();assert page.locator('#cc166-panel').is_hidden();assert page.locator('#cc77home').is_visible();assert not errors,errors;assert len(writes)==1
   results.append({'module':'stream','width':width,'status':'pass'});c.close()
  # The actual mobile cart detail must survive a secondary form and preserve its DOM/scroll.

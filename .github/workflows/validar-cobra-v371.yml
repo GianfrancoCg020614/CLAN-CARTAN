@@ -55,6 +55,9 @@ jobs:
           docker cp scripts/check-v372-database.sql "$V371_PG_CONTAINER":/tmp/v372-tests.sql
           docker exec "$V371_PG_CONTAINER" psql -U postgres -d v371release -v ON_ERROR_STOP=1 -f /tmp/v372.sql -f /tmp/rls.sql -f /tmp/v372-tests.sql
           python3 scripts/test-v371-concurrency.py
+          docker cp supabase/migrations/*_cobra_loan_start_v411.sql "$V371_PG_CONTAINER":/tmp/v411.sql
+          docker cp scripts/check-v411-loan-start.sql "$V371_PG_CONTAINER":/tmp/v411-tests.sql
+          docker exec "$V371_PG_CONTAINER" psql -U postgres -d v371release -v ON_ERROR_STOP=1 -f /tmp/v411.sql -f /tmp/v411-tests.sql
       - name: Probar interfaz, agenda, abonos, WhatsApp y PDF sin producción
         env:
           V371_PG_CONTAINER: ${{ job.services.postgres.id }}
