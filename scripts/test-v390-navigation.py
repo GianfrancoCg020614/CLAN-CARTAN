@@ -1,5 +1,5 @@
 """Actual local index, synthetic API data; no real credentials, payments or messages."""
-import json,shutil
+import json,re,shutil
 from pathlib import Path
 from datetime import datetime,timezone
 from zoneinfo import ZoneInfo
@@ -32,7 +32,13 @@ with sync_playwright() as p:
    elif n=='rpc/cy371_access':value={'allowed':True,'admin':False,'expires_at':'2099-12-31'}
    elif n in ['rpc/cy371_dashboard','rpc/cy372_dashboard']:value={'portfolios':[],'currencies':[],'clients':0,'active':0,'today':0,'tomorrow':0,'late':0,'soon':0,'paid':0,'attention':0,'local_date':today,'timezone':'UTC','verified_at':datetime.now(timezone.utc).isoformat()}
    elif n=='rpc/cy371_list':value={'rows':[],'total':0}
-   elif n=='rpc/cy371_search':value=[{'kind':'client','id':'fixture-client','full_name':'Cliente sintético'}]
+   elif n=='rpc/cy371_search':
+    value=[{'kind':'loan','id':'fixture-loan','full_name':'Préstamo sintético'}] if 'Prueba ficha' in str(data) else [{'kind':'client','id':'fixture-client','full_name':'Cliente sintético'}]
+   elif n=='rpc/cy371_loan':
+    value={'id':'fixture-loan','client_id':'fixture-client','full_name':'Cliente sintético','status':'ACTIVE',
+           'currency':'PEN','principal':'500.00','total_due':'550.00','paid':'100.00','balance':'450.00',
+           'monthly_rate':10,'months':1,'issued_on':'2095-12-31','final_due':'2096-01-31',
+           'installments':[],'payments':[],'corrections':[],'extensions':[]}
    elif n=='rpc/cy371_mutate':
     if data['p_kind']=='loan':
      loan_payloads.append(data['p_data'])
@@ -49,6 +55,18 @@ with sync_playwright() as p:
    ('alquiler','ma1611MiAlquiler.open()','#ma1611layer','#ma1611close','#ma1612dialog','[data-ma-action=new-property]')]:
    page.evaluate(opener);page.locator(layer+' '+new).first.wait_for();page.locator(layer+' '+new).first.click();page.locator(modal).wait_for();page.keyboard.press('Escape');assert page.locator(modal).count()==0;assert page.locator(layer).is_visible()
    if module=='cobra':
+    page.locator(new).first.click()
+    assert page.locator('dialog [name=full_name]').evaluate("(el)=>getComputedStyle(el.closest('label')).gridColumnEnd==='-1'")
+    if width==390: page.screenshot(path=str(V411/'cliente-v415.png'),animations='disabled')
+    page.keyboard.press('Escape')
+    page.locator('#cy371search').fill('Prueba ficha')
+    page.locator('#cy371results button').first.click()
+    amounts=page.locator('.cy415-loan-amounts')
+    expect(amounts.locator('[data-tone=interest] dd')).to_have_text(re.compile(r'50\.00'))
+    expect(amounts.locator('[data-tone=balance] dd')).to_have_text(re.compile(r'450\.00'))
+    if width==390: page.screenshot(path=str(V411/'ficha-v415.png'),animations='disabled')
+    page.keyboard.press('Escape')
+    page.locator('#cy371search').fill('')
     page.locator('[data-action=new-loan]').first.click()
     page.locator('#cy371pickClient').fill('Cliente')
     page.locator('#cy371pickResults button').first.click()

@@ -41,16 +41,19 @@ function load(){
   const script=document.createElement('script');
   script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
   script.async=true;script.defer=true;
-  script.onload=resolve;script.onerror=()=>{loading=null;reject(Error('Turnstile no disponible'));};
+  const fail=()=>{clearTimeout(timeout);script.remove();reject(Error('Turnstile no disponible'));};
+  const timeout=setTimeout(fail,12000);
+  script.onload=()=>{clearTimeout(timeout);if(window.turnstile?.render)resolve();else fail();};
+  script.onerror=fail;
   document.head.append(script);
- });return loading;
+ }).catch(error=>{loading=null;throw error;});return loading;
 }
 function mount(){
  const dest=destination();if(!dest?.anchor||widgets.has(dest.key))return;
  const wrap=document.createElement('div');wrap.className='cc305-captcha';
  wrap.id=dest.key==='auth'?'cc123turnstile':'cc123turnstile-recovery';
  wrap.setAttribute('aria-label','Verificación de seguridad Cloudflare');
- const note=document.createElement('small');note.className='cc305-captcha-note';note.textContent='Verificación de seguridad';
+ const note=document.createElement('small');note.className='cc305-captcha-note';note.textContent='Cargando verificación de seguridad…';
  const target=document.createElement('div');wrap.append(note,target);dest.anchor.before(wrap);
  const widget={id:undefined,token:'',used:false,issuedAt:0,wrap};widgets.set(dest.key,widget);
  load().then(()=>{
@@ -72,6 +75,12 @@ function init(){
   const box=document.getElementById(id);if(box)new MutationObserver(mount).observe(box,{attributes:true,attributeFilter:['style','hidden']});
  }
  document.getElementById('cc86-forgot')?.addEventListener('click',()=>queueMicrotask(mount));
+ for(const control of document.querySelectorAll('#cc77home button, #cc77home a')){
+  if(!/cc77Auth\(/.test(control.getAttribute('onclick')||''))continue;
+  const warm=()=>void load().catch(()=>{});
+  control.addEventListener('pointerenter',warm,{once:true});
+  control.addEventListener('focus',warm,{once:true});
+ }
  mount();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
