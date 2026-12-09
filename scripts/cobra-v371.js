@@ -291,6 +291,11 @@ function clientForm(c=null){
  bindForm(dlg,c?'edit_client':'client',f=>{const data=Object.fromEntries(f);data.phone=data.phone.trim()? '+'+data.phone.replace(/\D/g,''):'';data.alternate_phones=data.alternate_phones.split(',').map(v=>v.replace(/\D/g,'')).filter(Boolean).map(v=>'+'+v);data.search_references=data.search_references.split('\n').map(v=>v.trim()).filter(Boolean);if(c)data.id=c.id;return data;},id=>clientDetail(id));
  // Reuse the existing authorized API Perú function; manual entry remains available.
  const form=dlg.querySelector('form'),documentInput=form.elements.document_number,nameInput=form.elements.full_name,verify=document.createElement('button');
+ const documentField=documentInput.closest('label');
+ const nameField=nameInput.closest('label');
+ nameField.classList.add('cy415-full-field');
+ documentField.classList.add('cy415-full-field');
+ verify.className='cc166-secondary';
  verify.type='button';verify.textContent='Consultar DNI · API Perú';
  documentInput.closest('label').append(verify);
  const hint=document.createElement('small');hint.textContent='Al completar 8 dígitos se consultarán los nombres y apellidos. Los demás datos se registran manualmente.';documentInput.closest('label').append(hint);
@@ -381,10 +386,21 @@ async function clientDetail(id,tab='general',offset=0){
  if(data.total>offset+15)$('cy371dossierBody').insertAdjacentHTML('beforeend',button('Ver más','client-page:'+id+':'+tab+':'+(offset+15)));
 }
 let currentLoan=null;
+function loanAmounts(loan){
+ const interest=decimal(loan.total_due)-decimal(loan.principal);
+ return [
+  ['Capital',loan.principal,'capital'],
+  ['Interés pactado',(interest<0n?'-':'')+tools.major(interest<0n?-interest:interest),'interest'],
+  ['Total pactado',loan.total_due,'total'],
+  ['Abonos registrados',loan.paid,'paid'],
+  [loan.status==='CANCELLED'?'Saldo registrado':'Total por cancelar',loan.balance,'balance']
+ ].map(([label,amount,tone])=>[label,money(amount,loan.currency),tone]);
+}
 async function loanDetail(id){
  const l=await api('cy371_loan',{p_id:id});currentLoan=l;
  const active=l.status==='ACTIVE'&&decimal(l.balance)>0n;
- dialog('Préstamo '+code(l),`<div class="cy371-loan-heading"><h3>${esc(l.full_name)}</h3><span>${esc(l.status==='CANCELLED'?'Cancelado':decimal(l.balance)===0n?'Pagado':l.status==='CLOSED'?'Finalizado':'Activo')}</span></div><dl class="cy371-facts">${[['Capital',money(l.principal,l.currency)],['Total pactado',money(l.total_due,l.currency)],['Abonos',money(l.paid,l.currency)],['Saldo pendiente',money(l.balance,l.currency)],['Interés mensual',l.monthly_rate+'%'],['Plazo',l.months+' meses'],['Inicio',date(l.issued_on)],['Vencimiento',date(l.final_due)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+ dialog('Préstamo '+code(l),`<div class="cy371-loan-heading"><h3>${esc(l.full_name)}</h3><span>${esc(l.status==='CANCELLED'?'Cancelado':decimal(l.balance)===0n?'Pagado':l.status==='CLOSED'?'Finalizado':'Activo')}</span></div><dl class="cy371-facts cy415-loan-amounts">${loanAmounts(l).map(([label,value,tone])=>`<div data-tone="${tone}"><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+ <dl class="cy371-facts">${[['Interés mensual',l.monthly_rate+'%'],['Plazo',l.months+' meses'],['Cuotas',l.installments.length],['Moneda',l.currency],['Inicio',date(l.issued_on)],['Vencimiento',date(l.final_due)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
  <div class="cy371-detail-actions">${active?button('Registrar abono','payment:'+id,'green'):''}${button('Ficha del cliente','client:'+l.client_id)}${button('Imprimir / guardar PDF','print')}${button('Acciones','actions:'+id)}</div>
  <details open><summary>Cronograma de pagos</summary><div class="cy371-modal-table"><table><thead><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr></thead><tbody>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</tbody></table></div></details>
  <details><summary>Pagos y abonos (${l.payments.length})</summary>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · <strong>${esc(money(p.amount,l.currency))}</strong> · ${esc(p.payment_method||'No indicado')}<br>${esc(p.memo||'')} ${button('Comprobante','receipt:'+p.id)}</p>`).join('')||'<p>Sin abonos registrados.</p>'}</details>
@@ -431,7 +447,7 @@ async function printReceipt(id){
  try{const r=await api('cy372_receipt',{p_payment:id,p_timezone:timeZone}),lines=tools.receiptLines(r);popup.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>COBRA YA · Abono ${esc(r.id)}</title><style>body{font:15px system-ui;margin:32px;color:#15102d}img{width:100px}dl div{padding:9px 0;border-bottom:1px solid #ddd}dt{font-size:12px;color:#555}dd{margin:4px 0;overflow-wrap:anywhere}</style><img src="${esc(location.origin)}/assets/logo-cobraya-v304.avif" alt="CobraYa! CLAN CARTAN"><h1>🐍 COBRA YA!</h1><h2>Comprobante interno de abono</h2><dl>${lines.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p>No constituye un comprobante tributario autorizado. El saldo corresponde al momento de la consulta.</p><strong>www.ClanCartan.com</strong></html>`);popup.document.close();popup.focus();popup.print();}catch(e){popup.close();throw e;}
 }
 
-function printCurrent(){if(!currentLoan)return;const l=currentLoan,w=window.open('','_blank','width=900,height=700');if(!w){status('Permite ventanas emergentes para imprimir.',true);return;}w.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>${esc(code(l))} · COBRA YA</title><style>body{font:14px system-ui;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style><h1>COBRA YA · CLAN CARTAN</h1><h2>${esc(code(l))} · ${esc(l.full_name)}</h2><p>Capital: ${esc(money(l.principal,l.currency))} · Total: ${esc(money(l.total_due,l.currency))} · Pendiente: ${esc(money(l.balance,l.currency))}</p><p>Inicio: ${esc(date(l.issued_on))} · Vencimiento: ${esc(date(l.final_due))}</p><h3>Cronograma</h3><table><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</table><h3>Historial de abonos</h3>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · ${esc(money(p.amount,l.currency))} · ${esc(p.payment_method||'')} · ${esc(p.memo||'')}</p>`).join('')||'<p>Sin abonos.</p>'}</html>`);w.document.close();w.focus();setTimeout(()=>w.print(),350);}
+function printCurrent(){if(!currentLoan)return;const l=currentLoan,w=window.open('','_blank','width=900,height=700');if(!w){status('Permite ventanas emergentes para imprimir.',true);return;}w.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>${esc(code(l))} · COBRA YA</title><style>body{font:14px system-ui;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style><h1>COBRA YA · CLAN CARTAN</h1><h2>${esc(code(l))} · ${esc(l.full_name)}</h2><dl>${loanAmounts(l).map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><p>Inicio: ${esc(date(l.issued_on))} · Vencimiento: ${esc(date(l.final_due))}</p><h3>Cronograma</h3><table><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</table><h3>Historial de abonos</h3>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · ${esc(money(p.amount,l.currency))} · ${esc(p.payment_method||'')} · ${esc(p.memo||'')}</p>`).join('')||'<p>Sin abonos.</p>'}</html>`);w.document.close();w.focus();setTimeout(()=>w.print(),350);}
 async function handle(e){
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const [action,a,c,d]=b.dataset.action.split(':');
  try{

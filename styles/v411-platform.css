@@ -144,3 +144,29 @@ html[data-cc-theme] :is(#cy53layer.cy371-layer,#cc166-panel.sb389-mode) button.c
   background: color-mix(in srgb,var(--ui-good) var(--v411-tint),var(--ui-surface));
   color: var(--ui-good);
 }
+
+#cy53layer.cy371-layer .cy415-full-field {
+  grid-column: 1 / -1;
+}
+#cy53layer.cy371-layer .cy415-full-field button {
+  justify-self: start;
+  max-width: 100%;
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy415-loan-amounts > div {
+  --v415-tone: #2563eb;
+  background: color-mix(in srgb,var(--v415-tone) var(--v411-tint),var(--ui-surface));
+  border-color: color-mix(in srgb,var(--v415-tone) 35%,var(--ui-line));
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy415-loan-amounts > [data-tone=interest] { --v415-tone:#7c3aed; }
+html[data-cc-theme] #cy53layer.cy371-layer .cy415-loan-amounts > [data-tone=total] { --v415-tone:#0d9488; }
+html[data-cc-theme] #cy53layer.cy371-layer .cy415-loan-amounts > [data-tone=paid] { --v415-tone:#16a34a; }
+html[data-cc-theme] #cy53layer.cy371-layer .cy415-loan-amounts > [data-tone=balance] {
+  --v415-tone:#f59e0b;
+  grid-column:1 / -1;
+  font-size:1.25rem;
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy371-dialog :is(details,.cy371-facts:not(.cy415-loan-amounts)>div) {
+  background:var(--ui-alt);
+  border-color:var(--ui-line);
+  color:var(--ui-text);
+}
