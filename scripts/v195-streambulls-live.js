@@ -373,7 +373,9 @@ async function mount(){
   if(!guard(uid,jwt)||!page.isConnected||page.dataset.cc316StreamOperations!=='true'||page.querySelector('.cc166-section-title h2')?.textContent!==heading)return;
   if(eligible!==true)return;
   const root=E('section','sb195-root sb389-board');root.id='sb195-attention';root.tabIndex=-1;
-  page.replaceChildren(root);
+  const priorities=page.querySelector('.cc412-priorities');
+  if(priorities)page.replaceChildren(priorities,root);
+  else page.replaceChildren(root);
   await refresh(root,uid,jwt);
  }catch(_){/* Conservar el panel y las membresías existentes si el módulo aún no responde. */ }
  finally{delete page.dataset.sb195Mounting;}

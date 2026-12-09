@@ -30,6 +30,7 @@ with sync_playwright() as p:
    orders=[{'id':'own-purchase','order_code':'ORD-123456','buyer_id':UID,'seller_id':'another-user','title':'Mi compra de prueba','status':'PAID_AWAITING_DELIVERY','price_pen':15,'seller_payable_pen':12,'admin_fee_pen':3},{'id':'own-sale','order_code':'ORD-654321','buyer_id':'another-user','seller_id':UID,'title':'Mi venta de prueba','status':'PAID_AWAITING_DELIVERY','price_pen':12,'seller_payable_pen':10,'admin_fee_pen':2}]
    def route(r):
     req=r.request;n=req.url.split('/rest/v1/')[-1].split('?')[0];params=parse_qs(urlparse(req.url).query);requests.append(req.url)
+    if n=='rpc/cc394_admin_overview':r.fulfill(json={'users':30,'pending_orders':2,'pending_recharges':1,'user_funds_pen':100});return
     if n=='cc_admins':r.fulfill(json=[{'user_id':UID}] if admin else []);return
     if n=='cc_businesses':r.fulfill(json=[{'id':'stream','code':'STREAM_BULLS'}]);return
     if n=='cc_memberships':r.fulfill(json=[{'id':'member','business_id':'stream','role':'SUPER_RESELLER' if role in ['super','pending','expired'] else 'RESELLER','status':'ACTIVE'}] if membership else []);return
@@ -55,6 +56,16 @@ with sync_playwright() as p:
    page.goto('http://127.0.0.1:8000/',wait_until='domcontentloaded');page.wait_for_function('typeof cc166OpenPanel==="function"')
    page.evaluate("""()=>{window.CC_V53_SESSION={root:location.origin,key:'local-fixture',jwt:'local-fixture',userId:'"""+UID+"""',isAdmin:false,isReseller:false};window.cc166OpenPanel();}""")
    page.wait_for_function("document.querySelector('#cc166-role')?.textContent.includes('Cuenta verificada')")
+   if admin:
+    page.get_by_role('button',name='Bandeja de soporte').wait_for()
+    assert page.get_by_role('button',name='Gestionar cortesías').is_visible()
+    page.locator('.cc394-metric[data-tone=delivery]').click()
+    assert page.get_by_label('Filtrar pedidos por estado').input_value()=='PAID_AWAITING_DELIVERY'
+    page.locator('.cc177-back').click()
+    for theme in ['light','dark']:
+     page.evaluate('(t)=>CCTheme.set(t)',theme)
+     page.locator('.cc394-metric[data-tone=delivery]').wait_for()
+     page.screenshot(path=str(OUT/f'control-admin-{width}-{theme}.png'))
    if width<=560:page.locator('#cc308-more').click()
    page.locator('.cc166-navitem[aria-label=Negocios]').click();page.locator('.cc167-tab').first.click();page.wait_for_timeout(300)
    assert page.locator('#cc166-panel.sb389-mode').is_visible()
@@ -64,6 +75,16 @@ with sync_playwright() as p:
    def go(label):
     if width<=850:page.locator('[data-sb389-menu]').click()
     page.locator('.cc166-navitem[aria-label="'+label+'"]').click();page.wait_for_timeout(100)
+   if role=='super':
+    page.locator('#sb195-attention').wait_for()
+    page.get_by_role('button',name='1 pedido por entregar').click()
+    assert page.get_by_label('Filtrar pedidos por estado').input_value()=='PAID_AWAITING_DELIVERY'
+    assert 'Mi venta de prueba' in page.locator('#cc166-content').inner_text()
+    assert 'Mi compra de prueba' not in page.locator('#cc166-content').inner_text()
+    page.locator('.sb389-back').click()
+    page.locator('.cc412-priorities').wait_for()
+   else:
+    assert page.locator('.cc412-priorities').count()==0
    if paid:
     page.locator('#sb195-attention .sb195-entry').first.wait_for();assert page.locator('.sb195-entry').count()==(5 if width<=850 else 8)
     search=page.locator('.sb195-search');page.evaluate('window.__search=document.querySelector(".sb195-search")');search.fill('jose rodriguez');assert page.locator('.sb195-entry').count()==1;assert page.evaluate('__search===document.querySelector(".sb195-search")')
