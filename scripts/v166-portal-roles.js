@@ -1426,11 +1426,9 @@ function memberships(page){
  }
  page.append(list);
 }
-function streamOperations(page){
- title(page,'STREAM BULL’S · Centro de operaciones',data.admin?'Supervisión de publicaciones y pedidos.':data.super?'Tus publicaciones, compras y entregas.':access('STREAM_BULLS').ok?'Tus cuentas, clientes y compras.':'Explora el catálogo y consulta tus compras.');
- const own=data.orders.filter(o=>o.buyer_id===user),salesRows=data.orders.filter(o=>o.seller_id===user);
+function streamPriorities(page){
  if(verified&&data.super&&!data.admin){
-  const pending=salesRows.filter(order=>order.status==='PAID_AWAITING_DELIVERY').length;
+  const pending=data.orders.filter(order=>order.seller_id===user&&order.status==='PAID_AWAITING_DELIVERY').length;
   const priorities=make('section','cc412-priorities');
   priorities.append(make('h3','','Ventas y publicaciones'));
   const actions=make('div','cc412-actions');
@@ -1441,6 +1439,11 @@ function streamOperations(page){
    addPanelIcon(button('Solicitudes pendientes',()=>nav('delivery-requests'),'cc166-secondary'),'clock'));
   priorities.append(actions);page.append(priorities);
  }
+}
+function streamOperations(page){
+ title(page,'STREAM BULL’S · Centro de operaciones',data.admin?'Supervisión de publicaciones y pedidos.':data.super?'Tus publicaciones, compras y entregas.':access('STREAM_BULLS').ok?'Tus cuentas, clientes y compras.':'Explora el catálogo y consulta tus compras.');
+ const own=data.orders.filter(o=>o.buyer_id===user),salesRows=data.orders.filter(o=>o.seller_id===user);
+ streamPriorities(page);
  const stats=make('div','cc166-stats');
  stats.append(metric(data.admin?'Pedidos consultados':'Mis compras',String(data.admin?data.orders.length:own.length),'blue'));
  if(data.admin||data.super){stats.append(metric('Entregas pendientes',String((data.admin?data.orders:salesRows).filter(o=>o.status==='PAID_AWAITING_DELIVERY').length),'gold'));stats.append(metric(data.admin?'Publicaciones activas consultadas':'Mis publicaciones activas consultadas',String((data.admin?data.products:(data.ownProducts||data.products)).filter(p=>p.status==='ACTIVE'&&(data.admin||p.seller_id===user)).length),'aqua'));}
@@ -1472,6 +1475,7 @@ function businessPage(page,code){
  }
  const info=access(code);title(page,serviceName(code),info.ok?'Membresía verificada · Controles habilitados':'Tu acceso a este negocio está bloqueado hasta activar o renovar la membresía.');
  if(code==='STREAM_BULLS'){
+  streamPriorities(page);
   const shell=card('STREAM BULL’S · Servicios digitales',info.ok?'Tu suscripción de gestión está activa.':'Puedes comprar productos sin membresía. Para gestionar cuentas necesitas activar el plan.');
   businessPeriodInfo(shell,code);
   const actions=make('div','cc166-actions');
