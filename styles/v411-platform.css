@@ -94,3 +94,35 @@ html[data-cc-theme] #cc166-panel .cc401-wallet-tabs {
     box-shadow:inset 0 2px var(--v411-brand,#14B8A6), 0 14px 36px #07152a46!important;
   }
 }
+
+/* Role shortcuts use the shared theme in the general panel and STREAM. */
+html[data-cc-theme] #cc166-panel .cc412-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-block:12px;
+}
+html[data-cc-theme] #cc166-panel .cc412-actions button {
+  flex:1 1 140px;
+  min-height:44px;
+  white-space:normal;
+}
+html[data-cc-theme] #cc166-panel .cc412-priorities {
+  padding:14px;
+  margin-block:0 14px;
+  border:1px solid color-mix(in srgb,#D4AF37 38%,var(--ui-line));
+  border-radius:16px;
+  background:linear-gradient(130deg,color-mix(in srgb,#D4AF37 var(--v411-panel-tint),var(--ui-surface)),var(--ui-surface));
+  color:var(--ui-text);
+}
+html[data-cc-theme] #cc166-panel .cc412-priorities h3 { margin:0; }
+html[data-cc-theme] #cc166-panel .cc394-metric[data-tone] {
+  --v412-tone:#2563EB;
+  color:var(--ui-text);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--v412-tone) var(--v411-tint),var(--ui-surface)),var(--ui-surface));
+  border-color:color-mix(in srgb,var(--v412-tone) 35%,var(--ui-line));
+  overflow-wrap:anywhere;
+}
+html[data-cc-theme] #cc166-panel .cc394-metric[data-tone=warning] { --v412-tone:#F59E0B; }
+html[data-cc-theme] #cc166-panel .cc394-metric[data-tone=delivery] { --v412-tone:#7C3AED; }
+html[data-cc-theme] #cc166-panel .cc394-metric[data-tone=wallet] { --v412-tone:#14B8A6; }

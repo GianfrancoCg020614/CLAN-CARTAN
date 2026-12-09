@@ -168,6 +168,11 @@ function rememberModuleReturn(back){
  streamContext=false;moduleReturn={uid:user,back};navigationHistory=[];
 }
 function nav(to){
+ if(to==='pending-sales'){
+  if(!verified||!(data.admin||data.super))return;
+  salesFilter='PAID_AWAITING_DELIVERY';
+  to='sales';
+ }
  closePanelMenu();
  if(to==='back'){
   const prior=navigationHistory.pop();
@@ -325,10 +330,10 @@ function applyStreamShell(top,role,heading){
  app.classList.toggle('sb389-mode',streamContext);
  const sidebar=app.querySelector('.cc166-sidebar'),brand=app.querySelector('.cc166-brand'),head=app.querySelector('.cc166-top>div:first-child'),small=head?.querySelector('small');
  app.querySelector('.sb389-back')?.remove();
- if(!streamContext){app.classList.remove('sb389-menu-open');app.querySelector('.sb389-logo')?.remove();app.querySelector('.sb389-scrim')?.remove();sidebar?.removeAttribute('inert');if(brand)brand.innerHTML='◈ <span>CLAN CARTAN<small>Panel de control</small></span>';if(small)small.textContent='CLAN CARTAN · V401 · PANEL ÚNICO';return;}
+ if(!streamContext){app.classList.remove('sb389-menu-open');app.querySelector('.sb389-logo')?.remove();app.querySelector('.sb389-scrim')?.remove();sidebar?.removeAttribute('inert');if(brand)brand.innerHTML='◈ <span>CLAN CARTAN<small>Panel de control</small></span>';if(small){const version=document.querySelector('meta[name=cc-deploy-version]')?.content.split('-')[0];small.textContent=['CLAN CARTAN',version,'PANEL ÚNICO'].filter(Boolean).join(' · ');}return;}
  if(brand)brand.textContent='Mi espacio';
  if(!app.querySelector('.sb389-logo')){const logo=make('img','sb389-logo');logo.src='assets/logo-streambulls-v304.avif';logo.alt='STREAM BULL’S · CLAN CARTAN';logo.width=110;logo.height=68;head?.prepend(logo);}
- if(small)small.textContent='V401 · SERVICIOS DIGITALES';if(heading)heading.textContent=view==='wallet'?(data.admin?'Supervisión financiera':'Mi billetera'):data.admin?'Supervisión':data.super?'Mi negocio':'Mi espacio';
+ if(small)small.textContent='SERVICIOS DIGITALES';if(heading)heading.textContent=view==='wallet'?(data.admin?'Supervisión financiera':'Mi billetera'):data.admin?'Supervisión':data.super?'Mi negocio':'Mi espacio';
  role.textContent=(verified?(data.admin?'ADMIN · Supervisión':data.super?'SÚPER RESELLER · Publicaciones y ventas':access('STREAM_BULLS').ok?'RESELLER · Gestión y compras':'AFILIADO · Catálogo y compras'):'VERIFICANDO ACCESOS');
  top.replaceChildren();const menu=button('☰',()=>{if(!matchMedia('(max-width:850px)').matches){const collapsed=app.classList.toggle('sb389-collapsed');menu.setAttribute('aria-expanded',String(!collapsed));return;}const open=app.classList.toggle('sb389-menu-open');sidebar?.toggleAttribute('inert',!open&&matchMedia('(max-width:850px)').matches);menu.setAttribute('aria-expanded',String(open));},'sb389-menu');menu.dataset.sb389Menu='';menu.setAttribute('aria-label','Abrir menú de STREAM BULL’S');menu.setAttribute('aria-expanded',String(matchMedia('(max-width:850px)').matches?app.classList.contains('sb389-menu-open'):!app.classList.contains('sb389-collapsed')));menu.replaceChildren(window.CCIcons?.node('menu')||'☰');top.append(menu);
  if(navigationHistory.length||moduleReturn)el('cc166-content').before(addPanelIcon(button('Atrás',()=>{
@@ -1424,6 +1429,18 @@ function memberships(page){
 function streamOperations(page){
  title(page,'STREAM BULL’S · Centro de operaciones',data.admin?'Supervisión de publicaciones y pedidos.':data.super?'Tus publicaciones, compras y entregas.':access('STREAM_BULLS').ok?'Tus cuentas, clientes y compras.':'Explora el catálogo y consulta tus compras.');
  const own=data.orders.filter(o=>o.buyer_id===user),salesRows=data.orders.filter(o=>o.seller_id===user);
+ if(verified&&data.super&&!data.admin){
+  const pending=salesRows.filter(order=>order.status==='PAID_AWAITING_DELIVERY').length;
+  const priorities=make('section','cc412-priorities');
+  priorities.append(make('h3','','Ventas y publicaciones'));
+  const actions=make('div','cc412-actions');
+  const deliveries=addPanelIcon(button(pending+' por entregar',()=>nav('pending-sales'),'cc166-primary'),'box');
+  deliveries.setAttribute('aria-label',pending+(pending===1?' pedido por entregar':' pedidos por entregar'));
+  actions.append(deliveries,
+   addPanelIcon(button('Mis publicaciones',()=>nav('publish'),'cc166-secondary'),'upload'),
+   addPanelIcon(button('Solicitudes pendientes',()=>nav('delivery-requests'),'cc166-secondary'),'clock'));
+  priorities.append(actions);page.append(priorities);
+ }
  const stats=make('div','cc166-stats');
  stats.append(metric(data.admin?'Pedidos consultados':'Mis compras',String(data.admin?data.orders.length:own.length),'blue'));
  if(data.admin||data.super){stats.append(metric('Entregas pendientes',String((data.admin?data.orders:salesRows).filter(o=>o.status==='PAID_AWAITING_DELIVERY').length),'gold'));stats.append(metric(data.admin?'Publicaciones activas consultadas':'Mis publicaciones activas consultadas',String((data.admin?data.products:(data.ownProducts||data.products)).filter(p=>p.status==='ACTIVE'&&(data.admin||p.seller_id===user)).length),'aqua'));}
