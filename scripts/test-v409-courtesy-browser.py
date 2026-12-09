@@ -65,7 +65,8 @@ with sync_playwright() as playwright:
         page.route('**/rest/v1/**', respond)
         page.route('**/functions/v1/**', lambda route: route.fulfill(json={}))
         page.route('**/auth/v1/**', lambda route: route.fulfill(json={'external': {}}))
-        page.on('dialog', lambda dialog: dialog.accept())
+        confirm = [True]
+        page.on('dialog', lambda dialog: dialog.accept() if confirm[0] else dialog.dismiss())
         page.on('pageerror', lambda exception: errors.append(str(exception)))
         page.goto(HOST, wait_until='domcontentloaded')
         page.wait_for_function('window.cc166ReturnToBusinesses && window.cc409Courtesy')
@@ -75,7 +76,18 @@ with sync_playwright() as playwright:
         cards = page.locator('.cc409-card')
         expect(cards).to_have_count(3)
         cobra = cards.filter(has=page.get_by_role('heading', name='COBRA YA', exact=True))
+        page.get_by_text('Ver como nuevo usuario',exact=True).click()
+        preview = page.locator('.cc413-preview')
+        preview_cobra = preview.locator('li',has_text='COBRA YA')
+        expect(preview_cobra).to_contain_text('Ingreso gratis')
+        expect(preview.locator('li',has_text='STREAM BULL’S')).to_contain_text('Activación pagada')
+        confirm[0] = False
         cobra.get_by_role('button', name='Desactivar altas gratis').click()
+        assert mutations == []
+        expect(preview_cobra).to_contain_text('Ingreso gratis')
+        confirm[0] = True
+        cobra.get_by_role('button', name='Desactivar altas gratis').click()
+        expect(preview_cobra).to_contain_text('Activación pagada')
         expect(cobra.get_by_text('Nuevos registros: requieren pago')).to_be_visible()
         cobra.get_by_text('Gestionar cortesías ya otorgadas').click()
         cobra.get_by_role('button', name='Programar fin').click()

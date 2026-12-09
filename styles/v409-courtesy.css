@@ -46,3 +46,33 @@
 }
 #cc166-panel .cc409-card details { border-top: 1px solid var(--ui-line); }
 #cc166-panel .cc409-card button { min-height: 44px; }
+
+#cc166-panel .cc413-preview {
+  padding: 12px;
+  margin-block: 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, #14b8a6 7%, var(--ui-surface));
+  color: var(--ui-text);
+}
+#cc166-panel .cc413-preview summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 4px;
+  font-weight: 700;
+}
+#cc166-panel .cc413-preview ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+#cc166-panel .cc413-preview li {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-surface);
+}
