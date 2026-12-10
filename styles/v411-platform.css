@@ -186,8 +186,8 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy416-correction label:has(input[nam
 }
 html[data-cc-theme] #cy53layer.cy371-layer .cy416-correction label:has(:is(input[type=date],input[type=number])) input {
   box-sizing:border-box;
-  background:color-mix(in srgb,var(--v416-field) var(--v411-tint),var(--ui-surface));
-  border-color:color-mix(in srgb,var(--v416-field) 45%,var(--ui-line));
+  background:color-mix(in srgb,var(--v416-field) var(--v411-tint),var(--ui-surface))!important;
+  border-color:color-mix(in srgb,var(--v416-field) 45%,var(--ui-line))!important;
   color:var(--ui-text);
 }
 @media(max-width:540px) {
