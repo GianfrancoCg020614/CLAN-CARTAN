@@ -48,7 +48,7 @@ with sync_playwright() as p:
   name.fill('Nombre manual');pending.pop().fulfill(json={'status':'found','full_name':'NO SOBRESCRIBIR'})
   page.wait_for_timeout(50);assert name.input_value()=='Nombre manual'
   doc.fill('33333333')
-  expect(form.locator('[role=status]')).to_contain_text('manualmente')
+  expect(form.locator('[role=status]')).to_contain_text('Consulta no disponible o sin cupo')
   assert name.input_value()=='Nombre manual'
   with page.expect_request(lambda request: request.url.endswith('/cc-consulta-dni') and request.post_data_json['dni']=='22222222'):
    doc.fill('22222222')
