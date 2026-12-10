@@ -41,13 +41,19 @@ with sync_playwright() as p:
   doc.fill('123');page.wait_for_timeout(450);assert calls==[]
   doc.fill('12345678')
   expect(name).to_have_value('JUAN CARLOS RODRIGUEZ PEREZ');assert calls==['12345678']
-  doc.fill('22222222');page.wait_for_timeout(450);assert len(pending)==1
+  with page.expect_request(lambda request: request.url.endswith('/cc-consulta-dni') and request.post_data_json['dni']=='22222222'):
+   doc.fill('22222222')
+  expect(form.locator('[role=status]')).to_contain_text('Consultando API Perú')
+  assert len(pending)==1
   name.fill('Nombre manual');pending.pop().fulfill(json={'status':'found','full_name':'NO SOBRESCRIBIR'})
   page.wait_for_timeout(50);assert name.input_value()=='Nombre manual'
   doc.fill('33333333')
   expect(form.locator('[role=status]')).to_contain_text('manualmente')
   assert name.input_value()=='Nombre manual'
-  doc.fill('22222222');page.wait_for_timeout(450);assert len(pending)==1
+  with page.expect_request(lambda request: request.url.endswith('/cc-consulta-dni') and request.post_data_json['dni']=='22222222'):
+   doc.fill('22222222')
+  expect(form.locator('[role=status]')).to_contain_text('Consultando API Perú')
+  assert len(pending)==1
   doc.fill('44444444');page.wait_for_timeout(450)
   pending.pop().fulfill(json={'status':'found','full_name':'DNI ANTERIOR'})
   page.wait_for_timeout(50);assert name.input_value()!='DNI ANTERIOR'
