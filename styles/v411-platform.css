@@ -170,3 +170,26 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy371-dialog :is(details,.cy371-fact
   border-color:var(--ui-line);
   color:var(--ui-text);
 }
+
+#cy53layer.cy371-layer .cy416-correction .cy371-form-grid {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy416-correction label:has(input) {
+  --v416-field:#2563eb;
+  min-width:0;
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy416-correction label:has(input[type=date]) {
+  --v416-field:#14b8a6;
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy416-correction label:has(input[name=monthly_rate]) {
+  --v416-field:#a855f7;
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy416-correction label:has(:is(input[type=date],input[type=number])) input {
+  box-sizing:border-box;
+  background:color-mix(in srgb,var(--v416-field) var(--v411-tint),var(--ui-surface))!important;
+  border-color:color-mix(in srgb,var(--v416-field) 45%,var(--ui-line))!important;
+  color:var(--ui-text);
+}
+@media(max-width:540px) {
+  #cy53layer.cy371-layer .cy416-correction .cy371-form-grid {grid-template-columns:minmax(0,1fr);}
+}

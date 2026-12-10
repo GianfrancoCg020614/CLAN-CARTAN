@@ -405,7 +405,7 @@ async function loanDetail(id){
  <details open><summary>Cronograma de pagos</summary><div class="cy371-modal-table"><table><thead><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr></thead><tbody>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</tbody></table></div></details>
  <details><summary>Pagos y abonos (${l.payments.length})</summary>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · <strong>${esc(money(p.amount,l.currency))}</strong> · ${esc(p.payment_method||'No indicado')}<br>${esc(p.memo||'')} ${button('Comprobante','receipt:'+p.id)}</p>`).join('')||'<p>Sin abonos registrados.</p>'}</details>
  <details><summary>Garantía y observaciones</summary><p>${esc(l.collateral||'Sin garantía registrada.')}</p><p>${esc(l.notes||'Sin observaciones.')}</p></details>
- <details><summary>Historial y correcciones</summary>${l.extensions.map(x=>`<p>${date(x.created_at)} · Ampliación: ${date(x.old_due_on)} → ${date(x.new_due_on)} · ${esc(x.reason||'')}</p>`).join('')}${l.corrections.map(x=>`<p>${date(x.created_at)} · Corrección: ${esc(x.reason)} · Total ${esc(money(x.total_due,l.currency))}</p>`).join('')||(!l.extensions.length?'<p>Sin cambios registrados.</p>':'')}</details>`);
+ <details><summary>Historial y correcciones</summary>${l.extensions.map(x=>`<p>${date(x.created_at)} · Ampliación: ${date(x.old_due_on)} → ${date(x.new_due_on)} · ${esc(x.reason||'')}</p>`).join('')}${l.corrections.map(x=>`<p>${date(x.created_at)} · Corrección: ${esc(x.reason)}${x.revised_issued_on?' · Inicio: '+esc(date(x.previous_issued_on))+' → '+esc(date(x.revised_issued_on)):''} · Total ${esc(money(x.total_due,l.currency))}</p>`).join('')||(!l.extensions.length?'<p>Sin cambios registrados.</p>':'')}</details>`);
 }
 async function loanActions(id){
  const l=await api('cy371_loan',{p_id:id});
@@ -413,21 +413,35 @@ async function loanActions(id){
 }
 async function editLoan(id,extend){
  const l=await api('cy371_loan',{p_id:id});
- const dlg=dialog(extend?'Ampliar plazo':'Corregir préstamo',`<form class="cy371-form"><p>${esc(code(l))} · ${esc(l.full_name)}</p>${extend?field('Meses adicionales (1–12)','months','1','required min="1" max="12"','number'):`<div class="cy371-form-grid">${field('Capital','principal',l.principal,'required min="0.01" max="100000000" step="0.01"','number')}${field('Interés mensual (%)','monthly_rate',l.monthly_rate,'required min="0" max="100" step="0.01"','number')}${field('Plazo (meses)','months',l.months,'required min="1" max="120" step="1"','number')}${field('Vencimiento final','final_due',l.final_due,'required','date')}</div>`}${area('Motivo del cambio','reason')}<p>${extend?'La ampliación utiliza la regla actual: extiende el vencimiento sin añadir intereses.':'La corrección utiliza la fórmula actual y conserva los abonos y datos originales.'}</p><label class="cy371-consent"><input type="checkbox" required> Confirmo los datos y el cambio solicitado.</label>${formFooter('Guardar cambio')}</form>`);
- const form=dlg.querySelector('form'),preview=document.createElement('div');preview.className='cy371-preview';preview.setAttribute('aria-live','polite');form.querySelector('[role=status]').before(preview);
- const update=()=>{
+ const dlg=dialog(extend?'Ampliar plazo':'Corregir préstamo',`<form class="cy371-form cy416-correction"><p>${esc(code(l))} · ${esc(l.full_name)}</p>${extend?field('Meses adicionales (1–12)','months','1','required min="1" max="12"','number'):`<div class="cy371-form-grid">${field('Fecha de inicio','issued_on',l.issued_on,!l.payments.length&&decimal(l.paid)===0n?'required':'disabled','date')}${field('Capital','principal',l.principal,'required min="0.01" max="100000000" step="0.01"','number')}${field('Interés mensual (%)','monthly_rate',l.monthly_rate,'required min="0" max="100" step="0.01"','number')}${field('Plazo (meses)','months',l.months,'required min="1" max="120" step="1"','number')}${field('Vencimiento final','final_due',l.final_due,'required','date')}</div>`}${!extend&&l.payments.length?'<p>La fecha de inicio está bloqueada porque el préstamo tiene abonos.</p>':''}${area('Motivo del cambio','reason','',500)}<p>${extend?'La ampliación utiliza la regla actual: extiende el vencimiento sin añadir intereses.':'La corrección utiliza la fórmula actual y conserva los abonos y datos originales.'}</p><label class="cy371-consent"><input type="checkbox" required> Confirmo los datos y el cambio solicitado.</label>${formFooter('Guardar cambio')}</form>`);
+ const form=dlg.querySelector('form'),preview=document.createElement('div');preview.className='cy411-preview';preview.setAttribute('aria-live','polite');form.querySelector('[role=status]').before(preview);
+ const start=form.elements.issued_on;
+ form.elements.reason.required=true;
+ form.elements.reason.minLength=3;
+ const update=event=>{
   try{
    const capital=extend?decimal(l.principal):decimal(form.elements.principal.value),rate=extend?0n:decimal(form.elements.monthly_rate.value),months=Number(form.elements.months.value);
    if(!Number.isInteger(months)||months<1||months>(extend?12:120)||extend&&Number(l.months)+months>120)throw Error('Revisa el plazo.');
    const total=extend?decimal(l.total_due):capital+(capital*rate*BigInt(months)+5000n)/10000n,paid=decimal(l.paid);
    if(total<paid)throw Error('El total corregido no puede ser menor que los abonos registrados.');
+   const issued=start&&!start.disabled?tools.iso(start.value):l.issued_on;
+   if(start&&!start.disabled&&event?.target===start){
+    form.elements.final_due.value=tools.addCalendarMonths(issued,months);
+   }
    const due=extend?addMonths(l.final_due,months):tools.iso(form.elements.final_due.value);
-   preview.innerHTML=`<strong>Vista previa de condiciones</strong><dl class="cy371-facts">${[['Capital',money(l.principal,l.currency)+' → '+money(tools.major(capital),l.currency)],['Total pactado',money(l.total_due,l.currency)+' → '+money(tools.major(total),l.currency)],['Saldo pendiente',money(l.balance,l.currency)+' → '+money(tools.major(total-paid),l.currency)],['Vencimiento',date(l.final_due)+' → '+date(due)]].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><small>Supabase valida las condiciones y abonos actuales al guardar. No se modifican registros hasta confirmar.</small>`;
+   if(start&&!start.disabled&&issued!==l.issued_on&&due<=issued)throw Error('El vencimiento debe ser posterior al inicio.');
+
+   preview.innerHTML=`<strong>Vista previa de condiciones</strong><dl class="cy371-facts">${[['Inicio',issued===l.issued_on?date(issued):date(l.issued_on)+' → '+date(issued)],['Capital',money(l.principal,l.currency)+' → '+money(tools.major(capital),l.currency)],['Total pactado',money(l.total_due,l.currency)+' → '+money(tools.major(total),l.currency)],['Saldo pendiente',money(l.balance,l.currency)+' → '+money(tools.major(total-paid),l.currency)],['Vencimiento',date(l.final_due)+' → '+date(due)]].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><small>Supabase valida las condiciones y abonos actuales al guardar. No se modifican registros hasta confirmar.</small>`;
    form.dataset.previewValid='true';
   }catch(e){preview.textContent=e.message;form.dataset.previewValid='false';}
  };
  form.addEventListener('input',update);update();
- bindForm(dlg,extend?'extend':'correct',f=>{if(form.dataset.previewValid!=='true')throw Error('Revisa la vista previa antes de confirmar.');return {...Object.fromEntries(f),loan_id:id};},()=>loanDetail(id));
+ bindForm(dlg,extend?'extend':'correct',f=>{
+  if(form.dataset.previewValid!=='true')throw Error('Revisa la vista previa antes de confirmar.');
+  const data=Object.fromEntries(f);
+  if(data.issued_on===l.issued_on)delete data.issued_on;
+  return {...data,loan_id:id};
+ },()=>loanDetail(id));
 }
 async function finishLoan(id){const dlg=dialog('Finalizar préstamo pagado',`<form class="cy371-form"><p>Se conservarán el cliente, el cronograma y todos los abonos.</p><label class="cy371-consent"><input type="checkbox" required> Confirmo la finalización.</label>${formFooter('Finalizar préstamo')}</form>`);bindForm(dlg,'close',()=>({loan_id:id}),()=>loanDetail(id));}
 async function whatsapp(id,bucket='auto'){

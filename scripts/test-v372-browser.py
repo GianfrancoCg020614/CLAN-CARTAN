@@ -210,14 +210,14 @@ with sync_playwright() as p:
     page.wait_for_selector('.cy371-dialog [data-action^="actions:"]');page.locator('.cy371-dialog [data-action^="actions:"]').click()
     page.locator('.cy371-dialog [data-action^="extend:"]').click()
     page.wait_for_selector('form[data-preview-valid="true"]')
-    assert 'Vista previa de condiciones' in page.locator('.cy371-preview').inner_text()
+    assert 'Vista previa de condiciones' in page.locator('.cy416-correction .cy411-preview').inner_text()
     page.locator('dialog[open] input[name=months]').fill('2')
     assert page.locator('form[data-preview-valid="true"]').count()==1
     page.locator('[data-action=close-modal]').click()
     page.locator('.cy371-dialog [data-action^="correct:"]').click()
     page.wait_for_selector('form[data-preview-valid="true"]')
     page.locator('dialog[open] input[name=principal]').fill('900')
-    assert '1,170.00' in page.locator('.cy371-preview').inner_text()
+    assert '1,170.00' in page.locator('.cy416-correction .cy411-preview').inner_text()
     assert sql("select count(*) from public.cy_loan_corrections where loan_id="+literal(loan_id))==corrections_before
     while page.locator('dialog[open]').count():page.locator('[data-action=close-modal]').click()
     page.locator('.cy371-actions [data-action=new-loan]').click();page.locator('#cy371pickClient').fill('Anita')
