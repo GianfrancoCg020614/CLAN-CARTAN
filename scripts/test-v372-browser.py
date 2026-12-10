@@ -214,6 +214,7 @@ with sync_playwright() as p:
     page.locator('dialog[open] input[name=months]').fill('2')
     assert page.locator('form[data-preview-valid="true"]').count()==1
     page.locator('[data-action=close-modal]').click()
+    page.locator('[data-action=close-modal]').click()
     page.locator('.cy371-dialog [data-action^="correct:"]').click()
     page.wait_for_selector('form[data-preview-valid="true"]')
     page.locator('dialog[open] input[name=principal]').fill('900')

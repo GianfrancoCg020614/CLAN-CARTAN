@@ -2,7 +2,7 @@
 import json, pathlib, shutil
 from datetime import datetime,timezone
 from zoneinfo import ZoneInfo
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/'artifacts'/'v371-dni-navigation'
 OUT.mkdir(parents=True,exist_ok=True)
@@ -39,15 +39,21 @@ with sync_playwright() as p:
   assert form.locator('input').first.get_attribute('name')=='document_number'
   assert doc.evaluate('(e)=>document.activeElement===e')
   doc.fill('123');page.wait_for_timeout(450);assert calls==[]
-  doc.fill('12345678');page.wait_for_timeout(450)
-  assert name.input_value()=='JUAN CARLOS RODRIGUEZ PEREZ';assert calls==['12345678']
-  doc.fill('22222222');page.wait_for_timeout(450);assert len(pending)==1
+  doc.fill('12345678')
+  expect(name).to_have_value('JUAN CARLOS RODRIGUEZ PEREZ');assert calls==['12345678']
+  with page.expect_request(lambda request: request.url.endswith('/cc-consulta-dni') and request.post_data_json['dni']=='22222222'):
+   doc.fill('22222222')
+  expect(form.locator('[role=status]')).to_contain_text('Consultando API Perú')
+  assert len(pending)==1
   name.fill('Nombre manual');pending.pop().fulfill(json={'status':'found','full_name':'NO SOBRESCRIBIR'})
   page.wait_for_timeout(50);assert name.input_value()=='Nombre manual'
-  doc.fill('33333333');page.wait_for_timeout(450)
-  assert 'manualmente' in form.locator('[role=status]').inner_text()
+  doc.fill('33333333')
+  expect(form.locator('[role=status]')).to_contain_text('Consulta no disponible o sin cupo')
   assert name.input_value()=='Nombre manual'
-  doc.fill('22222222');page.wait_for_timeout(450);assert len(pending)==1
+  with page.expect_request(lambda request: request.url.endswith('/cc-consulta-dni') and request.post_data_json['dni']=='22222222'):
+   doc.fill('22222222')
+  expect(form.locator('[role=status]')).to_contain_text('Consultando API Perú')
+  assert len(pending)==1
   doc.fill('44444444');page.wait_for_timeout(450)
   pending.pop().fulfill(json={'status':'found','full_name':'DNI ANTERIOR'})
   page.wait_for_timeout(50);assert name.input_value()!='DNI ANTERIOR'

@@ -193,3 +193,14 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy416-correction label:has(:is(input
 @media(max-width:540px) {
   #cy53layer.cy371-layer .cy416-correction .cy371-form-grid {grid-template-columns:minmax(0,1fr);}
 }
+
+#cy53layer.cy371-layer .cy417-comparison:empty { display:none; }
+#cy53layer.cy371-layer .cy417-comparison table { width:100%; }
+html[data-cc-theme] #cy53layer.cy371-layer .cy417-comparison tbody td:last-child {
+  background:color-mix(in srgb,#14b8a6 var(--v411-tint),var(--ui-surface));
+  color:var(--ui-text);
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy417-correct {
+  background:color-mix(in srgb,#7c3aed var(--v411-tint),var(--ui-surface))!important;
+  border-color:color-mix(in srgb,#7c3aed 48%,var(--ui-line))!important;
+}
