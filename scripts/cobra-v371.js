@@ -436,7 +436,12 @@ async function editLoan(id,extend){
   }catch(e){preview.textContent=e.message;form.dataset.previewValid='false';}
  };
  form.addEventListener('input',update);update();
- bindForm(dlg,extend?'extend':'correct',f=>{if(form.dataset.previewValid!=='true')throw Error('Revisa la vista previa antes de confirmar.');return {...Object.fromEntries(f),loan_id:id};},()=>loanDetail(id));
+ bindForm(dlg,extend?'extend':'correct',f=>{
+  if(form.dataset.previewValid!=='true')throw Error('Revisa la vista previa antes de confirmar.');
+  const data=Object.fromEntries(f);
+  if(data.issued_on===l.issued_on)delete data.issued_on;
+  return {...data,loan_id:id};
+ },()=>loanDetail(id));
 }
 async function finishLoan(id){const dlg=dialog('Finalizar préstamo pagado',`<form class="cy371-form"><p>Se conservarán el cliente, el cronograma y todos los abonos.</p><label class="cy371-consent"><input type="checkbox" required> Confirmo la finalización.</label>${formFooter('Finalizar préstamo')}</form>`);bindForm(dlg,'close',()=>({loan_id:id}),()=>loanDetail(id));}
 async function whatsapp(id,bucket='auto'){
