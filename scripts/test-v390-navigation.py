@@ -12,7 +12,7 @@ results=[]
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
  for width in [1920,1366,768,390,320]:
-  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844},locale='es-PE');pending=[];writes=[];errors=[];loan_payloads=[]
+  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844},locale='es-PE');pending=[];writes=[];errors=[];loan_payloads=[];fixture_loan_paid=[True]
   today=datetime.now(timezone.utc).date().isoformat()
   def route(r):
    req=r.request;n=req.url.split('/rest/v1/')[-1].split('?')[0];data=req.post_data_json or {}
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     value=[{'kind':'loan','id':'fixture-loan','full_name':'Préstamo sintético'}] if 'Prueba ficha' in str(data) else [{'kind':'client','id':'fixture-client','full_name':'Cliente sintético'}]
    elif n=='rpc/cy371_loan':
     value={'id':'fixture-loan','client_id':'fixture-client','full_name':'Cliente sintético','status':'ACTIVE',
-           'currency':'PEN','principal':'500.00','total_due':'550.00','paid':'100.00','balance':'450.00',
+           'currency':'PEN','principal':'500.00','total_due':'550.00','paid':'100.00' if fixture_loan_paid[0] else '0.00','balance':'450.00' if fixture_loan_paid[0] else '550.00',
            'monthly_rate':10,'months':1,'issued_on':'2095-12-31','final_due':'2096-01-31',
            'installments':[{'installment_number':1,'due_on':'2096-01-31','amount':'550.00','paid_total':'100.00'}],'payments':[],'corrections':[],'extensions':[]}
    elif n=='rpc/cy371_mutate':
@@ -65,7 +65,22 @@ with sync_playwright() as p:
     expect(amounts.locator('[data-tone=interest] dd')).to_have_text(re.compile(r'50\.00'))
     expect(amounts.locator('[data-tone=balance] dd')).to_have_text(re.compile(r'450\.00'))
     if width==390: page.screenshot(path=str(V411/'ficha-v415.png'),animations='disabled')
-    page.keyboard.press('Escape')
+    page.get_by_role('button',name='Acciones',exact=True).click()
+    page.get_by_role('button',name='Corregir préstamo',exact=True).click()
+    expect(page.get_by_label('Fecha de inicio',exact=True)).to_be_disabled()
+    for _ in range(3): page.keyboard.press('Escape')
+    fixture_loan_paid[0]=False
+    page.locator('#cy371search').fill('Prueba ficha editable')
+    page.locator('#cy371results button').first.click()
+    page.get_by_role('button',name='Acciones',exact=True).click()
+    page.get_by_role('button',name='Corregir préstamo',exact=True).click()
+    page.get_by_label('Fecha de inicio',exact=True).fill('2096-01-31')
+    expect(page.get_by_label('Vencimiento final',exact=True)).to_have_value('2096-02-29')
+    if width==390:
+     for theme in ('light','dark'):
+      page.evaluate('(theme)=>CCTheme.set(theme)',theme)
+      page.screenshot(path=str(V411/f'corregir-v416-{theme}.png'),animations='disabled')
+    for _ in range(3): page.keyboard.press('Escape')
     page.locator('#cy371search').fill('')
     page.locator('[data-action=new-loan]').first.click()
     page.locator('#cy371pickClient').fill('Cliente')
