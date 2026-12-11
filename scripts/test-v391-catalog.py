@@ -49,7 +49,8 @@ with sync_playwright() as p:
     if width<=850:page.locator('[data-sb389-menu]').click()
     page.locator('.cc166-navitem[aria-label="Mis publicaciones"]').click();page.locator('.sb389-composer summary').click();form=page.locator('#cc166-publish-form');form.locator('[name=price]').fill('34');form.locator('[name=distributor]').fill('17');assert form.locator('[name=price]').evaluate('(e)=>e.required');assert form.locator('[name=distributor]').evaluate('(e)=>e.required')
     assert form.locator('[name=price]').locator('..').locator('.cc391-usd').inner_text()=='≈ US$ 10.00';assert form.locator('[name=distributor]').locator('..').locator('.cc391-usd').inner_text()=='≈ US$ 5.00'
-    for k,v in {'title':'Producto controlado','cost':'10','stock':'5','whatsapp':'51987654321'}.items():form.locator('[name='+k+']').fill(v)
+    for k,v in {'title':'Producto controlado','cost':'10','stock':'5'}.items():form.locator('[name='+k+']').fill(v)
+    form.get_by_label('Número de teléfono sin prefijo').fill('987654321')
     form.locator('[type=submit]').click();page.wait_for_timeout(150);assert len(publishes)==1;assert publishes[0]['p_price_pen']==34 and publishes[0]['p_distributor_price_pen']==17 and publishes[0]['p_cost_pen']==10;assert not any('usd' in k.lower() or 'rate' in k.lower() for k in publishes[0]);assert len(fx)==1
     detail_ok[0]=False;page.evaluate('cc166RefreshPanel()');page.wait_for_function("document.querySelector('.cc391-own-prices')?.textContent.includes('Distribuidor sin verificar')");assert page.get_by_role('button',name='Editar precios',exact=True).is_disabled()
    assert not errors,errors;results.append({'width':width,'role':role,'status':'pass'});print('PASS',width,role,flush=True);ctx.close()
