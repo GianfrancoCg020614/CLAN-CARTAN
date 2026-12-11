@@ -1646,7 +1646,8 @@ function orders(page){
   summary.append(make('strong','',o.title));
   summary.append(make('small','','Pedido: '+(o.order_code||o.id)+' · '+orderStatusName(o.status)));
   row.append(summary,make('strong','',price(o.price_pen)));
-  if(o.order_code)row.append(button('Obtener código',()=>window.cc318OpenCode(o.order_code),'cc166-primary'));
+  if(o.order_code)row.append(addPanelIcon(button('Ver acceso',()=>window.cc318OpenCode(o.order_code),'cc166-primary'),'key'));
+  row.append(addPanelIcon(button('Soporte',()=>window.cc398Support?.open(o.id),'cc166-secondary'),'chat'));
   row.append(button('Notificar vendedor',()=>notifySeller({...o,order_id:o.id}),'cc166-secondary'));
   page.append(row);
  }

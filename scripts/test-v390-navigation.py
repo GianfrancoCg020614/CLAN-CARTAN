@@ -21,6 +21,10 @@ with sync_playwright() as p:
    elif n=='cc_memberships':value=[{'id':'member','business_id':'stream','role':'RESELLER','status':'ACTIVE'}]
    elif n=='cc_subscriptions':value=[{'membership_id':'member','status':'ACTIVE','start_at':'2026-01-01','end_at':'2099-12-31'}]
    elif n=='rpc/cc_portal_my_business_access_v316':value={'business_access':[{'service':s,'status':'ACTIVE','active_until':'2099-12-31','funding':'VERIFIED_REAL'} for s in ['STREAM_BULLS','COBRA_YA','MI_COCHERA','MI_ALQUILER']]}
+   elif n=='rpc/cc_portal_my_stream_orders':value=[{'id':'fixture-order','order_code':'ORD-123456','buyer_id':'fixture-user','title':'Servicio sintético','status':'FULFILLED','price_pen':10}]
+   elif n=='rpc/cc_support398':
+    if data['p_action']=='context':value={'admin':False}
+    elif data['p_action']=='purchases':value=[{'id':'fixture-order','order_code':'ORD-123456','title':'Servicio sintético'}]
    elif n=='rpc/cc_finance_wallet':value={'available_pen':'17.00'}
    elif n=='rpc/cc_finance_rates':value=[{'service':s,'amount_pen':15} for s in ['COBRA_YA','MI_COCHERA','MI_ALQUILER']]
    elif n=='rpc/sb_oper_has_access_v195':value=True
@@ -203,6 +207,13 @@ with sync_playwright() as p:
   page.get_by_role('button',name='Mis compras',exact=True).click()
   assert page.locator('#cc166-nav [aria-label="Mis compras"]').get_attribute('aria-current')=='page'
   assert page.locator('.sb389-exit').is_visible()
+  expect(page.get_by_role('button',name='Ver acceso',exact=True)).to_be_visible()
+  if width==390:page.screenshot(path=str(V411/'pedidos-v419.png'),animations='disabled')
+  page.locator('.cc167-order-row').get_by_role('button',name='Soporte',exact=True).click()
+  expect(page.get_by_label('Seleccionar mi compra')).to_have_value('fixture-order')
+  expect(page.get_by_label('Producto del pedido')).to_have_value('fixture-order')
+  if width==390:page.screenshot(path=str(V411/'soporte-v419.png'),animations='disabled')
+  page.keyboard.press('Escape')
   previous=page.locator('.sb389-back')
   expect(previous).to_be_in_viewport()
   previous.hover()
