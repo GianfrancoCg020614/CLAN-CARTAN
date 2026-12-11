@@ -34,6 +34,7 @@ with sync_playwright() as p:
    elif n=='rpc/cy371_list':value={'rows':[],'total':0}
    elif n=='rpc/cy371_search':
     value=[{'kind':'loan','id':'fixture-loan','full_name':'Préstamo sintético'}] if 'Prueba ficha' in str(data) else [{'kind':'client','id':'fixture-client','full_name':'Cliente sintético'}]
+   elif n=='rpc/cy371_client':value={'id':'fixture-client','phone':'+51900000000'}
    elif n=='rpc/cy371_loan':
     value={'id':'fixture-loan','client_id':'fixture-client','full_name':'Cliente sintético','status':'ACTIVE',
            'currency':'PEN','principal':'500.00','total_due':'550.00','paid':'100.00' if fixture_loan_paid[0] else '0.00','balance':'450.00' if fixture_loan_paid[0] else '550.00',
@@ -65,6 +66,20 @@ with sync_playwright() as p:
     expect(amounts.locator('[data-tone=interest] dd')).to_have_text(re.compile(r'50\.00'))
     expect(amounts.locator('[data-tone=balance] dd')).to_have_text(re.compile(r'450\.00'))
     if width==390: page.screenshot(path=str(V411/'ficha-v415.png'),animations='disabled')
+    page.get_by_role('button',name='Resumen para el cliente',exact=True).click()
+    summary=page.get_by_label('Vista previa del mensaje')
+    expect(summary).to_have_value(re.compile(r'Capital:.*Interés pactado:.*Total por cancelar:.*Vencimiento final:',re.S))
+    expect(page.get_by_role('link',name='Abrir WhatsApp')).to_have_attribute('href',re.compile(r'^https://wa.me/51900000000'))
+    if width==390: page.screenshot(path=str(V411/'sumilla-v418.png'),animations='disabled')
+    page.keyboard.press('Escape')
+    page.get_by_role('button',name='Acciones',exact=True).click()
+    page.get_by_role('button',name='Ampliar 1 mes o más',exact=True).click()
+    expect(page.get_by_label('Meses adicionales (1–12)')).to_have_value('1')
+    page.get_by_label('Meses adicionales (1–12)').fill('2')
+    expect(page.locator('.cy411-preview')).to_contain_text('31 mar. 2096')
+    expect(page.locator('.cy411-preview')).to_contain_text('1 → 3 meses')
+    page.keyboard.press('Escape')
+    page.keyboard.press('Escape')
     page.get_by_role('button',name='Corregir préstamo',exact=True).click()
     expect(page.get_by_label('Fecha de inicio',exact=True)).to_be_disabled()
     expect(page.get_by_text('Fecha bloqueada porque hay abonos registrados.')).to_be_visible()
@@ -74,6 +89,10 @@ with sync_playwright() as p:
     page.locator('#cy371results button').first.click()
     page.get_by_role('button',name='Corregir préstamo',exact=True).click()
     page.get_by_label('Fecha de inicio',exact=True).fill('2096-01-31')
+    expect(page.get_by_label('Vencimiento final',exact=True)).to_have_value('2096-02-29')
+    page.get_by_label('Plazo (meses)',exact=True).fill('2')
+    expect(page.get_by_label('Vencimiento final',exact=True)).to_have_value('2096-03-31')
+    page.get_by_label('Plazo (meses)',exact=True).fill('1')
     expect(page.get_by_label('Vencimiento final',exact=True)).to_have_value('2096-02-29')
     comparison=page.locator('.cy417-comparison')
     expect(comparison.get_by_role('columnheader',name='Antes')).to_be_visible()

@@ -125,7 +125,7 @@ function setup(){
  const originalClose=window.cy53.close;
  window.cy53.open=open;
  window.cy53.close=()=>{opened=false;checking=false;epoch++;clearTimeout(expiryTimer);clearModals();hideResults();access=null;summary=null;rows=[];shell.hidden=true;gate.hidden=false;layer.style.display='none';delete document.documentElement.dataset.ccActiveModule;originalClose?.();window.cc166OpenPanel?.();};
- window.cy53.refresh=reload;window.cy53.openDetail=loanDetail;window.cy53.closeDetail=closeModal;window.cy53.printDetail=()=>printCurrent();
+ window.cy53.refresh=reload;window.cy53.openDetail=loanDetail;window.cy53.closeDetail=closeModal;window.cy53.printDetail=()=>printLoan(currentLoan);
  window.cy54.refreshAuth=checkAccess;
  if(oldStatus)window.cy55.status=async function(){await oldStatus();if(opened)await checkAccess();};
  document.addEventListener('cc192-session-ended',()=>{owner='';if(opened)window.cy53.close();$('cy371content').replaceChildren();$('cy371summary').replaceChildren();});
@@ -332,7 +332,6 @@ async function pickClient(title,onSelect){
  input.addEventListener('input',()=>{clearTimeout(timer);const n=++seq;timer=setTimeout(async()=>{if(input.value.trim().length<2){results.textContent='Escribe al menos 2 caracteres.';return;}results.textContent='Buscando…';try{const all=await api('cy371_search',{p_query:input.value,p_limit:20});if(n!==seq||!dlg.isConnected)return;const found=all.filter(x=>x.kind==='client');results.innerHTML=found.length?found.map(x=>`<button type="button" data-pick="${esc(x.id)}"><strong>${esc(x.full_name)}</strong><small>${esc([x.alias,x.client_code].filter(Boolean).join(' · '))}</small></button>`).join(''):'Sin coincidencias.';results.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const c=found.find(x=>x.id===b.dataset.pick);closeModal();void onSelect(c);});}catch(e){results.textContent='No se pudo buscar. Reintenta.';}},250);});
  input.focus();
 }
-function addMonths(value,months){const d=new Date(value+'T12:00:00'),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+Number(months));d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
 const supportedCurrencies=['PEN','USD','EUR','MXN','CLP','COP','ARS','BOB','BRL','UYU','PYG','GBP','CAD','GTQ','CRC','DOP','PAB','VES','NIO','HNL','SVC','CUP','JMD','HTG','TTD','BZD','GYD','SRD','AWG','ANG','BSD','BBD','XCD','CHF','AUD','NZD','JPY','CNY','INR','KRW','ZAR','EGP','MAD','NGN','KES','GHS','AED','SAR','TRY','SEK','NOK','DKK','PLN','CZK','HUF','RON','UAH','RUB','IDR','MYR','SGD','THB','PHP','VND','HKD','TWD','ILS'];
 function loanForm(c){
  const loanClock=()=>new Date(Date.now()+clockOffset);
@@ -401,15 +400,15 @@ async function loanDetail(id){
  const active=l.status==='ACTIVE'&&decimal(l.balance)>0n;
  dialog('Préstamo '+code(l),`<div class="cy371-loan-heading"><h3>${esc(l.full_name)}</h3><span>${esc(l.status==='CANCELLED'?'Cancelado':decimal(l.balance)===0n?'Pagado':l.status==='CLOSED'?'Finalizado':'Activo')}</span></div><dl class="cy371-facts cy415-loan-amounts">${loanAmounts(l).map(([label,value,tone])=>`<div data-tone="${tone}"><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
  <dl class="cy371-facts">${[['Interés mensual',l.monthly_rate+'%'],['Plazo',l.months+' meses'],['Cuotas',l.installments.length],['Moneda',l.currency],['Inicio',date(l.issued_on)],['Vencimiento',date(l.final_due)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
- <div class="cy371-detail-actions">${active?button('Registrar abono','payment:'+id,'green')+button('Corregir préstamo','correct:'+id,'cy417-correct'):''}${button('Ficha del cliente','client:'+l.client_id)}${button('Imprimir / guardar PDF','print')}${button('Acciones','actions:'+id+':detail')}</div>
+ <div class="cy371-detail-actions">${active?button('Registrar abono','payment:'+id,'green')+button('Corregir préstamo','correct:'+id,'cy417-correct'):''}${button('Ficha del cliente','client:'+l.client_id)}${button('Resumen para el cliente','summary:'+id)+button('Imprimir / guardar PDF','print')}${button('Acciones','actions:'+id+':detail')}</div>
  <details open><summary>Cronograma de pagos</summary><div class="cy371-modal-table"><table><thead><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr></thead><tbody>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</tbody></table></div></details>
  <details><summary>Pagos y abonos (${l.payments.length})</summary>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · <strong>${esc(money(p.amount,l.currency))}</strong> · ${esc(p.payment_method||'No indicado')}<br>${esc(p.memo||'')} ${button('Comprobante','receipt:'+p.id)}</p>`).join('')||'<p>Sin abonos registrados.</p>'}</details>
  <details><summary>Garantía y observaciones</summary><p>${esc(l.collateral||'Sin garantía registrada.')}</p><p>${esc(l.notes||'Sin observaciones.')}</p></details>
- <details><summary>Historial y correcciones</summary>${l.extensions.map(x=>`<p>${date(x.created_at)} · Ampliación: ${date(x.old_due_on)} → ${date(x.new_due_on)} · ${esc(x.reason||'')}</p>`).join('')}${l.corrections.map(x=>`<p>${date(x.created_at)} · Corrección: ${esc(x.reason)}${x.revised_issued_on?' · Inicio: '+esc(date(x.previous_issued_on))+' → '+esc(date(x.revised_issued_on)):''} · Total ${esc(money(x.total_due,l.currency))}</p>`).join('')||(!l.extensions.length?'<p>Sin cambios registrados.</p>':'')}</details>`);
+ <details><summary>Historial y correcciones</summary>${l.extensions.map(x=>`<p>${date(x.created_at)} · Ampliación: ${esc(x.old_months)} → ${esc(x.new_months)} meses · ${date(x.old_due_on)} → ${date(x.new_due_on)} · ${esc(x.reason||'')}</p>`).join('')}${l.corrections.map(x=>`<p>${date(x.created_at)} · Corrección: ${esc(x.reason)}${x.revised_issued_on?' · Inicio: '+esc(date(x.previous_issued_on))+' → '+esc(date(x.revised_issued_on)):''} · Total ${esc(money(x.total_due,l.currency))}</p>`).join('')||(!l.extensions.length?'<p>Sin cambios registrados.</p>':'')}</details>`);
 }
 async function loanActions(id,fromDetail=false){
  const l=await api('cy371_loan',{p_id:id});
- dialog('Acciones · '+code(l),`<div class="cy371-pick-list">${button('Ver ficha','loan:'+id)}${l.status==='ACTIVE'&&decimal(l.balance)>0n?button('Registrar abono','payment:'+id)+button('Ampliar plazo','extend:'+id)+(fromDetail?'':button('Corregir préstamo','correct:'+id)):''}${l.status==='ACTIVE'&&decimal(l.balance)===0n?button('Finalizar préstamo pagado','finish:'+id):''}${button('Preparar mensaje de WhatsApp','whatsapp:'+id)}</div>`);
+ dialog('Acciones · '+code(l),`<div class="cy371-pick-list">${button('Ver ficha','loan:'+id)}${l.status==='ACTIVE'&&decimal(l.balance)>0n?button('Registrar abono','payment:'+id)+button('Ampliar 1 mes o más','extend:'+id)+(fromDetail?'':button('Corregir préstamo','correct:'+id)):''}${l.status==='ACTIVE'&&decimal(l.balance)===0n?button('Finalizar préstamo pagado','finish:'+id):''}${button('Preparar mensaje de WhatsApp','whatsapp:'+id)}</div>`);
 }
 async function editLoan(id,extend){
  const l=await api('cy371_loan',{p_id:id});
@@ -419,24 +418,25 @@ async function editLoan(id,extend){
  const comparison=document.createElement('section');
  comparison.className='cy417-comparison';
  preview.after(comparison);
- const start=form.elements.issued_on;
+ const start=form.elements.issued_on, term=form.elements.months;
  form.elements.reason.required=true;
  form.elements.reason.minLength=3;
  const update=event=>{
   comparison.replaceChildren();
   try{
-   const capital=extend?decimal(l.principal):decimal(form.elements.principal.value),rate=extend?0n:decimal(form.elements.monthly_rate.value),months=Number(form.elements.months.value);
+   const months=Number(term.value);
    if(!Number.isInteger(months)||months<1||months>(extend?12:120)||extend&&Number(l.months)+months>120)throw Error('Revisa el plazo.');
-   const total=extend?decimal(l.total_due):capital+(capital*rate*BigInt(months)+5000n)/10000n,paid=decimal(l.paid);
-   if(total<paid)throw Error('El total corregido no puede ser menor que los abonos registrados.');
    const issued=start&&!start.disabled?tools.iso(start.value):l.issued_on;
-   if(start&&!start.disabled&&event?.target===start){
+   if(!extend&&(event?.target===start||event?.target===term)){
     form.elements.final_due.value=tools.addCalendarMonths(issued,months);
    }
-   const due=extend?addMonths(l.final_due,months):tools.iso(form.elements.final_due.value);
+   const due=extend?tools.addCalendarMonths(l.final_due,months):tools.iso(form.elements.final_due.value);
    if(start&&!start.disabled&&issued!==l.issued_on&&due<=issued)throw Error('El vencimiento debe ser posterior al inicio.');
+   const capital=extend?decimal(l.principal):decimal(form.elements.principal.value),rate=extend?0n:decimal(form.elements.monthly_rate.value);
+   const total=extend?decimal(l.total_due):capital+(capital*rate*BigInt(months)+5000n)/10000n,paid=decimal(l.paid);
+   if(total<paid)throw Error('El total corregido no puede ser menor que los abonos registrados.');
 
-   preview.innerHTML=`<strong>Vista previa de condiciones</strong><dl class="cy371-facts">${[['Inicio',issued===l.issued_on?date(issued):date(l.issued_on)+' → '+date(issued)],['Capital',money(l.principal,l.currency)+' → '+money(tools.major(capital),l.currency)],['Total pactado',money(l.total_due,l.currency)+' → '+money(tools.major(total),l.currency)],['Total por cancelar',money(l.balance,l.currency)+' → '+money(tools.major(total-paid),l.currency)],['Vencimiento',date(l.final_due)+' → '+date(due)]].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><small>Supabase valida las condiciones y abonos actuales al guardar. No se modifican registros hasta confirmar.</small>`;
+   preview.innerHTML=`<strong>Vista previa de condiciones</strong><dl class="cy371-facts">${[['Inicio',issued===l.issued_on?date(issued):date(l.issued_on)+' → '+date(issued)],['Capital',money(l.principal,l.currency)+' → '+money(tools.major(capital),l.currency)],['Total pactado',money(l.total_due,l.currency)+' → '+money(tools.major(total),l.currency)],['Total por cancelar',money(l.balance,l.currency)+' → '+money(tools.major(total-paid),l.currency)],['Plazo',l.months+' → '+(extend?Number(l.months)+months:months)+' meses'],['Vencimiento',date(l.final_due)+' → '+date(due)]].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><small>Supabase valida las condiciones y abonos actuales al guardar. No se modifican registros hasta confirmar.</small>`;
    if(!extend&&(issued!==l.issued_on||due!==l.final_due)){
     const items=l.installments;
     if(!items.length)throw Error('El préstamo no tiene cronograma.');
@@ -461,6 +461,24 @@ async function editLoan(id,extend){
  },()=>loanDetail(id));
 }
 async function finishLoan(id){const dlg=dialog('Finalizar préstamo pagado',`<form class="cy371-form"><p>Se conservarán el cliente, el cronograma y todos los abonos.</p><label class="cy371-consent"><input type="checkbox" required> Confirmo la finalización.</label>${formFooter('Finalizar préstamo')}</form>`);bindForm(dlg,'close',()=>({loan_id:id}),()=>loanDetail(id));}
+async function loanSummary(id){
+ const generation=epoch;
+ const loan=await api('cy371_loan',{p_id:id});
+ const client=await api('cy371_client',{p_id:loan.client_id});
+ if(generation!==epoch||!opened)return;
+ const amountLines=loanAmounts(loan).map(([label,value])=>label+': '+value);
+ const term=loan.months===1?'1 mes':loan.months+' meses';
+ const lines=['COBRA YA · '+code(loan), ...amountLines,
+  'Inicio: '+date(loan.issued_on), 'Plazo: '+term, 'Vencimiento final: '+date(loan.final_due)];
+ if(loan.status==='CANCELLED')lines.splice(1,0,'Préstamo anulado');
+ if(loan.status==='ACTIVE'&&loan.next_due)lines.push('Próxima cuota: '+date(loan.next_due));
+ const text=lines.join('\n');
+ const link=tools.whatsappLink(client.phone,text);
+ const dlg=dialog('Resumen para el cliente',`<label>Vista previa del mensaje<textarea rows="12" readonly>${esc(text)}</textarea></label>
+  <div class="cy371-detail-actions"><button type="button" data-summary-print>Guardar resumen en PDF</button>
+  ${link?`<a class="cy371-submit" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>`:'<p>Registra un teléfono con código de país para abrir WhatsApp.</p>'}</div>`);
+ dlg.querySelector('[data-summary-print]').onclick=()=>printLoan(loan,lines);
+}
 async function whatsapp(id,bucket='auto'){
  const generation=epoch;
  const [l,ctx]=await Promise.all([api('cy371_loan',{p_id:id}),api('cy372_context',{p_timezone:timeZone})]),c=await api('cy371_client',{p_id:l.client_id});
@@ -478,7 +496,7 @@ async function printReceipt(id){
  try{const r=await api('cy372_receipt',{p_payment:id,p_timezone:timeZone}),lines=tools.receiptLines(r);popup.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>COBRA YA · Abono ${esc(r.id)}</title><style>body{font:15px system-ui;margin:32px;color:#15102d}img{width:100px}dl div{padding:9px 0;border-bottom:1px solid #ddd}dt{font-size:12px;color:#555}dd{margin:4px 0;overflow-wrap:anywhere}</style><img src="${esc(location.origin)}/assets/logo-cobraya-v304.avif" alt="CobraYa! CLAN CARTAN"><h1>🐍 COBRA YA!</h1><h2>Comprobante interno de abono</h2><dl>${lines.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p>No constituye un comprobante tributario autorizado. El saldo corresponde al momento de la consulta.</p><strong>www.ClanCartan.com</strong></html>`);popup.document.close();popup.focus();popup.print();}catch(e){popup.close();throw e;}
 }
 
-function printCurrent(){if(!currentLoan)return;const l=currentLoan,w=window.open('','_blank','width=900,height=700');if(!w){status('Permite ventanas emergentes para imprimir.',true);return;}w.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>${esc(code(l))} · COBRA YA</title><style>body{font:14px system-ui;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style><h1>COBRA YA · CLAN CARTAN</h1><h2>${esc(code(l))} · ${esc(l.full_name)}</h2><dl>${loanAmounts(l).map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><p>Inicio: ${esc(date(l.issued_on))} · Vencimiento: ${esc(date(l.final_due))}</p><h3>Cronograma</h3><table><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</table><h3>Historial de abonos</h3>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · ${esc(money(p.amount,l.currency))} · ${esc(p.payment_method||'')} · ${esc(p.memo||'')}</p>`).join('')||'<p>Sin abonos.</p>'}</html>`);w.document.close();w.focus();setTimeout(()=>w.print(),350);}
+function printLoan(l,summary){if(!l)return;const w=window.open('','_blank','width=900,height=700');if(!w){status('Permite ventanas emergentes para imprimir.',true);return;}w.document.write(summary?`<!doctype html><html lang="es"><meta charset="utf-8"><title>Resumen · ${esc(code(l))}</title><style>body{font:15px/1.6 system-ui;margin:32px;color:#172033}p{margin:4px 0}</style><h1>${esc(summary[0])}</h1>${summary.slice(1).map(line=>`<p>${esc(line)}</p>`).join('')}</html>`:`<!doctype html><html lang="es"><meta charset="utf-8"><title>${esc(code(l))} · COBRA YA</title><style>body{font:14px system-ui;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #aaa;padding:8px;text-align:left}</style><h1>COBRA YA · CLAN CARTAN</h1><h2>${esc(code(l))} · ${esc(l.full_name)}</h2><dl>${loanAmounts(l).map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><p>Inicio: ${esc(date(l.issued_on))} · Vencimiento: ${esc(date(l.final_due))}</p><h3>Cronograma</h3><table><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</table><h3>Historial de abonos</h3>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · ${esc(money(p.amount,l.currency))} · ${esc(p.payment_method||'')} · ${esc(p.memo||'')}</p>`).join('')||'<p>Sin abonos.</p>'}</html>`);w.document.close();w.focus();setTimeout(()=>w.print(),350);}
 async function handle(e){
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const [action,a,c,d]=b.dataset.action.split(':');
  try{
@@ -524,7 +542,8 @@ async function handle(e){
   else if(action==='receipt')await receiptDetail(a);
   else if(action==='receipt-pdf'){b.disabled=true;const generation=epoch;try{const r=await api('cy372_receipt',{p_payment:a,p_timezone:timeZone}),pdf=await tools.receiptPdf(r);if(generation===epoch&&opened&&access?.allowed)download(pdf,'COBRA-YA-abono-'+r.id+'.pdf');}finally{b.disabled=false;}}
   else if(action==='receipt-print')await printReceipt(a);
-  else if(action==='print')printCurrent();
+  else if(action==='summary')await loanSummary(a);
+  else if(action==='print')printLoan(currentLoan);
  }catch(error){fail(error);}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
