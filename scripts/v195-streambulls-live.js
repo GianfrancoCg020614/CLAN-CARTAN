@@ -205,7 +205,7 @@ function board(root,s,uid,jwt){
   actionPrompt('Asignar cliente a una posición libre',[
    {key:'slot',title:'Posición',options:opts,required:true},
    {key:'name',title:'Cliente / alias',required:true},
-   {key:'phone',title:'WhatsApp con +51'},
+   {key:'phone',title:'WhatsApp',type:'tel'},
    {key:'start',title:'Fecha de inicio',type:'date',value:limaDay(now),required:true},
    {key:'duration',title:'Duración del cliente (días)',type:'number',min:1,max:366,value:30,required:true},
    {key:'price',title:'Precio contratado (S/)',type:'number',min:0,step:'0.01',value:0,required:true},
@@ -267,7 +267,7 @@ function board(root,s,uid,jwt){
    ],v=>formGate('sb_oper_record_payment',{p_contract:r.contract.id,p_amount:Number(v.amount),
     p_method:v.method,p_reference:v.reference},'Pago declarado registrado; no modifica la billetera.'))));
    box.append(B('Editar contacto',()=>actionPrompt('Editar datos del cliente',[
-    {key:'name',title:'Alias',value:r.client.alias,required:true},{key:'phone',title:'WhatsApp (+51)',value:r.client.phone_e164||''},
+    {key:'name',title:'Alias',value:r.client.alias,required:true},{key:'phone',title:'WhatsApp',type:'tel',value:r.client.phone_e164||''},
     {key:'email',title:'Correo',type:'email',value:r.client.email||''}
    ],v=>formGate('sb_oper_edit_client',{p_client:r.client.id,p_name:v.name,p_phone:v.phone,p_email:v.email}))));
    box.append(B('Registrar conexión',()=>gate('sb_oper_update_contract',{p_contract:r.contract.id,p_action:'CONNECTION',p_notes:null})));

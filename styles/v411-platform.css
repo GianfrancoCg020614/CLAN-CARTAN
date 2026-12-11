@@ -204,3 +204,36 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy417-correct {
   background:color-mix(in srgb,#7c3aed var(--v411-tint),var(--ui-surface))!important;
   border-color:color-mix(in srgb,#7c3aed 48%,var(--ui-line))!important;
 }
+
+.cc420-phone {
+  display:grid;
+  grid-template-columns:minmax(92px,1fr) minmax(0,1.25fr);
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  width:100%;
+}
+.cc420-phone > :is(input,select) { min-width:0; width:100%; box-sizing:border-box; }
+.cc420-phone > [hidden] { display:none!important; }
+.cc420-phone:has(input[aria-label^="Código"]:not([hidden])) {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);}
+.cc420-phone:has(input[aria-label^="Código"]:not([hidden])) select {grid-column:1 / -1;}
+.cc420-identity {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:4px 10px;
+  min-width:0;
+  font-size:13px;
+  overflow-wrap:anywhere;
+}
+.cc420-identity span { color:var(--ui-muted); }
+.cc420-identity span:empty { display:none; }
+#mc158layer.mc373-layer .mc158head > .cc420-identity,
+#ma1611layer.ma388-layer .ma1611-head > .cc420-identity {
+  grid-column:1 / -1;
+}
+#cy53layer.cy371-layer .cy371-header:has(>.cc420-identity) {height:auto;min-height:82px;flex-wrap:wrap;}
+#cy53layer.cy371-layer .cy371-header > .cc420-identity { flex-basis:100%; }
+html[data-cc-theme] #cy53layer.cy371-layer .cc420-notify {
+  border-color:color-mix(in srgb,#16a34a 50%,var(--ui-line))!important;
+}

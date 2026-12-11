@@ -289,7 +289,7 @@ async function lookupDni(input){
   const matches=await window.cc80.api('mc_people?select=full_name,phone,verification_source&document_type=eq.DNI&document_number=eq.'+dni+'&limit=1');
   if(!current())return;
   if(matches.length){
-   const filled=fillName(matches[0].full_name);const phone=form.elements.namedItem(prefix+'Phone');if(!phone.value)phone.value=matches[0].phone||'';
+   const filled=fillName(matches[0].full_name);const phone=form.elements.namedItem(prefix+'Phone');if(!phone.value){phone.value=matches[0].phone||'';window.CCContactPhone?.refresh(phone);}
    if(filled)info.textContent='Datos encontrados en tu cartera.';
   }
   if(matches[0]?.verification_source==='API_PERU')return;

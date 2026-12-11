@@ -234,6 +234,12 @@ function userRole(){
  if(data.super)return 'SÚPER RESELLER · STREAM BULL’S';
  return active.length?'RESELLER · '+active.join(' · '):'AFILIADO · SIN NEGOCIOS ACTIVOS';
 }
+window.cc420Role=service=>{
+ if(!verified||!user||session()?.userId!==user)return 'Verificando acceso';
+ if(data.admin)return 'Administrador';
+ if(service==='STREAM_BULLS'&&data.super)return 'Súper reseller';
+ return access(service).ok?'Reseller':'Afiliado';
+};
 function appendBusinessStatus(parent,rows){
  const list=make('ul','cc316-business-status');list.setAttribute('aria-label','Activación por negocio');
  for(const row of rows){const item=make('li',businessLive(row)?'cc316-live':'');

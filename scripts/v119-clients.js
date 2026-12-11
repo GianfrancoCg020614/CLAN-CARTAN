@@ -104,7 +104,7 @@ window.cc119EditClient=function(client,refresh,notice){
  document.body.appendChild(overlay);
  const form=byId('cc119editForm'),status=byId('cc119editStatus'),comparison=byId('cc119compare');
  const doc=form.elements.doc,name=form.elements.name,alias=form.elements.alias,phone=form.elements.phone,email=form.elements.email,address=form.elements.address,district=form.elements.district,reference=form.elements.address_reference,notes=form.elements.notes;
- doc.value=client.document_number||'';name.value=client.full_name||'';alias.value=client.alias||'';phone.value=client.phone||'';email.value=client.email||'';address.value=client.address||'';district.value=client.district||'';reference.value=client.address_reference||'';notes.value=client.notes||'';
+ doc.value=client.document_number||'';name.value=client.full_name||'';alias.value=client.alias||'';phone.value=client.phone||'';window.CCContactPhone?.refresh(phone);email.value=client.email||'';address.value=client.address||'';district.value=client.district||'';reference.value=client.address_reference||'';notes.value=client.notes||'';
  function say(text){status.textContent=text;}
  byId('cc119editClose').onclick=closeEdit;byId('cc119editCancel').onclick=closeEdit;
  byId('cc119sendWa').onclick=()=>{
