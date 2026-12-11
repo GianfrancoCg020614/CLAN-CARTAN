@@ -3,7 +3,7 @@
 'use strict';
 const session=()=>window.CC_V53_SESSION;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let dialog,launcher,owner='',admin=false,ticket=null,state='OPEN',query='',rows=[],busy=false,epoch=0,request=null,draft='',messages=[],focus,searchTimer,listSeq=0,threadSeq=0,uploadRequest=null,uploadPath='',purchases=[],purchaseSeq=0,hasOlderMessages=false;
+let dialog,launcher,owner='',admin=false,ticket=null,state='OPEN',query='',rows=[],busy=false,epoch=0,request=null,draft='',messages=[],focus,searchTimer,listSeq=0,threadSeq=0,uploadRequest=null,uploadPath='',purchases=[],purchaseSeq=0,hasOlderMessages=false,preferredOrder='';
 const $=s=>dialog?.querySelector(s);
 const date=v=>new Date(v).toLocaleString('es-PE',{dateStyle:'short',timeStyle:'short'});
 const icons={close:'close',new:'plus',refresh:'refresh',list:'back',open:'clock',resolved:'check',retry:'refresh'};
@@ -52,15 +52,19 @@ async function loadList(more=false){
   status('');
  }catch(e){if(seq===listSeq&&dialog?.open&&!ticket)status(e.message,true);}
 }
-function newView(){
+function newView(orderId=''){
+ preferredOrder=orderId;
  listSeq++;ticket=null;request=crypto.randomUUID();chrome();
- $('.cc398-support-content').innerHTML=`${btn('← Mis consultas','list')}<h3>¿Cómo podemos ayudarte?</h3><form data-support-form="create"><label>Motivo<select name="reason"><option>Información de producto</option><option>Ayuda con mi compra</option><option>Propuesta de proveedor</option><option>Otro motivo</option></select></label><label data-support-business>Negocio<select name="business"><option value="CLAN_CARTAN">CLAN CARTAN</option><option value="COBRA_YA">COBRA YA</option><option value="MI_COCHERA">MI COCHERA</option><option value="MI_ALQUILER">MI ALQUILER</option><option value="STREAM_BULLS">STREAM BULL’S</option></select></label><div class="cc399-purchase-fields" hidden><label>Pedido<select name="order_id" aria-label="Seleccionar mi compra"></select></label><div class="cc399-purchase-pagination"></div><label>Producto<select name="order_product" aria-label="Producto del pedido" disabled></select></label></div><label data-support-subject>Asunto (opcional)<input name="subject" minlength="3" maxlength="160"></label><label>Tu consulta<textarea name="body" required maxlength="4000" rows="5" placeholder="Describe qué ocurrió. No incluyas contraseñas ni códigos de acceso."></textarea></label><button type="submit">Enviar consulta</button></form>`;
+ $('.cc398-support-content').innerHTML=`${btn('← Mis consultas','list')}<h3>¿Cómo podemos ayudarte?</h3><form data-support-form="create"><label>Motivo<select name="reason"><option>Información de producto</option><option>Ayuda con mi compra</option><option>Propuesta de proveedor</option><option>Otro motivo</option></select></label><label data-support-business>Negocio<select name="business"><option value="CLAN_CARTAN">CLAN CARTAN</option><option value="COBRA_YA">COBRA YA</option><option value="MI_COCHERA">MI COCHERA</option><option value="MI_ALQUILER">MI ALQUILER</option><option value="STREAM_BULLS">STREAM BULL’S</option></select></label><div class="cc399-purchase-fields" hidden><label>Pedido<select name="order_id" aria-label="Seleccionar mi compra"></select></label><div class="cc399-purchase-pagination"></div><label>Producto<select name="order_product" aria-label="Producto del pedido" disabled></select></label></div><label data-support-subject>Asunto (opcional)<input name="subject" minlength="3" maxlength="160"></label><label>Tu consulta<textarea name="body" required maxlength="4000" rows="5" placeholder="Describe qué ocurrió. No incluyas contraseñas ni códigos de acceso."></textarea></label><button type="submit">Enviar consulta</button></form>`; if(preferredOrder){
+  $('[name=reason]').value='Ayuda con mi compra';
+  reasonChanged();
+ }
 }
 function renderPurchases(){
- const select=$('[name=order_id]');if(!select)return;const prior=select.value;
+ const select=$('[name=order_id]');if(!select)return;const prior=select.value||preferredOrder;
  select.replaceChildren(new Option(purchases.length?'Selecciona tu pedido':'No tienes compras registradas',''));
  for(const p of purchases)select.add(new Option((p.order_code||p.id)+' · '+p.title,p.id));
- if(purchases.some(p=>p.id===prior))select.value=prior;
+ if(purchases.some(p=>p.id===prior)){select.value=prior;preferredOrder='';}
  updateProduct();
 }
 function updateProduct(){
@@ -76,6 +80,7 @@ async function loadPurchases(more=false){
   const found=await api('purchases',prior?{before:prior.created_at,before_id:prior.id}:{});
   if(seq!==purchaseSeq||!form.isConnected||form.elements.reason.value!=='Ayuda con mi compra')return;
   purchases=more?[...purchases,...found]:found;renderPurchases();
+  if(preferredOrder&&found.length===20&&purchases.length<100)return void loadPurchases(true);
   $('.cc399-purchase-pagination').innerHTML=found.length===20?btn('Cargar pedidos anteriores','older-purchases'):'';
   status(purchases.length?'Selecciona el pedido sobre el que necesitas ayuda.':'No tienes compras registradas. Puedes elegir «Otro motivo» para consultar.');
  }catch(e){if(seq===purchaseSeq&&form.isConnected){status(e.message,true);$('.cc399-purchase-pagination').innerHTML=btn('Reintentar carga de compras','retry-purchases');}}
@@ -131,7 +136,8 @@ async function submit(form){
   }
  }catch(e){if(current())status(e.message,true);}finally{if(current()){busy=false;if(send.isConnected)send.disabled=false;}}
 }
-async function open(){
+async function open(orderId){
+ const selectedOrder=typeof orderId==='string'?orderId:'';
  if(!session()?.jwt){window.alert('Inicia sesión en CLAN CARTAN para consultar soporte.');return;}
  if(dialog?.open){if(owner===session().userId)return;close();}
  if(owner!==session().userId){query='';state='OPEN';rows=[];messages=[];purchases=[];admin=false;uploadRequest=null;uploadPath='';}
@@ -158,7 +164,7 @@ async function open(){
    busy=true;b.disabled=true;try{await api('status',{ticket_id:ticket.id,status:ticket.status==='OPEN'?'RESOLVED':'OPEN',request_id:crypto.randomUUID()});if(current())await loadThread();}catch(err){if(current())status(err.message,true);}finally{if(current()){busy=false;if(b.isConnected)b.disabled=false;}}
   }
  });
- try{const ctx=await api('context');if(!current())return;admin=ctx.admin;listView();}catch(e){if(!current())return;status(e.message,true);$('.cc398-support-content').innerHTML=btn('Reintentar conexión','retry');node.addEventListener('click',e=>{if(current()&&e.target.dataset.support==='retry'){close();void open();}});}
+ try{const ctx=await api('context');if(!current())return;admin=ctx.admin;if(selectedOrder)newView(selectedOrder);else listView();}catch(e){if(!current())return;status(e.message,true);$('.cc398-support-content').innerHTML=btn('Reintentar conexión','retry');node.addEventListener('click',e=>{if(current()&&e.target.dataset.support==='retry'){close();void open();}});}
 }
 window.cc398Support=Object.freeze({open});
 function sync(){
