@@ -56,7 +56,7 @@ export function sellerFixture(mode='super'){
   window.cc166RefreshPanel();await wait(130);checks.purchaseFilterPreserved=q('[aria-label="Filtrar mis compras por estado"]')?.value==='REFUNDED';
   const next=q('[aria-label="Filtrar mis compras por estado"]');if(next){next.value='PAID_AWAITING_DELIVERY';next.dispatchEvent(new Event('change'));}
   checks.pendingPurchase=all('.cc167-order-row').length===1&&q('.cc167-order-row')?.textContent.includes('own-pending');
-  q('.cc167-order-row button')?.click();checks.sellerContact=__whatsapp.startsWith('https://wa.me/51912345678?text=');
+  [...document.querySelectorAll('.cc167-order-row button')].find(b=>b.textContent==='Notificar vendedor')?.click();checks.sellerContact=__whatsapp.startsWith('https://wa.me/51912345678?text=');
   go('Catálogo');checks.catalogOpens=__catalog===1&&q('#cc166-panel').hidden;
   q('#cc177-return-panel button')?.click();checks.catalogReturn=!q('#cc166-panel').hidden;
   checks.noSellerControls=!all('.cc166-navitem').some(x=>/Mis publicaciones|Mis ventas|Usuarios/.test(x.textContent));
