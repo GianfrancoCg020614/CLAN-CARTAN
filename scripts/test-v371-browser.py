@@ -103,7 +103,7 @@ with sync_playwright() as p:
     name='Cliente navegador '+str(int(time.time()))
     page.locator('.cy371-dialog input[name=full_name]').fill(name)
     page.locator('.cy371-dialog input[name=alias]').fill('Prueba responsive')
-    page.locator('.cy371-dialog input[name=phone]').fill('987111222')
+    page.get_by_label('Número de teléfono sin prefijo').fill('987111222')
     page.locator('.cy371-dialog form').evaluate('(f)=>{f.requestSubmit();f.requestSubmit();}')
     page.wait_for_function("document.querySelector('#cy371dialogTitle')?.textContent==='Ficha del cliente'")
     assert int(sql("select count(*) from public.cy_clients where full_name="+literal(name)))==1

@@ -30,7 +30,7 @@ function verifyLoan(l){
  amount(l.balance,l.currency);return {total,paid,balance:total-paid};
 }
 function reminder(l,reference,bucket='auto'){
- const {balance}=verifyLoan(l),now=iso(reference),greeting=`👋 Hola, ${l.full_name}.`,code=`📄 Préstamo: ${loanCode(l)}`;
+ const {balance}=verifyLoan(l),now=iso(reference),greeting=`👋 Hola, ${l.full_name}. Te saludamos desde COBRA YA!`,code=`📄 Préstamo: ${loanCode(l)}`;
  if(balance===0n)return `🐍 COBRA YA!\n\n${greeting}\n\n🎉 ¡Préstamo cancelado por pago completo!\n${code}\n✅ Saldo pendiente: ${amount('0',l.currency)} ${l.currency}\n\nGracias por cumplir con tus pagos. 🤝\n\nwww.ClanCartan.com`;
  if(l.status!=='ACTIVE')throw Error('Este préstamo no admite recordatorios de cobro.');
  let pending=l.installments.filter(i=>minor(i.amount)>minor(i.paid_total)).sort((a,b)=>a.due_on.localeCompare(b.due_on)||a.installment_number-b.installment_number);
@@ -41,7 +41,7 @@ function reminder(l,reference,bucket='auto'){
  const sum=pending.reduce((s,i)=>s+minor(i.amount)-minor(i.paid_total),0n),first=pending[0].due_on,last=pending[pending.length-1].due_on,late=bucket==='late';
  const heading=late?`⚠️ Tienes ${pending.length===1?'una cuota pendiente':'cuotas pendientes'}.`:`📅 ${pending.length===1?'Recordatorio de tu próxima cuota.':'Recordatorio de tus próximas cuotas.'}`;
  const dates=first===last?`📅 ${late?'Venció':'Vence'}: ${date(first)}`:`📅 Vencimientos: ${date(first)} al ${date(last)}`;
- return `🐍 COBRA YA!\n\n${greeting}\n\n${heading}\n${code}\n${dates}\n💰 ${late?'Pendiente':'Importe pendiente'}: ${amount(major(sum),l.currency)} ${l.currency}\n\n${late?'Por favor, comunícate para regularizar tu pago.':'Por favor, realiza tu pago en la fecha indicada.'}\n\n${late?'Gracias por tu atención.':'¡Gracias por tu puntualidad!'} 🤝\n\nwww.ClanCartan.com`;
+ return `🐍 COBRA YA!\n\n${greeting}\n\n${heading}\n${code}\n${dates}\n💰 ${late?'Pendiente':'Importe pendiente'}: ${amount(major(sum),l.currency)} ${l.currency}\n💳 Saldo total al ${date(now)}: ${amount(major(balance),l.currency)} ${l.currency}\n\n${late?'Por favor, comunícate para regularizar tu pago.':'Por favor, realiza tu pago en la fecha indicada.'}\n\n${late?'Gracias por tu atención.':'¡Gracias por tu puntualidad!'} 🤝\n\nwww.ClanCartan.com`;
 }
 function receiptLines(r){
  if(!r?.id||!r.full_name||!r.loan_id||r.status!=='Registrado'||r.internal_receipt!==true||!r.balance_as_of||!Number.isFinite(Date.parse(r.balance_as_of))||minor(r.amount)<=0n)throw Error('Comprobante no verificable.');
