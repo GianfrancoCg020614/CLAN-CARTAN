@@ -112,3 +112,8 @@ html body.view-store #app #productos .cc423-seller {
 .cc424-supplier-panel { margin:10px 0; }
 .cc424-supplier-fields { display:grid; gap:10px; padding:10px; }
 .cc424-supplier-logo { width:60px; height:60px; object-fit:contain; border-radius:50%; }
+html #cc166-panel .cc424-supplier-panel > summary {
+  color:var(--ui-text,#e4eaf0); font-weight:700; cursor:pointer;
+}
+#cc166-panel .cc424-supplier-fields label { display:grid; gap:6px; }
+#cc166-panel .cc424-supplier-fields input { width:100%; min-width:0; }
