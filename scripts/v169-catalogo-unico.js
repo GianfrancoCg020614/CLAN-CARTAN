@@ -56,7 +56,7 @@
   }
   const flyerUrl=product=>FLYER_RE.test(product.flyer_path||'')
     ?ROOT+'/storage/v1/object/public/cc-stream-flyers/'+product.flyer_path:'';
-  const seller=product=>String(product.seller_name||product.seller_display_name||'Vendedor verificado').trim();
+  const seller=product=>String(product.seller_name||product.seller_display_name||'Proveedor de STREAM BULL’S').trim();
   function flyer(product,cls,loading){
     const image=text('img',cls);
     image.src=flyerUrl(product);
@@ -83,7 +83,7 @@
     content.append(text('p','cc423-description',product.description||'Consulta las condiciones de acceso y entrega del servicio.'));
     const details=text('dl','cc169-product-facts');
     const fact=(label,value)=>{const item=text('div','cc169-product-fact');item.append(text('dt','',label),text('dd','',value));details.append(item);};
-    fact('Vendedor',seller(product));
+    fact('Proveedor',seller(product));
     fact('Vigencia',product.duration_days+' días');
     fact('Entrega','Según condiciones de la publicación');
     fact('Modalidad','Acceso digital');
@@ -136,7 +136,16 @@
     const meta=text('div','product-topmeta');
     meta.append(text('span','v23-product-category',isStreaming(product.service)?'Streaming':'Recursos'));
     meta.append(text('span','availability-badge',product.stock+' disponible'+(Number(product.stock)===1?'':'s')));
-    body.append(meta,text('p','cc423-seller',seller(product)));
+    const byline=text('p','cc423-seller');
+    if(/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(product.supplier_logo||'')){
+      const logo=text('img','cc424-catalog-logo');
+      logo.src=ROOT+'/storage/v1/object/public/cc-stream-supplier-logos/'+product.supplier_logo;
+      logo.alt='';logo.loading='lazy';
+      logo.addEventListener('error',()=>logo.remove(),{once:true});
+      byline.append(logo);
+    }
+    byline.append(text('span','',seller(product)));
+    body.append(meta,byline);
     const heading=text('h3','cc169-offer-title');
     heading.append(button(product.title,()=>openProduct(product),'cc423-title-button'));
     body.append(heading,text('p','cc423-service-meta','Acceso digital · '+product.duration_days+' días'));
@@ -261,7 +270,16 @@
         if(publicFallback&&result.some(p=>p.price_tier!=='PUBLIC'||p.distributor_price_pen!=null))
           throw Error('No se pudo validar el precio público');
         if(jwt!==jwtNow())return;
-        rows=result.filter(p=>p.id&&p.title&&Number(p.price_pen)>0&&Number(p.stock)>0);
+        const supplierRows=await fetch(ROOT+'/rest/v1/rpc/cc424_catalog_suppliers',{
+          method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:'{}',
+          signal:controller.signal
+        }).then(r=>r.ok?r.json():[]).catch(()=>[]);
+        if(jwt!==jwtNow())return;
+        const suppliers=new Map((Array.isArray(supplierRows)?supplierRows:[]).map(s=>[s.product_id,s]));
+        rows=result.map(p=>{
+          const supplier=suppliers.get(p.id);
+          return supplier?{...p,seller_name:supplier.public_id,supplier_logo:supplier.logo_path}:p;
+        }).filter(p=>p.id&&p.title&&Number(p.price_pen)>0&&Number(p.stock)>0);
         loaded=true;error='';
         authNotice=publicFallback?'La sesión caducó. Se muestran precios públicos. Vuelve a ingresar para recuperar tu tarifa de distribuidor.':'';
       }catch(_){

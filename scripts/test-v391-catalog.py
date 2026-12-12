@@ -1,7 +1,7 @@
 """Full local index. Synthetic products/quotes/roles; never charges or publishes real data."""
 from pathlib import Path
 from datetime import datetime,timezone
-import json,time,shutil
+import base64,json,time,shutil
 from playwright.sync_api import sync_playwright
 OUT=Path('artifacts/v391');OUT.mkdir(parents=True,exist_ok=True)
 UID='00000000-0000-4000-8000-000000000001';PID='11111111-1111-4111-8111-111111111111'
@@ -12,6 +12,8 @@ with sync_playwright() as p:
   for role in ['visitor','affiliate','pending','reseller','super']:
    ctx=b.new_context(viewport={'width':width,'height':900 if width>850 else 844});errors=[];fx=[];publishes=[];quotes=[];confirmed=[];detail_ok=[True];paid=role in ['reseller','super'];logged=role!='visitor'
    public={'id':PID,'service':'Netflix','title':'Servicio de prueba','description':'Condiciones controladas','duration_days':30,'price_pen':17 if paid else 34,'public_price_pen':34,'distributor_price_pen':17 if paid else None,'price_tier':'DISTRIBUTOR' if paid else 'PUBLIC','stock':5}
+   supplier_profile=[None]
+   supplier_uploads=[]
    def rest(r):
     n=r.request.url.split('/rest/v1/')[-1].split('?')[0];data=r.request.post_data_json or {};v=[]
     if n=='cc_businesses':v=[{'id':'stream','code':'STREAM_BULLS'}]
@@ -24,6 +26,11 @@ with sync_playwright() as p:
     elif n=='cc_portal_stream_products':v=[dict(public,seller_id=UID,price_pen=34)] if role=='super' else []
     elif n=='rpc/cc_portal_my_stream_prices':v=[{'id':PID,'public_price_pen':34,'distributor_price_pen':17}] if role=='super' and detail_ok[0] else []
     elif n=='rpc/cc_portal_stream_price_for_me':quotes.append(data);v={'id':PID,'price_pen':17 if paid else 34,'price_tier':public['price_tier'],'title':public['title'],'service':'Netflix','stock':5,'status':'ACTIVE','seller_id':'another-owner'}
+    elif n=='rpc/cc424_supplier_profile':v=supplier_profile[0]
+    elif n=='rpc/cc424_save_supplier':
+     assert data['p_logo_path']==supplier_uploads[-1]
+     supplier_profile[0]={'public_id':data['p_public_id'],'logo_path':data['p_logo_path']}
+     v=supplier_profile[0]
     elif n=='rpc/cc_portal_publish_stream_product_v2':publishes.append(data);v=PID
     elif n=='rpc/sb_oper_has_access_v195':v=False
     elif n=='rpc/cc_portal_purchase_stream_product':raise AssertionError('No purchase allowed in this test')
@@ -31,6 +38,12 @@ with sync_playwright() as p:
    def exchange(r):
     fx.append(r.request);assert 'authorization' not in r.request.headers;assert 'apikey' not in r.request.headers
     now=int(time.time());r.fulfill(json={'result':'success','base_code':'USD','rates':{'PEN':3.4},'time_last_update_unix':now-300,'time_next_update_unix':now+86400})
+   png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVioAAAAASUVORK5CYII=')
+   ctx.route('**/storage/v1/object/public/cc-stream-supplier-logos/**',lambda r:r.fulfill(body=png,content_type='image/png'))
+   def upload_logo(r):
+    assert r.request.method=='POST' and r.request.headers['authorization']=='Bearer fixture-token'
+    supplier_uploads.append(r.request.url.rsplit('/',1)[1]);r.fulfill(json={})
+   ctx.route('**/storage/v1/object/cc-stream-supplier-logos/**',upload_logo)
    ctx.route('**/rest/v1/**',rest);ctx.route('https://open.er-api.com/**',exchange);ctx.route('**/functions/v1/**',lambda r:r.fulfill(json={}))
    page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(confirmed.append(d.message),d.dismiss()))
    page.goto('http://127.0.0.1:8000/',wait_until='domcontentloaded');page.wait_for_function('typeof window.cc169OpenCatalog==="function"&&!!window.cc391Usd&&typeof window.cc166ReturnToBusinesses==="function"')
@@ -47,7 +60,18 @@ with sync_playwright() as p:
    if role=='super':
     page.evaluate('cc166ReturnToBusinesses()');page.locator('.cc167-tab').first.click()
     if width<=850:page.locator('[data-sb389-menu]').click()
-    page.locator('.cc166-navitem[aria-label="Mis publicaciones"]').click();page.locator('.sb389-composer summary').click();form=page.locator('#cc166-publish-form');form.locator('[name=price]').fill('34');form.locator('[name=distributor]').fill('17');assert form.locator('[name=price]').evaluate('(e)=>e.required');assert form.locator('[name=distributor]').evaluate('(e)=>e.required')
+    page.locator('.cc166-navitem[aria-label="Mis publicaciones"]').click()
+    if width==1366:
+     supplier=page.locator('.cc424-supplier-panel')
+     supplier.locator('summary').click()
+     supplier.get_by_label('ID comercial público').fill('Proveedor de prueba')
+     supplier.locator('input[type=file]').set_input_files({'name':'logo.png','mimeType':'image/png','buffer':png})
+     supplier.get_by_role('button',name='Registrar ID y logo').click()
+     page.wait_for_function("document.querySelector('.cc424-supplier-panel input')?.readOnly")
+     assert supplier.get_by_label('ID comercial público').input_value()=='Proveedor de prueba'
+     assert supplier.locator('img').is_visible()
+     page.screenshot(path=str(OUT/'perfil-proveedor-v424.png'))
+    page.locator('.sb389-composer summary').click();form=page.locator('#cc166-publish-form');form.locator('[name=price]').fill('34');form.locator('[name=distributor]').fill('17');assert form.locator('[name=price]').evaluate('(e)=>e.required');assert form.locator('[name=distributor]').evaluate('(e)=>e.required')
     assert form.locator('[name=price]').locator('..').locator('.cc391-usd').inner_text()=='≈ US$ 10.00';assert form.locator('[name=distributor]').locator('..').locator('.cc391-usd').inner_text()=='≈ US$ 5.00'
     for k,v in {'title':'Producto controlado','cost':'10','stock':'5'}.items():form.locator('[name='+k+']').fill(v)
     form.get_by_label('Número de teléfono sin prefijo').fill('987654321')
