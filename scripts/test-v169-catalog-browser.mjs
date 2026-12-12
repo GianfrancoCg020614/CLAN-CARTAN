@@ -45,7 +45,7 @@ try{
    mode==='no-offers'
      ?'const correctOffers=offers.length===0;'
      :'const correctOffers=offers.length===2&&offers[0].textContent.includes("S/ 9.50");',
-   'const action=document.querySelector(".cc169-offer:not(.cc169-example) button");',
+   'const action=document.querySelector(".cc169-offer:not(.cc169-example) .cc169-buy");',
    'if(action)action.click();',
    'const buyingCorrect='+JSON.stringify(mode==='authenticated')+'?window.__payments.length===1&&window.__payments[0].id==="verified-id-1"&&window.__payments[0].price===9.5:',
    JSON.stringify(mode==='visitor')+'?window.__payments.length===0&&window.__login===1:window.__payments.length===0;',

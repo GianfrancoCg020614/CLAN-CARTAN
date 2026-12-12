@@ -46,7 +46,7 @@ const check=[
  'signal.textContent="catalog rendered="+document.querySelectorAll(".cc169-offer").length;',
  'const usedOriginal=window.__catalogOpen>=1&&$("#cc166-panel")?.hidden===true;',
  'const singleCatalog=$$(".cc169-offer").length===1&&$$(".cc167-product").length===0;',
- 'const button=$(".cc169-offer button");button?.click();',
+ 'const button=$(".cc169-offer .cc169-buy");button?.click();',
  'setTimeout(()=>{',
  'const chargedOnce=window.__calls.length===1;',
  'const payload=window.__calls[0]?.body;',

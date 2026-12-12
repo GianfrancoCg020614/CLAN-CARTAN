@@ -66,7 +66,7 @@ const checks=[
  [js.includes('window.cc170Flyers?.decorateRow(row,p)'),'La publicación existente conserva listado y añade miniatura'],
  [catalog.includes('cc_portal_public_catalog_v3'),'Catálogo público obtiene precios según rol, flyer sin costo privado'],
  [catalog.includes('cc170-public-flyer'),'Catálogo muestra flyer o portada por plataforma'],
- [loader.includes('scripts/v170-flyers-stream.js?v=1701'),'La UI del flyer se carga por el portal actual'],
+ [/scripts\/v170-flyers-stream\.js\?v=\d+/.test(loader),'La UI del flyer se carga por el portal actual'],
  [js.includes("title(page,'Directorio de usuarios'"),'ADMIN abre pantalla simple de usuarios'],
  [!js.includes("actions.append(button('Administración original'"),'Acceso al administrador legado dejó de ser acción principal'],
  [!js.includes('Herramientas avanzadas')&&js.includes('function adminApprovals(page)')&&js.includes('function adminRecharges(page)')&&js.includes('function adminAudit(page)'), 'Autorizaciones Súper reseller, recargas y auditoría tienen espacios propios'],
