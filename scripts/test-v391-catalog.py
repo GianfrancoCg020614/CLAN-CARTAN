@@ -2,7 +2,7 @@
 from pathlib import Path
 from datetime import datetime,timezone
 import base64,json,time,shutil
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect,sync_playwright
 OUT=Path('artifacts/v391');OUT.mkdir(parents=True,exist_ok=True)
 UID='00000000-0000-4000-8000-000000000001';PID='11111111-1111-4111-8111-111111111111'
 results=[]
@@ -12,7 +12,7 @@ with sync_playwright() as p:
   for role in ['visitor','affiliate','pending','reseller','super']:
    ctx=b.new_context(viewport={'width':width,'height':900 if width>850 else 844});errors=[];fx=[];publishes=[];quotes=[];confirmed=[];detail_ok=[True];paid=role in ['reseller','super'];logged=role!='visitor'
    public={'id':PID,'service':'Netflix','title':'Servicio de prueba','description':'Condiciones controladas','duration_days':30,'price_pen':17 if paid else 34,'public_price_pen':34,'distributor_price_pen':17 if paid else None,'price_tier':'DISTRIBUTOR' if paid else 'PUBLIC','stock':5}
-   supplier_profile=[None]
+   supplier_profile=[{'public_id':'Proveedor de prueba','logo_path':'22222222-2222-4222-8222-222222222222.png'} if width==320 else None]
    supplier_uploads=[]
    def rest(r):
     n=r.request.url.split('/rest/v1/')[-1].split('?')[0];data=r.request.post_data_json or {};v=[]
@@ -26,7 +26,9 @@ with sync_playwright() as p:
     elif n=='cc_portal_stream_products':v=[dict(public,seller_id=UID,price_pen=34)] if role=='super' else []
     elif n=='rpc/cc_portal_my_stream_prices':v=[{'id':PID,'public_price_pen':34,'distributor_price_pen':17}] if role=='super' and detail_ok[0] else []
     elif n=='rpc/cc_portal_stream_price_for_me':quotes.append(data);v={'id':PID,'price_pen':17 if paid else 34,'price_tier':public['price_tier'],'title':public['title'],'service':'Netflix','stock':5,'status':'ACTIVE','seller_id':'another-owner'}
-    elif n=='rpc/cc424_supplier_profile':v=supplier_profile[0]
+    elif n=='rpc/cc424_supplier_profile':
+     r.fulfill(body=json.dumps(supplier_profile[0]),content_type='application/json')
+     return
     elif n=='rpc/cc424_save_supplier':
      assert data['p_logo_path']==supplier_uploads[-1]
      supplier_profile[0]={'public_id':data['p_public_id'],'logo_path':data['p_logo_path']}
@@ -38,7 +40,7 @@ with sync_playwright() as p:
    def exchange(r):
     fx.append(r.request);assert 'authorization' not in r.request.headers;assert 'apikey' not in r.request.headers
     now=int(time.time());r.fulfill(json={'result':'success','base_code':'USD','rates':{'PEN':3.4},'time_last_update_unix':now-300,'time_next_update_unix':now+86400})
-   png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVioAAAAASUVORK5CYII=')
+   png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAABSUlEQVR4nO2YMQ7CMAxFC+IGiJWlh2LgCgwchYHrdenKJRgqIUgT5/vbblOJPyJsv347aZrd8XLtWtJ+bYBUf6CaDpbg8X7K/n5+vOicDFCJY/4HgkwBVOUQQnAydIYIGi4cAkLS9bfBnqSrtgzMUqX5zia3T3JI2yYVFgPkywGqCMRNsd2kPBBOQ9tTKpEBMq5wHDFbyDRDvtMzKeTlagFNgRaYHrlc1PGDxiWBIqZn0g+QcX0l4vYkxqE4ezoCSEVDoDd3ptYBEU+sDdmyQ/QsqwLbdkg4XBqXuhCeFG3boZJcdkIwSQpk+QomNC9Xd8jxRYGkqn9KD8/eAwZVxqHFupYtlG/ZAkylEsUZCmUSkm9qHwoySU5bWWVTsNfRFnlCqGUuVoFJ0BkyMuHhijvGT1K8g7GXnvMyrVwLuxQuaVP70CpqDugNLHF3XMyQOTwAAAAASUVORK5CYII=')
    ctx.route('**/storage/v1/object/public/cc-stream-supplier-logos/**',lambda r:r.fulfill(body=png,content_type='image/png'))
    def upload_logo(r):
     assert r.request.method=='POST' and r.request.headers['authorization']=='Bearer fixture-token'
@@ -49,7 +51,34 @@ with sync_playwright() as p:
    page.goto('http://127.0.0.1:8000/',wait_until='domcontentloaded');page.wait_for_function('typeof window.cc169OpenCatalog==="function"&&!!window.cc391Usd&&typeof window.cc166ReturnToBusinesses==="function"')
    if logged:
     page.evaluate("CC_V53_SESSION={root:location.origin,key:'fixture',jwt:'fixture-token',userId:'"+UID+"',isReseller:true};cc166OpenPanel()")
-    page.wait_for_function("document.querySelector('#cc166-role')?.textContent.includes('Cuenta verificada')")
+    page.wait_for_function("document.querySelector('#cc166-content')?.dataset.sb389Verified === 'true'")
+   onboarding=page.locator('#cc425-supplier-onboarding')
+   if role=='super' and width!=320:
+    expect(onboarding).to_be_visible()
+    supplier=onboarding.locator('.cc424-supplier-panel')
+    register=supplier.get_by_role('button',name='Registrar ID y logo')
+    expect(register).to_be_disabled()
+    supplier.get_by_label('ID comercial público').fill('  Proveedor   de prueba  ')
+    preview=supplier.locator('.cc425-supplier-preview')
+    expect(preview.locator('.cc423-seller')).to_have_text('Proveedor de prueba')
+    file=supplier.locator('input[type=file]')
+    file.set_input_files({'name':'invalid.png','mimeType':'image/png','buffer':b'not a png'})
+    expect(preview).to_contain_text('imagen válida')
+    expect(register).to_be_disabled()
+    file.set_input_files({'name':'logo.png','mimeType':'image/png','buffer':png})
+    expect(preview.locator('.cc424-catalog-logo')).to_be_visible()
+    expect(register).to_be_enabled()
+    assert preview.locator('img').get_attribute('src').startswith('data:image/png;')
+    assert not supplier_uploads
+    if width==390:page.evaluate("CCTheme.set('dark')")
+    page.screenshot(path=str(OUT/f'alta-proveedor-v425-{width}.png'),animations='disabled')
+    register.click()
+    expect(onboarding).to_have_count(0)
+    assert len(supplier_uploads)==1 and supplier_profile[0]['public_id']=='Proveedor de prueba'
+    page.evaluate('cc166RefreshPanel()')
+    expect(page.locator('#cc166-publish-form')).to_have_count(1)
+   else:
+    expect(onboarding).to_have_count(0)
    page.evaluate('cc169OpenCatalog()');page.wait_for_function("document.querySelector('.cc169-offer .cc391-usd')?.textContent.includes('US$')");page.wait_for_timeout(100)
    card=page.locator('.cc169-offer:not(.cc169-example)').first;expected='5.00' if paid else '10.00';assert card.locator('.cc391-usd').inner_text()=='≈ US$ '+expected
    assert ('Precio distribuidor' if paid else 'Precio público') in card.inner_text();assert len(fx)==1;assert page.locator('.cc391-rate-note a').first.get_attribute('href')=='https://www.exchangerate-api.com';assert 'Referencial' in page.locator('.cc391-rate-note').first.inner_text();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
@@ -61,16 +90,11 @@ with sync_playwright() as p:
     page.evaluate('cc166ReturnToBusinesses()');page.locator('.cc167-tab').first.click()
     if width<=850:page.locator('[data-sb389-menu]').click()
     page.locator('.cc166-navitem[aria-label="Mis publicaciones"]').click()
-    if width==1366:
-     supplier=page.locator('.cc424-supplier-panel')
-     supplier.locator('summary').click()
-     supplier.get_by_label('ID comercial público').fill('Proveedor de prueba')
-     supplier.locator('input[type=file]').set_input_files({'name':'logo.png','mimeType':'image/png','buffer':png})
-     supplier.get_by_role('button',name='Registrar ID y logo').click()
-     page.wait_for_function("document.querySelector('.cc424-supplier-panel input')?.readOnly")
-     assert supplier.get_by_label('ID comercial público').input_value()=='Proveedor de prueba'
-     assert supplier.locator('img').is_visible()
-     page.screenshot(path=str(OUT/'perfil-proveedor-v424.png'))
+    supplier=page.locator('.cc424-supplier-panel')
+    supplier.locator('summary').click()
+    expect(supplier.get_by_label('ID comercial público')).to_have_value('Proveedor de prueba')
+    assert supplier.get_by_label('ID comercial público').evaluate('(e)=>e.readOnly')
+    expect(supplier.locator('.cc424-catalog-logo')).to_be_visible()
     page.locator('.sb389-composer summary').click();form=page.locator('#cc166-publish-form');form.locator('[name=price]').fill('34');form.locator('[name=distributor]').fill('17');assert form.locator('[name=price]').evaluate('(e)=>e.required');assert form.locator('[name=distributor]').evaluate('(e)=>e.required')
     assert form.locator('[name=price]').locator('..').locator('.cc391-usd').inner_text()=='≈ US$ 10.00';assert form.locator('[name=distributor]').locator('..').locator('.cc391-usd').inner_text()=='≈ US$ 5.00'
     for k,v in {'title':'Producto controlado','cost':'10','stock':'5'}.items():form.locator('[name='+k+']').fill(v)

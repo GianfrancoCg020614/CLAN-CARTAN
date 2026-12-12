@@ -1,6 +1,8 @@
 /* V399: a single catalogue layout. Existing purchase, role and wallet flows remain. */
-html body.view-store{--cat-bg:#101c29;--cat-surface:#1a2a39;--cat-field:#223748;--cat-ink:#e8f0f4;--cat-muted:#aec0cc;--cat-line:#3b5263;--cat-accent:#4dc4bc;--cat-action:#1c7774;background:var(--cat-bg)!important;color:var(--cat-ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color-scheme:dark}
-html[data-cc-theme=light] body.view-store{--cat-bg:#eff4f5;--cat-surface:#fcfdfd;--cat-field:#e7eff1;--cat-ink:#203747;--cat-muted:#526b7a;--cat-line:#c0d2d8;--cat-accent:#246d70;--cat-action:#206d70;color-scheme:light}
+html body.view-store,html #cc166-panel .cc425-supplier-preview{--cat-bg:#101c29;--cat-surface:#1a2a39;--cat-field:#223748;--cat-ink:#e8f0f4;--cat-muted:#aec0cc;--cat-line:#3b5263;--cat-accent:#4dc4bc;--cat-action:#1c7774;}
+html body.view-store{background:var(--cat-bg)!important;color:var(--cat-ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color-scheme:dark}
+html[data-cc-theme=light] body.view-store,html[data-cc-theme=light] #cc166-panel .cc425-supplier-preview{--cat-bg:#eff4f5;--cat-surface:#fcfdfd;--cat-field:#e7eff1;--cat-ink:#203747;--cat-muted:#526b7a;--cat-line:#c0d2d8;--cat-accent:#246d70;--cat-action:#206d70;}
+html[data-cc-theme=light] body.view-store{color-scheme:light}
 html body.view-store #app .cc399-catalog{width:100%;max-width:none;padding:0;margin:0;background:var(--cat-bg);min-height:100dvh}
 html body.view-store #app .cc117-header{position:sticky;top:0;z-index:60;padding:0!important;border:0!important;border-bottom:1px solid var(--cat-line)!important;border-radius:0;background:var(--cat-surface)!important;color:var(--cat-ink);box-shadow:none!important;backdrop-filter:none}
 html body.view-store #app .cc117-nav-main{display:flex;align-items:center;justify-content:space-between;gap:20px;max-width:1320px;margin:auto;padding:16px 28px;flex-wrap:wrap}

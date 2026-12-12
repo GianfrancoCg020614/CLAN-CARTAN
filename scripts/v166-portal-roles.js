@@ -15,6 +15,7 @@ const serviceName=k=>({STREAM_BULLS:"STREAM BULL'S",COBRA_YA:'COBRA YA',MI_COCHE
 const services=[['STREAM_BULLS','◈'],['COBRA_YA','◎'],['MI_COCHERA','▣'],['MI_ALQUILER','⌂']];
 let streamContext=false;
 let user=null,token=null,serial=0,app=null,view='home',busy=false,verified=false;
+let supplierWelcomeShown=false,supplierEditorSession=null;
 let profileEmail='',profileEmailOwner=null,profileEmailLoading=false;
 let profileDraft=null,profileDraftVersion=0,profileSaveRequest=null,profileMessage='';
 let adminAccounts=[],adminAccountsState='idle',adminAccountsError='',adminActionBusy=false;
@@ -49,7 +50,7 @@ function restorePanelState(uid){
   const saved=JSON.parse(sessionStorage.getItem(PANEL_CONTEXT)||'null');
   if(saved?.uid!==uid)return null;
   const allowed=['home','attention','approvals','bonuses','wallet','businesses','movements',
-   'stream-operations','orders','publish','sales','admin','profile','shop','codes','delivery','mailboxes','delivery-requests','delivery-admin','finance','referrals','recharges','recharge-mail','support'];
+   'stream-operations','orders','publish','supplier-onboarding','sales','admin','profile','shop','codes','delivery','mailboxes','delivery-requests','delivery-admin','finance','referrals','recharges','recharge-mail','support'];
   const tabs=['summary','manual','automatic','movements','recharges','audit'];
   const normalize=state=>{
    const v=String(state?.view||'');
@@ -73,6 +74,7 @@ function reset(){
  serial++;user=null;token=null;busy=false;verified=false;view='home';
  data={admin:false,super:false,superPermission:false,reseller:false,members:[],subs:[],businesses:[],real:[],bonuses:[],cy:[],mc:null,ma:null,moves:[],products:[],orders:[],requests:[],plan:null,profile:null,priceDetails:[],accesses:null};lastReceipt=null;purchasePending=false;membershipPending=false;businessActivationPending=null;
  app?.remove();app=null;el('cc166-open-button')?.remove();el('cc177-return-panel')?.remove();
+ supplierWelcomeShown=false;supplierEditorSession=null;
  profileEmail='';profileEmailOwner=null;profileEmailLoading=false;
  profileDraft=null;profileDraftVersion=0;profileSaveRequest=null;profileMessage='';
  adminAccounts=[];adminAccountsState='idle';adminAccountsError='';adminActionBusy=false;
@@ -183,7 +185,7 @@ function nav(to){
  }
  if(to==='shop'){openCatalog();return;}
  if(view!==to)navigationHistory.push({view,walletTab,stream:streamContext});
- if(['stream-operations','business:STREAM_BULLS'].includes(to))streamContext=true;else if(streamContext&&!['publish','sales','orders','codes','delivery','mailboxes','delivery-requests','delivery-admin','wallet','profile','approvals'].includes(to))streamContext=false;
+ if(['stream-operations','business:STREAM_BULLS'].includes(to))streamContext=true;else if(streamContext&&!['publish','supplier-onboarding','sales','orders','codes','delivery','mailboxes','delivery-requests','delivery-admin','wallet','profile','approvals'].includes(to))streamContext=false;
  if(to==='wallet')walletTab='summary';
  view=to;render(true);
 }
@@ -1596,7 +1598,7 @@ async function buyProduct(product,b){
   app.hidden=false;view='shop';render();
   receiptFocus();
  }catch(e){if(session()?.userId===uid&&session()?.jwt===jwt){app.hidden=false;view='shop';render();notice('Compra no confirmada: '+String(e?.message||e)+'. Revisa Mis compras antes de intentarlo nuevamente.');}}
- finally{purchasePending=false;b.disabled=false;if(b.isConnected)b.textContent='Comprar con billetera';}
+ finally{purchasePending=false;b.disabled=false;if(b.isConnected)b.textContent='Comprar';}
 }
 async function purchaseFromPublicCatalog(productId,buttonEl,displayedPrice){
  sync();
@@ -1716,9 +1718,13 @@ function sales(page){
  }
 }
 
-function supplierProfile(target=null){
- const panel=make('details','cc171-inline-details cc424-supplier-panel');
- panel.append(make('summary','','Perfil de proveedor'));
+function supplierProfile(target=null,onboarding=false){
+ const panel=make(onboarding?'section':'details','cc424-supplier-panel');
+ if(!onboarding){
+  panel.classList.add('cc171-inline-details');
+  panel.append(make('summary','','Perfil de proveedor'));
+ }
+ const isOpen=()=>onboarding||panel.open;
  const body=make('div','cc424-supplier-fields');
  const status=make('p','cc166-note','');status.setAttribute('role','status');
  panel.append(body,status);
@@ -1733,7 +1739,7 @@ function supplierProfile(target=null){
  };
  let initialized=false;
  async function loadSupplier(){
-  if(initialized||!panel.open)return;
+  if(initialized||!isOpen())return;
   initialized=true;status.textContent='Consultando perfil…';
   try{
    const record=await api('rpc/cc424_supplier_profile','POST',target?{p_seller:target}:{});
@@ -1743,27 +1749,77 @@ function supplierProfile(target=null){
    const idField=input('ID comercial público','text',40);idField.minLength=3;
    idField.value=record?.public_id||'';
    if(!target&&record?.public_id)idField.readOnly=true;
-   if(record?.logo_path&&/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(record.logo_path)){
-    const logo=make('img','cc424-supplier-logo');logo.alt='Logo actual del proveedor';
-    logo.src=session().root+'/storage/v1/object/public/cc-stream-supplier-logos/'+record.logo_path;
-    body.prepend(logo);
-   }
    const second=target?input('Motivo de validación','text',500):input(record?.logo_path?'Cambiar logo público':'Logo público (JPG, PNG o WebP)','file');
-   if(!target)second.accept='image/jpeg,image/png,image/webp';
+   let previewedFile=null,extension='';
+   idField.autocomplete='off';
+   const commercialId=()=>idField.value.trim().replace(/ +/g,' ');
+   if(!target){
+    second.accept='image/jpeg,image/png,image/webp';
+    const preview=make('section','cc425-supplier-preview');
+    preview.append(make('h3','','Así te verán en el catálogo'));
+    const byline=make('p','cc423-seller');
+    const logo=make('img','cc424-catalog-logo');logo.alt='';logo.hidden=true;
+    const name=make('span','','');
+    byline.append(logo,name);preview.append(byline);
+    const logoStatus=make('p','cc166-note',record?.logo_path?'':'JPG, PNG o WebP · Hasta 2 MB.');
+    logoStatus.setAttribute('role','status');preview.append(logoStatus);
+    const savedLogo=/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(record?.logo_path||'')
+     ?session().root+'/storage/v1/object/public/cc-stream-supplier-logos/'+record.logo_path:'';
+    const showLogo=url=>{
+     if(url)logo.src=url;
+     else logo.removeAttribute('src');
+     logo.hidden=!url;
+    };
+    const refreshPreview=()=>{
+     const normalized=commercialId();
+     name.textContent=normalized||'Tu ID comercial';
+     save.disabled=normalized.length<3||!!second.validationMessage||second.files[0]!==previewedFile;
+    };
+    idField.addEventListener('input',refreshPreview);
+    second.addEventListener('change',async()=>{
+     const file=second.files[0];
+     previewedFile=null;extension='';showLogo(savedLogo);
+     second.setCustomValidity('');
+     refreshPreview();
+     logoStatus.textContent=file?'Verificando imagen…':savedLogo?'':'JPG, PNG o WebP · Hasta 2 MB.';
+     if(!file)return;
+     try{
+      if(file.size>2*1024*1024)throw Error('El logo puede pesar hasta 2 MB.');
+      if(!window.cc170Flyers?.inspectFile)throw Error('El módulo de imágenes aún se está cargando. Vuelve a seleccionar el logo.');
+      const type=await window.cc170Flyers.inspectFile(file);
+      const url=await new Promise((resolve,reject)=>{
+       const reader=new FileReader();
+       reader.onload=()=>resolve(reader.result);
+       reader.onerror=()=>reject(Error('No se pudo leer el logo.'));
+       reader.readAsDataURL(file);
+      });
+      const sample=new Image();sample.src=url;
+      await sample.decode().catch(()=>{throw Error('No se pudo abrir el logo. Selecciona otra imagen.');});
+      if(file!==second.files[0]||!sameSession())return;
+      previewedFile=file;extension=type;showLogo(url);logoStatus.textContent='';
+     }catch(e){
+      if(file!==second.files[0]||!sameSession())return;
+      second.setCustomValidity(e.message);logoStatus.textContent=e.message;
+     }
+     refreshPreview();
+    });
+    body.append(preview);
+    showLogo(savedLogo);
+    name.textContent=commercialId()||'Tu ID comercial';
+   }
    const note=make('p','cc166-note',target?'La corrección se aplicará a todas sus publicaciones.':
-    'El nombre y el logo aparecen en tus publicaciones. Una vez registrado, solo ADMIN puede corregir el ID.');
+    'Tu ID queda fijo al registrarlo. Solo ADMIN puede corregirlo. Puedes cambiar el logo desde tu perfil.');
    body.append(note);
    const save=button(target?'Validar cambio de ID':record?.public_id?'Guardar logo':'Registrar ID y logo',async()=>{
     if(!sameSession()||!idField.reportValidity()||!second.reportValidity())return;
-    save.disabled=true;status.textContent='Guardando…';
+    save.disabled=true;idField.disabled=true;second.disabled=true;status.textContent='Guardando…';
     try{
      if(target){
       await api('rpc/cc424_admin_supplier_id','POST',{p_seller:target,p_expected_id:record.public_id,
        p_new_id:idField.value,p_reason:second.value});
      }else{
       const file=second.files[0];
-      if(file.size>2*1024*1024)throw Error('El logo puede pesar hasta 2 MB.');
-      const extension=await window.cc170Flyers.inspectFile(file);
+      if(!file||file!==previewedFile||!extension)throw Error('Selecciona un logo válido y revisa la vista previa.');
       if(!sameSession())return;
       const {root,key}=session();
       const path=crypto.randomUUID()+'.'+extension;
@@ -1772,8 +1828,16 @@ function supplierProfile(target=null){
       });
       if(!result.ok)throw Error('No se pudo subir el logo.');
       if(!sameSession())return;
-      const saved=await api('rpc/cc424_save_supplier','POST',{p_public_id:idField.value,p_logo_path:path});
+      const saved=await api('rpc/cc424_save_supplier','POST',{p_public_id:commercialId(),p_logo_path:path});
       if(!saved?.public_id)throw Error('El servidor no confirmó el registro.');
+      if(!sameSession())return;
+      data.supplierProfile=saved;
+      if(onboarding&&view==='supplier-onboarding'){
+       nav(data.super?'publish':'stream-operations');
+       notice('Perfil de proveedor registrado.');
+       void window.cc169RefreshCatalog?.();
+       return;
+      }
      }
      if(!sameSession())return;
      body.replaceChildren();initialized=false;
@@ -1781,13 +1845,29 @@ function supplierProfile(target=null){
      status.textContent=target?'ID actualizado y cambio registrado.':'Perfil de proveedor guardado.';
      void window.cc169RefreshCatalog?.();
     }catch(e){if(sameSession())status.textContent=String(e.message||e);}
-    finally{save.disabled=false;}
+    finally{save.disabled=false;idField.disabled=false;second.disabled=false;}
    },'cc166-primary');
+   if(!target)save.disabled=true;
    body.append(save);
-  }catch(e){initialized=false;if(sameSession())status.textContent='No se pudo cargar. Cierra y vuelve a abrir esta sección.';}
+  }catch(e){
+   initialized=false;
+   if(!sameSession())return;
+   status.replaceChildren(make('span','','No se pudo cargar el perfil. '),
+    button('Reintentar',()=>void loadSupplier(),'cc166-secondary'));
+  }
  }
- panel.addEventListener('toggle',()=>void loadSupplier());
+ if(onboarding)queueMicrotask(()=>void loadSupplier());
+ else panel.addEventListener('toggle',()=>void loadSupplier());
  return panel;
+}
+
+function supplierOnboarding(page,draft){
+ if(draft){page.append(draft);return;}
+ const welcome=card('Configura tu perfil de proveedor',
+  'Registra tu ID comercial y tu logo para aparecer en el catálogo de STREAM BULL’S.');
+ welcome.id='cc425-supplier-onboarding';
+ supplierEditorSession=token;
+ welcome.append(supplierProfile(null,true));page.append(welcome);
 }
 
 function publish(page){
@@ -2503,6 +2583,14 @@ function restoreAdminReviewDrafts(drafts){
 }
 function render(startAtTop=false){
  if(!app||!user)return;
+ const canSetSupplier=verified&&!data.admin&&data.superPermission;
+ if(verified&&view==='supplier-onboarding'&&(!canSetSupplier||data.supplierProfile?.public_id))view='stream-operations';
+ if(canSetSupplier&&data.supplierProfile===null&&!app.hidden&&(!supplierWelcomeShown||view==='publish')){
+  supplierWelcomeShown=true;
+  view='supplier-onboarding';
+  streamContext=true;
+ }
+ const supplierDraft=view==='supplier-onboarding'&&supplierEditorSession===token?el('cc425-supplier-onboarding'):null;
  if(streamContext&&view==='publish'&&verified&&(!data.super||data.admin))view='stream-operations';
  const location=JSON.stringify([user,view,view==='wallet'?walletTab:null]);
  if(startAtTop||location!==renderedLocation){
@@ -2544,6 +2632,10 @@ function render(startAtTop=false){
   break;
  case 'movements':movements(page);break;
  case 'orders':orders(page);break;
+ case 'supplier-onboarding':
+  if(canSetSupplier)supplierOnboarding(page,supplierDraft);
+  else overview(page);
+  break;
  case 'publish':data.super&&!data.admin?publish(page):streamContext?streamOperations(page):overview(page);break;
  case 'sales':sales(page);break;
  case 'admin':admin(page);break;
@@ -2607,13 +2699,20 @@ async function load(){
     (ma[0]?.subscription_until&&!ma[0]?.suspended&&Date.parse(ma[0].subscription_until)>Date.now())||
     cy.some(x=>x.status==='ACTIVE'&&Date.parse(x.period_end)>Date.now());
   const superEligible=!!superRoles[0]?.enabled&&activeStream&&(!accesses||accesses.some(x=>x.service==='STREAM_BULLS'&&businessLive(x)));
-  const ownProducts=superEligible&&!admins.some(x=>x.user_id===id)?await read('cc_portal_stream_products?select=id,seller_id,service,title,description,duration_days,price_pen,stock,status,flyer_path&seller_id=eq.'+idp+'&order=created_at.desc&limit=100',true):[];
+  const isAdmin=admins.some(x=>x.user_id===id);
+  const superPermission=!!superRoles[0]?.enabled;
+  const supplierAtStart=data.supplierProfile;
+  const [ownProducts,supplierProfile]=await Promise.all([
+   superEligible&&!isAdmin?read('cc_portal_stream_products?select=id,seller_id,service,title,description,duration_days,price_pen,stock,status,flyer_path&seller_id=eq.'+idp+'&order=created_at.desc&limit=100',true):[],
+   superPermission&&!isAdmin?api('rpc/cc424_supplier_profile','POST',{}).catch(()=>undefined):undefined
+  ]);
   if(!active(id,jwt,n))return;
+  if(!data.superPermission&&superPermission)supplierWelcomeShown=false;
   data={
    ownProducts,
-   admin:admins.some(x=>x.user_id===id),
+   admin:isAdmin,
    super:superEligible,
-   superPermission:!!superRoles[0]?.enabled,
+   superPermission,supplierProfile:supplierAtStart!==data.supplierProfile?data.supplierProfile:supplierProfile,
    reseller:accesses?accesses.some(businessLive):!!currentRoleReseller,accesses,
    members,subs,businesses,real,financeRates:Array.isArray(financeRates)?financeRates:null,financeWallet,
    mc:mc[0]||null,ma:ma[0]||null,cy,moves,products,priceDetails,orders:shopOrders,
