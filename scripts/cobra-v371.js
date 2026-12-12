@@ -61,6 +61,7 @@ const formFooter=label=>`<p class="cy371-form-status" role="status" aria-live="p
 async function fingerprint(payload){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');}
 function bindForm(node,kind,read,onSaved){
  const form=node.querySelector('form');let busy=false,pending=null,frozen=null;
+ const lockedBySave=new Set();
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(busy||!form.reportValidity())return;
   const msg=form.querySelector('[role=status]'),save=form.querySelector('[type=submit]');
@@ -82,12 +83,14 @@ function bindForm(node,kind,read,onSaved){
    pending=pending||{id:stored?.id||crypto.randomUUID(),hash};
    try{sessionStorage.setItem(storageKey,JSON.stringify(pending));}catch{}
    frozen=payload;msg.textContent='Guardando…';
-   form.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=true);
+   for(const el of form.querySelectorAll('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')){
+    lockedBySave.add(el);el.disabled=true;
+   }
    submitted=true;const result=await api('cy371_mutate',{p_kind:kind,p_request:pending.id,p_data:payload});
    try{sessionStorage.removeItem(storageKey);}catch{}
    const sameDialog=modal===node&&node.isConnected;if(sameDialog)closeModal();status('Guardado correctamente.');await reload();if(sameDialog&&onSaved)try{await onSaved(result);}catch(error){fail(error);}
   }catch(error){
-   if(error.status&&error.status<500){pending=null;frozen=null;try{sessionStorage.removeItem('cy371:pending:'+session()?.userId);}catch{}form.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=false);}
+   if(error.status&&error.status<500){pending=null;frozen=null;try{sessionStorage.removeItem('cy371:pending:'+session()?.userId);}catch{}for(const el of lockedBySave)el.disabled=false;lockedBySave.clear();}
    msg.textContent=!submitted?error.message:error.name==='AbortError'||!error.status?'No se confirmó la respuesta. Pulsa «Reintentar»; la misma operación no se registrará dos veces.':error.message;
    save.textContent='Reintentar';if(error.code==='42501'||error.status===401)void checkAccess();
   }finally{busy=false;save.disabled=false;}
@@ -518,7 +521,10 @@ async function handle(e){
   else if(action==='stat'){await navigate(a==='clients'?'clients':['today','late'].includes(a)?'due':'loans',a==='today'?'today':a==='late'?'late':'active','');}
   else if(action==='attention-filter'){closeModal();await navigate('due',a);}
   else if(action==='attention')await attention();
-  else if(action==='refresh')await reload();
+  else if(action==='refresh'){
+   b.disabled=true;b.setAttribute('aria-busy','true');
+   try{await reload();}finally{b.disabled=false;b.removeAttribute('aria-busy');}
+  }
   else if(action==='prev'){page--;await loadList();}
   else if(action==='next'){page++;await loadList();}
   else if(action==='export')exportReport();

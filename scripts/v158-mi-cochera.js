@@ -368,7 +368,12 @@ async function click(e){
  if(act==="select-cart"){const cart=carts.find(c=>Number(c.id)===id);if(!cart)return;selectCartData(cart);renderList();$('mc158rows')?.querySelector('[data-cart="'+id+'"]')?.focus({preventScroll:true});drawer('Ficha del carrito','<div class="mc158detail-actions-scope">'+selectedDetail()+'</div>');return;}
  if(act==='pick-sale'||act==='pick-payment'){openCartPicker(act==='pick-sale'?'sale':'payment');return;}
  if(act==="close-module"){returnToPublicHome();return;}
- if(act==="reload"){await load();return;}
+ if(act==="reload"){
+  if(btn.disabled)return;
+  btn.disabled=true;btn.setAttribute('aria-busy','true');
+  try{await load();}finally{btn.disabled=false;btn.removeAttribute('aria-busy');}
+  return;
+ }
  if(act==="new"){newCart();return;}
  if(act==="currency"){
   const currentCurrency=account.currency||"PEN";

@@ -45,6 +45,8 @@ with sync_playwright() as p:
            'monthly_rate':10,'months':1,'issued_on':'2095-12-31','final_due':'2096-01-31',
            'installments':[{'installment_number':1,'due_on':'2096-01-31','amount':'550.00','paid_total':'100.00'}],'payments':[],'corrections':[],'extensions':[]}
    elif n=='rpc/cy371_mutate':
+    if data['p_kind']=='correct':
+     return r.fulfill(status=422,json={'message':'Rechazo sintético de corrección'})
     if data['p_kind']=='loan':
      loan_payloads.append(data['p_data'])
      return r.fulfill(status=422,json={'message':'Prueba sintética de envío'})
@@ -99,6 +101,14 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Corregir préstamo',exact=True).click()
     expect(page.get_by_label('Fecha de inicio',exact=True)).to_be_disabled()
     expect(page.get_by_text('Fecha bloqueada porque hay abonos registrados.')).to_be_visible()
+    page.get_by_label('Motivo del cambio').fill('Caso sintético de prueba')
+    page.get_by_role('checkbox',name='Confirmo los datos y el cambio solicitado.').check()
+    page.get_by_role('button',name='Guardar cambio',exact=True).click()
+    expect(page.get_by_text('Rechazo sintético de corrección',exact=True)).to_be_visible()
+    expect(page.get_by_label('Fecha de inicio',exact=True)).to_be_disabled()
+    expect(page.get_by_label('Capital',exact=True)).to_be_enabled()
+    if width==390:page.screenshot(path=str(V411/'reintento-v421.png'),animations='disabled')
+
     for _ in range(3): page.keyboard.press('Escape')
     fixture_loan_paid[0]=False
     page.locator('#cy371search').fill('Prueba ficha editable')
