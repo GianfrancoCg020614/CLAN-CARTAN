@@ -138,7 +138,7 @@ function load(){
  if(pendingLoad&&pendingLoad.actor===actor&&pendingLoad.jwt===jwt)return pendingLoad.promise;
  if(uid!==actor){account=null;properties=[];units=[];tenants=[];leases=[];events=[];}
  const seq=++generation,current=()=>generation===seq&&session()?.userId===actor&&session()?.jwt===jwt;
- const task=(async()=>{loading=true;rerender();try{await refresh(seq);}catch(e){if(!current())return;account=null;const el=$('ma1611content');if(el)el.innerHTML=section('No se pudieron cargar los datos','Tus registros permanecen guardados.','<p class="ma1612-error">'+esc(e.message||e)+'</p>'+actionButton('reload','Reintentar'));}finally{if(current()){loading=false;if(account)rerender();}}})();
+ const task=(async()=>{loading=true;rerender();try{await refresh(seq);}catch(e){if(!current())return;account=null;const el=$('ma1611content');if(el)el.innerHTML=section('No se pudieron cargar los datos','Tus registros permanecen guardados.','<p class="ma1612-error">'+esc(e.message||e)+'</p>');}finally{if(current()){loading=false;if(account)rerender();}}})();
  const record={actor,jwt,promise:task};pendingLoad=record;return task.finally(()=>{if(pendingLoad===record)pendingLoad=null;});
 }
 function dialog(title,form){
@@ -186,7 +186,10 @@ async function onClick(e){const b=e.target.closest('[data-ma-action]');if(!b)ret
 async function onSubmit(e){const form=e.target.closest('[data-ma-form]');if(!form)return;e.preventDefault();if(busy)return;
  if(!account?.active||uid!==session()?.userId)return;const actor=session()?.userId,jwt=session()?.jwt;
  const v=k=>String(form.elements.namedItem(k)?.value??'').trim();const btn=form.querySelector('[type=submit]');const ds=$('ma1612dialogstatus');
- busy=true;if(btn)btn.disabled=true;if(ds)ds.textContent='Guardando…';
+ const label=btn?.textContent;
+ busy=true;form.setAttribute('aria-busy','true');
+ if(btn){btn.disabled=true;btn.textContent='Guardando…';}
+ if(ds){ds.classList.remove('error');ds.textContent='Guardando…';}
  try{
   const kind=form.dataset.maForm;
   if(kind==='extend'){const count=Number(v('periods'));if(!Number.isInteger(count)||count<1||count>365)throw Error('Indica un número entero entre 1 y 365.');await rpc('ma_extend_lease',{p_lease:form.dataset.lease,p_more:count});}
@@ -201,7 +204,7 @@ async function onSubmit(e){const form=e.target.closest('[data-ma-form]');if(!for
   if(session()?.userId!==actor||session()?.jwt!==jwt)return;
   window.ma1613Invalidate?.();window.ma1614Invalidate?.();form.closest('#ma1612dialog')?.remove();await load();note('Guardado correctamente.');
  }catch(err){if(session()?.userId!==actor||session()?.jwt!==jwt)return;if(ds){ds.classList.add('error');ds.textContent='No se pudo confirmar el guardado: '+String(err.message||err);} }
- finally{busy=false;if(btn)btn.disabled=false;}
+ finally{busy=false;form.removeAttribute('aria-busy');if(btn){btn.disabled=false;btn.textContent=label;}}
 }
 function init(){
  document.addEventListener('ma388-search',e=>{searchQuery=e.detail?.query||'';listPage=0;if(['inmuebles','inquilinos','contratos'].includes(area))rerender();});
