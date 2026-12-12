@@ -1726,15 +1726,23 @@ function publish(page){
  ['days','Duración (días)','number'],['price','Precio al público (S/)','number'],
  ['distributor','Precio reseller / distribuidor (S/)','number'],
  ['cost','Costo de adquisición (S/)','number'],['stock','Stock disponible','number'],
- ['whatsapp','WhatsApp de soporte','tel'],['description','Descripción','textarea']
+ ['whatsapp','WhatsApp de soporte','tel'],['description','Descripción','textarea'],['terms','Términos y condiciones','textarea']
  ];
  for(const [key,name,type] of specs){
   const label=make('label','',name);let input;
   if(type==='select'){input=document.createElement('select');
    ['Netflix','YouTube','Disney+','Prime Video','HBO','Paramount+','Google One','Spotify','Crunchyroll','CapCut','Canva','ChatGPT Plus','Otro'].forEach(n=>{const o=make('option','',n);o.value=n;input.append(o);});}
-  else if(type==='textarea'){input=document.createElement('textarea');input.rows=2;input.maxLength=1000;}
+  else if(type==='textarea'){input=document.createElement('textarea');input.rows=key==='description'?9:6;
+   input.className='cc422-product-text';
+   const count=make('small','cc166-note');
+   const update=()=>{
+    const length=Array.from(input.value).length;
+    count.textContent=length.toLocaleString('es-PE')+' / 12.000 caracteres';
+    input.setCustomValidity(length>12000?'El máximo es 12.000 caracteres.':'');
+   };
+   label.append(input,count);input.addEventListener('input',update);update();}
   else{input=document.createElement('input');input.type=type;if(type==='number'){input.min=key==='days'?'1':'0';input.step=key==='days'||key==='stock'?'1':'0.01';}}
-  input.name=key;if(key!=='description')input.required=true;if(key==='whatsapp')input.placeholder='51912345678';if(key==='days')input.value='30';label.append(input);if(['price','distributor'].includes(key)&&window.cc391Usd)label.append(window.cc391Usd.bind(input));form.append(label);
+  input.name=key;if(type!=='textarea')input.required=true;if(key==='whatsapp')input.placeholder='51912345678';if(key==='days')input.value='30';if(type!=='textarea')label.append(input);if(['price','distributor'].includes(key)&&window.cc391Usd)label.append(window.cc391Usd.bind(input));form.append(label);
  }
  const save=make('button','cc166-primary','Publicar servicio');save.type='submit';form.append(save);
  form.addEventListener('submit',e=>{e.preventDefault();void publishSave(new FormData(form),save);});
@@ -1840,7 +1848,8 @@ async function publishSave(fd,b){
   // Conservar la RPC V167 y el MISMO id comercial: no crear un producto por cada imagen.
   const productId=await api('rpc/cc_portal_publish_stream_product_v2','POST',{
    p_service:value('service'),p_title:value('title'),p_duration_days:days,p_price_pen:p,
-   p_distributor_price_pen:d,p_cost_pen:c,p_stock:stock,p_whatsapp:value('whatsapp'),p_description:value('description')
+   p_distributor_price_pen:d,p_cost_pen:c,p_stock:stock,p_whatsapp:value('whatsapp'),p_description:value('description'),
+   ...(value('terms')?{p_terms:value('terms')}:{})
   });
   if(!productId||typeof productId!=='string')throw Error('El servidor no confirmó el producto.');
   if(session()?.userId!==uid||session()?.jwt!==jwt)return;

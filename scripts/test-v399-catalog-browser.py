@@ -2,7 +2,7 @@
 from pathlib import Path
 from datetime import datetime,timezone
 import json,shutil,time
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 OUT=Path('artifacts/v399');OUT.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
@@ -15,6 +15,7 @@ with sync_playwright() as p:
     if n=='rpc/cc_portal_public_catalog_v3':
      if mode[0]=='error':r.fulfill(status=503,json={'message':'Controlled connection failure'});return
      value=products if mode[0]=='products' else []
+    elif n=='rpc/cc422_catalog_terms':value='🛡️ Soporte sintético\nHorario de prueba'
     elif n=='cc_admins':value=[{'user_id':'fixture'}] if role=='admin' else []
     elif n=='rpc/cc_finance_wallet':value={'available_pen':17}
     r.fulfill(json=value)
@@ -30,7 +31,7 @@ with sync_playwright() as p:
    page.evaluate("window.__catalogHeader=document.querySelector('.cc117-header')");page.get_by_role('button',name='Recursos',exact=True).click();page.wait_for_function("document.querySelectorAll('.cc169-offer').length===1");page.get_by_role('button',name='Todos',exact=True).click();page.wait_for_function("document.querySelectorAll('.cc169-offer').length===4")
    assert page.evaluate("__catalogHeader===document.querySelector('.cc117-header')")
    for theme in ['light','dark']:
-    page.evaluate('(v)=>CCTheme.set(v)',theme);page.wait_for_timeout(350);assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');assert page.locator('.cc169-buy').count()==4;page.locator('.cc399-conditions summary').first.click();assert page.locator('.cc169-product-facts').first.is_visible();page.locator('.cc399-conditions summary').first.click();page.evaluate('scrollTo(0,0)');page.screenshot(path=str(OUT/f'catalog-{role}-{width}-{theme}.png'))
+    page.evaluate('(v)=>CCTheme.set(v)',theme);page.wait_for_timeout(350);assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');assert page.locator('.cc169-buy').count()==4;page.locator('.cc399-conditions summary').first.click();assert page.locator('.cc169-product-facts').first.is_visible();expect(page.locator('.cc422-terms').first).to_contain_text('Horario de prueba');page.locator('.cc399-conditions summary').first.click();page.evaluate('scrollTo(0,0)');page.screenshot(path=str(OUT/f'catalog-{role}-{width}-{theme}.png'))
    mode[0]='empty';page.evaluate('cc169RefreshCatalog()');page.wait_for_function("document.querySelector('.cc169-status')?.textContent.includes('Todavía no hay productos')");assert page.locator('.cc169-example').count()==0;assert page.locator('.cc169-offer').count()==0;page.screenshot(path=str(OUT/f'catalog-empty-{role}-{width}.png'))
    mode[0]='error';page.evaluate('cc169RefreshCatalog()');page.wait_for_function("document.querySelector('.cc169-status')?.textContent.includes('No se pudo verificar')");mode[0]='products';page.get_by_role('button',name='Volver a consultar',exact=True).click();page.wait_for_function("document.querySelectorAll('.cc169-offer').length===4");assert not errors,errors;page.locator('.cc117-actions-top .cc117-link').click();page.wait_for_timeout(1100);assert page.locator('#cc77home').is_visible();
    if role!='visitor':assert page.locator('#cc398-support-launcher').is_visible();assert page.locator('#cc398-support-launcher').evaluate('(n)=>n.parentElement===document.body')
