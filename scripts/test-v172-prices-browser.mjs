@@ -26,6 +26,7 @@ try{
    'window.cc166PurchaseProductFromCatalog=(id,button,amount)=>window.__checkout.push({id,amount});',
    'window.cc77Auth=()=>window.__login++;',
    'window.fetch=async(url,options)=>{window.__catalogRequests.push({url,headers:options.headers});',
+   'if(url.endsWith("/cc424_catalog_suppliers"))return {ok:true,json:async()=>[{product_id:"synthetic-product",public_id:"Proveedor sintético"}]};',
    'return {ok:true,json:async()=>['+JSON.stringify(row)+']};};'
   ].join('\n');
   const probe=[
@@ -37,13 +38,15 @@ try{
    'const amountOK=card?.textContent.includes("S/ "+expectedAmount.toFixed(2));',
    'const labelOK=card?.textContent.includes('+JSON.stringify(eligible?'Precio distribuidor':'Precio público')+');',
    'const publicReference=!card?.querySelector(".cc172-public-reference")&&(!'+JSON.stringify(eligible)+'||!card?.textContent.includes("S/ 12.00"));',
-   'const rq=window.__catalogRequests;',
-   'const rightRpc=rq.length>=1&&rq.every(r=>r.url.includes("cc_portal_public_catalog_v3"));',
+   'const rq=window.__catalogRequests.filter(r=>r.url.endsWith("/cc_portal_public_catalog_v3"));',
+   'const identityRequests=window.__catalogRequests.filter(r=>r.url.endsWith("/cc424_catalog_suppliers"));',
+   'const rightRpc=rq.length>=1&&identityRequests.length>=1&&rq.length+identityRequests.length===window.__catalogRequests.length;',
+   'const identityIsPublic=identityRequests.every(r=>!r.headers.Authorization)&&card?.textContent.includes("Proveedor sintético");',
    'const bearerCorrect='+JSON.stringify(logged)+'?rq.some(r=>r.headers.Authorization==="Bearer signed-session-TEST"):rq.every(r=>!r.headers.Authorization);',
    'const buy=card?.querySelector(".cc169-buy");buy?.click();',
    'const correctAction='+JSON.stringify(logged)+'?window.__checkout.length===1&&window.__checkout[0].amount===expectedAmount:window.__login===1&&window.__checkout.length===0;',
    'const noScroll=document.documentElement.scrollWidth<=innerWidth+5;',
-   'const checks={oneCatalog,amountOK,labelOK,publicReference,rightRpc,bearerCorrect,correctAction,noScroll};',
+   'const checks={oneCatalog,amountOK,labelOK,publicReference,rightRpc,identityIsPublic,bearerCorrect,correctAction,noScroll};',
    'const output=document.createElement("output");output.id="cc172-tier-smoke";output.dataset.status=Object.values(checks).every(Boolean)?"pass":"fail";output.textContent=JSON.stringify(checks);document.body.append(output);',
    '}catch(e){const output=document.createElement("output");output.id="cc172-tier-smoke";output.dataset.status="fail";output.textContent=String(e);document.body.append(output);}',
    '},700);'
