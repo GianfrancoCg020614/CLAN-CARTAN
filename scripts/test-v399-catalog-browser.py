@@ -18,11 +18,14 @@ with sync_playwright() as p:
    products=[{'id':'11111111-1111-4111-8111-11111111111'+str(i),'service':service,'title':title,'description':desc,'duration_days':30,'price_pen':12+i,'price_tier':'PUBLIC','stock':5,'seller_name':'Vendedor de prueba'} for i,(service,title,desc) in enumerate([('Netflix','Netflix · Acceso mensual','Condiciones de acceso al servicio.'),('Canva','Canva · Diseño creativo','Edición creativa y recursos digitales.'),('Spotify','Spotify · Música','Condiciones de acceso al servicio.'),('Disney+','Disney+ · Entretenimiento','Condiciones de acceso al servicio.')])]
    products[0]['flyer_path']='/'.join([products[0]['id']]*3)+'.png'
    c.route('**/storage/v1/object/public/cc-stream-flyers/**',lambda r:r.fulfill(content_type='image/png',body=flyer_png()))
+   logo_path='22222222-2222-4222-8222-222222222222.png'
+   c.route('**/storage/v1/object/public/cc-stream-supplier-logos/**',lambda r:r.fulfill(content_type='image/png',body=flyer_png()))
    def route(r):
     n=r.request.url.split('/rest/v1/')[-1].split('?')[0];value=[]
     if n=='rpc/cc_portal_public_catalog_v3':
      if mode[0]=='error':r.fulfill(status=503,json={'message':'Controlled connection failure'});return
      value=products if mode[0]=='products' else []
+    elif n=='rpc/cc424_catalog_suppliers':value=[{'product_id':products[0]['id'],'public_id':'Proveedor Norte','logo_path':logo_path}]
     elif n=='rpc/cc422_catalog_terms':value='🛡️ Soporte sintético\nHorario de prueba'
     elif n=='cc_admins':value=[{'user_id':'fixture'}] if role=='admin' else []
     elif n=='rpc/cc_finance_wallet':value={'available_pen':17}
@@ -38,6 +41,9 @@ with sync_playwright() as p:
    page.evaluate("window.__catalogInput=document.querySelector('#cc117-search')");page.locator('#cc117-search').fill('edicion');page.wait_for_function("document.querySelectorAll('.cc169-offer').length===1");assert page.evaluate("__catalogInput===document.querySelector('#cc117-search')");assert 'Canva' in page.locator('.cc169-offer').inner_text();page.locator('#cc117-search').fill('');page.wait_for_function("document.querySelectorAll('.cc169-offer').length===4")
    page.evaluate("window.__catalogHeader=document.querySelector('.cc117-header')");page.get_by_role('button',name='Recursos',exact=True).click();page.wait_for_function("document.querySelectorAll('.cc169-offer').length===1");page.get_by_role('button',name='Todos',exact=True).click();page.wait_for_function("document.querySelectorAll('.cc169-offer').length===4")
    assert page.evaluate("__catalogHeader===document.querySelector('.cc117-header')")
+   assert page.locator('.cc423-search-hero').count()==0
+   expect(page.locator('.cc423-seller').first).to_have_text('Proveedor Norte')
+   expect(page.locator('.cc424-catalog-logo')).to_be_visible()
    search=page.locator('#cc117-search')
    search.fill('disney plus')
    expect(page.locator('.cc169-offer')).to_have_count(1)

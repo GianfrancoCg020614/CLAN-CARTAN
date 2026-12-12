@@ -1716,10 +1716,85 @@ function sales(page){
  }
 }
 
+function supplierProfile(target=null){
+ const panel=make('details','cc171-inline-details cc424-supplier-panel');
+ panel.append(make('summary','','Perfil de proveedor'));
+ const body=make('div','cc424-supplier-fields');
+ const status=make('p','cc166-note','');status.setAttribute('role','status');
+ panel.append(body,status);
+ const uid=user,jwt=token;
+ const sameSession=()=>session()?.userId===uid&&session()?.jwt===jwt;
+ const input=(caption,type,max)=>{
+  const label=make('label','',caption),field=document.createElement('input');
+  field.type=type;field.required=true;
+  if(max)field.maxLength=max;
+  label.append(field);body.append(label);
+  return field;
+ };
+ let initialized=false;
+ async function loadSupplier(){
+  if(initialized||!panel.open)return;
+  initialized=true;status.textContent='Consultando perfil…';
+  try{
+   const record=await api('rpc/cc424_supplier_profile','POST',target?{p_seller:target}:{});
+   if(!sameSession()||!panel.isConnected)return;
+   status.textContent='';
+   if(target&&!record?.public_id){status.textContent='El proveedor todavía debe registrar su ID y logo.';return;}
+   const idField=input('ID comercial público','text',40);idField.minLength=3;
+   idField.value=record?.public_id||'';
+   if(!target&&record?.public_id)idField.readOnly=true;
+   if(record?.logo_path&&/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(record.logo_path)){
+    const logo=make('img','cc424-supplier-logo');logo.alt='Logo actual del proveedor';
+    logo.src=session().root+'/storage/v1/object/public/cc-stream-supplier-logos/'+record.logo_path;
+    body.prepend(logo);
+   }
+   const second=target?input('Motivo de validación','text',500):input(record?.logo_path?'Cambiar logo público':'Logo público (JPG, PNG o WebP)','file');
+   if(!target)second.accept='image/jpeg,image/png,image/webp';
+   const note=make('p','cc166-note',target?'La corrección se aplicará a todas sus publicaciones.':
+    'El nombre y el logo aparecen en tus publicaciones. Una vez registrado, solo ADMIN puede corregir el ID.');
+   body.append(note);
+   const save=button(target?'Validar cambio de ID':record?.public_id?'Guardar logo':'Registrar ID y logo',async()=>{
+    if(!sameSession()||!idField.reportValidity()||!second.reportValidity())return;
+    save.disabled=true;status.textContent='Guardando…';
+    try{
+     if(target){
+      await api('rpc/cc424_admin_supplier_id','POST',{p_seller:target,p_expected_id:record.public_id,
+       p_new_id:idField.value,p_reason:second.value});
+     }else{
+      const file=second.files[0];
+      if(file.size>2*1024*1024)throw Error('El logo puede pesar hasta 2 MB.');
+      const extension=await window.cc170Flyers.inspectFile(file);
+      if(!sameSession())return;
+      const {root,key}=session();
+      const path=crypto.randomUUID()+'.'+extension;
+      const result=await fetch(root+'/storage/v1/object/cc-stream-supplier-logos/'+path,{
+       method:'POST',headers:{apikey:key,Authorization:'Bearer '+jwt,'Content-Type':file.type},body:file
+      });
+      if(!result.ok)throw Error('No se pudo subir el logo.');
+      if(!sameSession())return;
+      const saved=await api('rpc/cc424_save_supplier','POST',{p_public_id:idField.value,p_logo_path:path});
+      if(!saved?.public_id)throw Error('El servidor no confirmó el registro.');
+     }
+     if(!sameSession())return;
+     body.replaceChildren();initialized=false;
+     await loadSupplier();
+     status.textContent=target?'ID actualizado y cambio registrado.':'Perfil de proveedor guardado.';
+     void window.cc169RefreshCatalog?.();
+    }catch(e){if(sameSession())status.textContent=String(e.message||e);}
+    finally{save.disabled=false;}
+   },'cc166-primary');
+   body.append(save);
+  }catch(e){initialized=false;if(sameSession())status.textContent='No se pudo cargar. Cierra y vuelve a abrir esta sección.';}
+ }
+ panel.addEventListener('toggle',()=>void loadSupplier());
+ return panel;
+}
+
 function publish(page){
  if(data.admin||!data.super)return overview(page);
  title(page,'Publicar servicios · STREAM BULL’S','Publicaciones registradas por el servidor con autor y stock.');
- const box=card('Nuevo servicio','La membresía y el permiso se verifican antes de guardar.');
+ const box=card('Nuevo servicio','Registra tu ID comercial y logo en el perfil de proveedor antes de publicar.');
+ box.append(supplierProfile());
  const form=make('form','cc166-form');form.id='cc166-publish-form';
  const specs=[
  ['service','Plataforma','select'],['title','Nombre del producto','text'],
@@ -2016,6 +2091,7 @@ function adminAccountRow(person){
    actions.append(courtesy);
   }
   const isApproved=person.role_assigned==='SUPER_RESELLER'&&!!person.super_enabled;
+  if(person.user_id&&isApproved)actions.append(supplierProfile(person.user_id));
   const pendingSuper=person.role_assigned==='SUPER_RESELLER'&&!person.super_enabled;
   const paid=!!(person.paid_until&&Date.parse(person.paid_until)>Date.now());
   const controls=make('details','cc171-inline-details cc180-role-editor');
@@ -2279,6 +2355,7 @@ function profile(page){
  form.addEventListener('input',()=>{profileDraft=Object.fromEntries(new FormData(form));profileDraftVersion++;profileMessage='Cambios sin guardar.';status.textContent=profileMessage;});
  form.addEventListener('submit',e=>{e.preventDefault();void saveProfile(new FormData(form),submit);});
  page.append(form);
+ if(verified&&data.superPermission&&!data.admin)page.append(supplierProfile());
  if(window.cc394OpenPassword)page.append(button('Cambiar contraseña',()=>window.cc394OpenPassword(),'cc166-secondary'));
  page.append(button('Mis autorizaciones de correo',()=>nav('mailboxes'),'cc166-secondary'));
  if(verified&&data.admin)page.append(button('Correos de confirmación de depósitos',()=>nav('recharge-mail'),'cc166-secondary'));
