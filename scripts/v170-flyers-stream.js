@@ -85,14 +85,14 @@
   const input=dom('input');input.type='file';input.name='flyer';input.id='cc170-new-flyer';
   input.accept='image/jpeg,image/png,image/webp';
   label.append(input);
-  const hint=dom('small','cc170-upload-hint','JPG, PNG o WebP · Máximo 5 MB. Si no subes imagen, el catálogo mostrará una portada por plataforma.');
+  const hint=dom('small','cc170-upload-hint','Recomendado: 1080 × 1080 px. JPG, PNG o WebP · Máximo 5 MB. El catálogo ajusta otros tamaños sin recortar el flyer.');
   const preview=dom('div','cc170-upload-preview');
   preview.setAttribute('role','status');
-  preview.append(dom('span','cc170-placeholder','Vista previa del flyer'));
+  preview.append(dom('span','cc170-placeholder','Vista previa en el catálogo'));
   let objectUrl='';
   function drop(){
    if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl='';}
-   preview.replaceChildren(dom('span','cc170-placeholder','Vista previa del flyer'));
+   preview.replaceChildren(dom('span','cc170-placeholder','Vista previa en el catálogo'));
   }
   const clear=btn('Quitar imagen',()=>{
    input.value='';drop();clear.hidden=true;

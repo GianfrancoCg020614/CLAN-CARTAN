@@ -131,12 +131,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  'use strict';
  if(!document.getElementById('cc170-stream-flyers-style')){
   const css=document.createElement('link');css.id='cc170-stream-flyers-style';
-  css.rel='stylesheet';css.href='styles/v170-flyers-stream.css?v=1701';
+  css.rel='stylesheet';css.href='styles/v170-flyers-stream.css?v=423';
   document.head.append(css);
  }
  if(!document.getElementById('cc170-stream-flyers-script')){
   const script=document.createElement('script');script.id='cc170-stream-flyers-script';
-  script.src='scripts/v170-flyers-stream.js?v=1701';
+  script.src='scripts/v170-flyers-stream.js?v=423';
   script.async=false;document.head.append(script);
  }
 })();

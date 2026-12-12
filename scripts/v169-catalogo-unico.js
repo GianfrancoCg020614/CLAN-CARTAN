@@ -13,7 +13,7 @@
   const KEY='sb_publishable_nsp19gAqsdRak3JqWpusUg_Qd6mQr0n';
   let rows=[],loading=false,loaded=false,error='',revision=0,scheduled=false,inFlight=null;
   let activeJwt=String(window.CC_V53_SESSION?.jwt||''),authNotice='';
-  let lastVisibleRefresh=0;
+  let lastVisibleRefresh=0,productDialog=null;
   const jwtNow=()=>String(window.CC_V53_SESSION?.jwt||'');
   const el=id=>document.getElementById(id);
   const money=n=>'S/ '+Number(n).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -27,12 +27,20 @@
     if(chosen==='Recursos')return !isStreaming(row.service);
     return true;
   }
-  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
-  const matchesTerms=(values,query)=>{const text=normalize(values.join(' '));return normalize(query).split(/\s+/).filter(Boolean).every(term=>text.includes(term));};
-  function searchMatches(row){
-    const input=el('cc117-search');
-    const raw=input?.value??(typeof ui!=='undefined'?ui.storeSearch:'');
-    return matchesTerms([row.service,row.title,row.description],raw);
+  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLocaleLowerCase('es').replace(/\+/g,' plus ').replace(/[^a-z0-9]+/g,' ').trim();
+  function searchMatches(row,query){
+    const category=isStreaming(row.service)?'Streaming':'Recursos';
+    const searchable=normalize([row.service,row.title,row.description,category,row.seller_name,row.seller_display_name].join(' '));
+    return normalize(query).split(' ').every(term=>searchable.includes(term));
+  }
+  function updateSuggestions(input,query){
+    const suggestions=el('cc423-suggestions');
+    if(!suggestions)return;
+    const titles=query.trim()?rows.filter(row=>categoryMatches(row)&&searchMatches(row,query)).map(row=>row.title):[];
+    suggestions.replaceChildren(...[...new Set(titles)].slice(0,5).map(title=>text('option','',title)));
+    const clear=el('cc423-clear');
+    clear.hidden=!input?.value;
   }
   function purchase(product,btn){
     if(!window.CC_V53_SESSION?.jwt){
@@ -46,43 +54,36 @@
     }
     window.cc166PurchaseProductFromCatalog(product.id,btn,product.price_pen);
   }
-  function buildCard(product){
-    const card=text('article','product lux v23-product-card cc169-offer');
-    const cover=text('div','product-visual cc169-offer-cover');
-    const flyerPath=String(product.flyer_path||'');
-    const flyerUrl=FLYER_RE.test(flyerPath)?
-      ROOT+'/storage/v1/object/public/cc-stream-flyers/'+flyerPath:'';
-    if(flyerUrl){
-      cover.classList.add('cc170-cover-with-image');
-      const preview=button('Ver flyer ampliado',()=>{
-        window.cc170Flyers?.openPreview(flyerUrl,product.title,product.description);
-      },'cc170-catalog-cover-button');
-      preview.title='Ver flyer de '+product.title;
-      const image=text('img','cc170-public-flyer');
-      image.src=flyerUrl;image.alt='Flyer publicitario de '+product.title;
-      image.loading='lazy';image.decoding='async';
-      image.onerror=()=>{
-        cover.classList.remove('cc170-cover-with-image');
-        cover.replaceChildren(text('span','cc169-cover-brand',"STREAM BULL'S"),
-          text('strong','cc169-cover-title',product.service));
-      };
-      preview.prepend(image);
-      cover.append(preview);
-    }else{
-      cover.append(text('span','cc169-cover-brand',"STREAM BULL'S"));
-      cover.append(text('strong','cc169-cover-title',product.service));
-
+  const flyerUrl=product=>FLYER_RE.test(product.flyer_path||'')
+    ?ROOT+'/storage/v1/object/public/cc-stream-flyers/'+product.flyer_path:'';
+  const seller=product=>String(product.seller_name||product.seller_display_name||'Vendedor verificado').trim();
+  function flyer(product,cls,loading){
+    const image=text('img',cls);
+    image.src=flyerUrl(product);
+    image.alt='Flyer de '+product.title;
+    image.loading=loading;
+    image.decoding='async';
+    return image;
+  }
+  function openProduct(product){
+    productDialog?.close();
+    const dialog=text('dialog','cc423-product-dialog');
+    productDialog=dialog;
+    dialog.setAttribute('aria-labelledby','cc423-product-title');
+    const title=text('h2','',product.title);
+    title.id='cc423-product-title';
+    const header=text('header','cc423-dialog-header');
+    header.append(title,button('✕ Cerrar',()=>dialog.close(),'cc423-close'));
+    const content=text('div','cc423-dialog-content');
+    if(flyerUrl(product)){
+      const image=flyer(product,'cc423-large-flyer','eager');
+      image.addEventListener('error',()=>image.replaceWith(text('p','','Flyer no disponible.')),{once:true});
+      content.append(image);
     }
-    const body=text('div','product-body');
-    const meta=text('div','product-topmeta');
-    meta.append(text('span','v23-product-category',isStreaming(product.service)?'Streaming':'Recursos'));
-    meta.append(text('span','availability-badge',product.stock+' disponible'+(product.stock===1?'':'s')));
-    body.append(meta);
-    body.append(text('h3','cc169-offer-title',product.title));
-    body.append(text('p','product-preview',product.description||'Servicio digital. Revisa las condiciones de acceso, entrega y renovación antes de confirmar.'));
+    content.append(text('p','cc423-description',product.description||'Consulta las condiciones de acceso y entrega del servicio.'));
     const details=text('dl','cc169-product-facts');
     const fact=(label,value)=>{const item=text('div','cc169-product-fact');item.append(text('dt','',label),text('dd','',value));details.append(item);};
-    fact('Vendedor',String(product.seller_name||product.seller_display_name||'Vendedor verificado').trim());
+    fact('Vendedor',seller(product));
     fact('Vigencia',product.duration_days+' días');
     fact('Entrega','Según condiciones de la publicación');
     fact('Modalidad','Acceso digital');
@@ -109,7 +110,36 @@
         termsState='idle';
       }
     });
-    body.append(disclosure);
+    content.append(disclosure);
+    dialog.append(header,content);
+    dialog.addEventListener('close',()=>{
+      dialog.remove();
+      if(productDialog===dialog)productDialog=null;
+    },{once:true});
+    const section=document.querySelector('#productos .v23-catalog-section');
+    if(!section)return;
+    section.append(dialog);
+    dialog.showModal();
+  }
+  function buildCard(product){
+    const card=text('article','product lux v23-product-card cc169-offer');
+    const cover=button('',()=>openProduct(product),'product-visual cc169-offer-cover');
+    cover.setAttribute('aria-label','Ver detalles de '+product.title);
+    const fallback=()=>cover.replaceChildren(text('span','cc169-cover-brand',"STREAM BULL'S"),
+      text('strong','cc169-cover-title',product.service));
+    if(flyerUrl(product)){
+      const image=flyer(product,'cc170-public-flyer','lazy');
+      image.addEventListener('error',fallback,{once:true});
+      cover.append(image);
+    }else fallback();
+    const body=text('div','product-body');
+    const meta=text('div','product-topmeta');
+    meta.append(text('span','v23-product-category',isStreaming(product.service)?'Streaming':'Recursos'));
+    meta.append(text('span','availability-badge',product.stock+' disponible'+(Number(product.stock)===1?'':'s')));
+    body.append(meta,text('p','cc423-seller',seller(product)));
+    const heading=text('h3','cc169-offer-title');
+    heading.append(button(product.title,()=>openProduct(product),'cc423-title-button'));
+    body.append(heading,text('p','cc423-service-meta','Acceso digital · '+product.duration_days+' días'));
     const priceBox=text('div','v23-card-price');
     const tier=product.price_tier==='DISTRIBUTOR';
     const amount=text('div','');
@@ -151,6 +181,7 @@
   function render(){
     // Nunca conservar tarifas de distribuidor en pantalla después de cerrar sesión.
     if(activeJwt!==jwtNow()){
+      productDialog?.close();
       activeJwt=jwtNow();rows=[];loaded=false;error='';revision++;
       void refresh();
     }
@@ -159,13 +190,15 @@
     const section=document.querySelector('#productos .v23-catalog-section');
     if(!section)return;
     const chosen=(typeof ui!=='undefined'?ui.storeCategory:'Todos');
-    const term=el('cc117-search')?.value??(typeof ui!=='undefined'?ui.storeSearch:'');
+    const input=el('cc117-search');
+    const term=input?.value??(typeof ui!=='undefined'?ui.storeSearch:'');
     const state=revision+'|'+chosen+'|'+term+'|'+!!window.CC_V53_SESSION?.jwt+'|'+section.querySelectorAll('.cc169-result').length;
     if(section.dataset.cc169State===state)return;
     section.dataset.cc169State=state;
     // El contenido de demostración NO es inventario: reemplazarlo, nunca combinarlo.
     section.querySelectorAll('.v23-product-grid,.v23-empty,.cc169-result').forEach(n=>n.remove());
-    const matches=rows.filter(x=>categoryMatches(x)&&searchMatches(x));
+    const matches=rows.filter(x=>categoryMatches(x)&&searchMatches(x,term));
+    updateSuggestions(input,term);
     const count=section.querySelector('.v23-count');
     if(count)count.textContent=loading?' Consultando…':loaded?matches.length+' producto'+(matches.length===1?'':'s'):' Sin verificación';
     const holder=text('div','cc169-result');
