@@ -237,3 +237,9 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy417-correct {
 html[data-cc-theme] #cy53layer.cy371-layer .cc420-notify {
   border-color:color-mix(in srgb,#16a34a 50%,var(--ui-line))!important;
 }
+
+#cc166-panel .cc422-product-text { width:100%; resize:vertical; line-height:1.55; box-sizing:border-box; }
+html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}

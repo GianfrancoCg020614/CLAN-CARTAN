@@ -86,7 +86,30 @@
     fact('Vigencia',product.duration_days+' días');
     fact('Entrega','Según condiciones de la publicación');
     fact('Modalidad','Acceso digital');
-    const disclosure=text('details','cc399-conditions');disclosure.append(text('summary','',product.duration_days+' días · Ver condiciones'),details);body.append(disclosure);
+    const disclosure=text('details','cc399-conditions');
+    const terms=text('p','cc422-terms');
+    disclosure.append(text('summary','','Términos y condiciones'),details,terms);
+    let termsState='idle';
+    disclosure.addEventListener('toggle',async()=>{
+      if(!disclosure.open||termsState!=='idle')return;
+      termsState='loading';
+      terms.textContent='Consultando condiciones…';
+      try{
+        const response=await fetch(ROOT+'/rest/v1/rpc/cc422_catalog_terms',{
+          method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},
+          body:JSON.stringify({p_product_id:product.id}),signal:AbortSignal.timeout(12000)
+        });
+        if(!response.ok)throw Error('Condiciones no disponibles');
+        const value=await response.json();
+        if(value!==null&&typeof value!=='string')throw Error('Respuesta inválida');
+        terms.textContent=value||'El vendedor no agregó condiciones específicas.';
+        termsState='ready';
+      }catch{
+        terms.textContent='No se pudieron cargar. Cierra y vuelve a abrir esta sección para reintentar.';
+        termsState='idle';
+      }
+    });
+    body.append(disclosure);
     const priceBox=text('div','v23-card-price');
     const tier=product.price_tier==='DISTRIBUTOR';
     const amount=text('div','');
