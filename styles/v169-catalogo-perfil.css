@@ -15,20 +15,17 @@
 }
 
 #app #productos .cc169-result{min-width:0}
-html body.view-store #app #productos .cc169-verified-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))!important;gap:20px}
+html body.view-store #app #productos .cc169-verified-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:20px}
 html body.view-store #app #productos .cc169-offer{display:flex!important;flex-direction:column;min-width:0;overflow:hidden;padding:0!important;border:1px solid var(--cat-line)!important;border-radius:16px!important;background:var(--cat-surface)!important;box-shadow:0 5px 18px #0000000b;gap:0}
-html body.view-store #app #productos .cc169-offer-cover{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;aspect-ratio:16/9;min-height:0!important;padding:18px;background:linear-gradient(135deg,var(--cat-field),var(--cat-surface))!important;border:0;border-bottom:1px solid var(--cat-line);color:var(--cat-ink);cursor:default}
+html body.view-store #app #productos .cc169-offer-cover{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;height:auto!important;max-height:none;aspect-ratio:1;min-height:0!important;padding:8px;background:linear-gradient(135deg,var(--cat-field),var(--cat-surface))!important;border:0;border-bottom:1px solid var(--cat-line);color:var(--cat-ink);cursor:zoom-in}
 html body.view-store #app #productos .cc169-cover-brand{font:650 10px system-ui;letter-spacing:.12em;color:var(--cat-muted)}
 html body.view-store #app #productos .cc169-cover-title{font:800 27px/1.2 system-ui;color:var(--cat-ink);overflow-wrap:anywhere}
-html body.view-store #app #productos .cc170-cover-with-image{padding:0!important}
-html body.view-store #app #productos .cc170-catalog-cover-button{position:relative;display:block;width:100%;height:100%;border:0;border-radius:0;padding:0;background:none;cursor:zoom-in}
-html body.view-store #app #productos .cc170-public-flyer{display:block;width:100%;height:100%;object-fit:contain}
+html body.view-store #app #productos .cc170-public-flyer{position:absolute;inset:8px;display:block;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain;transition:none}
 html body.view-store #app #productos .product-body{display:flex;flex:1;flex-direction:column;gap:12px;padding:18px!important;min-width:0}
 html body.view-store #app #productos .product-topmeta{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:0}
 html body.view-store #app #productos :is(.v23-product-category,.availability-badge){font:600 11px/1.4 system-ui;color:var(--cat-muted);background:none;border:0;padding:0}
 html body.view-store #app #productos .availability-badge{color:var(--cat-accent)}
 html body.view-store #app #productos .cc169-offer-title{font:700 18px/1.35 system-ui;color:var(--cat-ink);margin:0;overflow-wrap:anywhere}
-html body.view-store #app #productos .product-preview{font:400 13px/1.6 system-ui;color:var(--cat-muted);margin:0;max-height:none;display:block;overflow:visible}
 html body.view-store #app #productos .cc399-conditions{border-top:1px solid var(--cat-line);padding-top:8px;font:400 12px/1.5 system-ui;color:var(--cat-muted)}
 html body.view-store #app #productos summary{min-height:36px;padding:8px 0;cursor:pointer;color:var(--cat-ink);font-weight:600}
 html body.view-store #app #productos .cc169-product-facts{display:grid;gap:8px;margin:8px 0}
@@ -43,10 +40,63 @@ html body.view-store #app #productos .cc169-buy{display:block;width:100%;min-hei
 html body.view-store #app #productos .cc169-status{padding:32px 22px;margin:0;border:1px solid var(--cat-line);border-radius:14px;background:var(--cat-surface);color:var(--cat-muted);text-align:center;font:400 14px/1.7 system-ui}
 html body.view-store #app #productos .cc169-catalog-controls{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--cat-line);padding-top:18px;margin-top:24px}
 html body.view-store #app #productos .cc169-refresh{min-height:44px;padding:10px 14px;border:1px solid var(--cat-line);border-radius:10px;background:var(--cat-surface);color:var(--cat-ink);font:600 12px system-ui;cursor:pointer}
-@media(max-width:600px){html body.view-store #app #productos .cc169-verified-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px}html body.view-store #app #productos .product-body{padding:12px!important;gap:10px}html body.view-store #app #productos .cc169-offer-title{font-size:15px}html body.view-store #app #productos .cc169-cover-title{font-size:20px}html body.view-store #app #productos .product-topmeta{flex-wrap:wrap}html body.view-store #app #productos .v23-card-price strong{font-size:21px}html body.view-store #app #productos .product-actions{padding:0 12px 12px!important}html body.view-store #app #productos .cc169-product-fact{grid-template-columns:1fr;gap:2px}html body.view-store #app #productos .cc169-buy{font-size:12px!important}html body.view-store #app #productos .cc399-conditions summary{font-size:11px}}
+@media(max-width:1000px){html body.view-store #app #productos .cc169-verified-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:760px){html body.view-store #app #productos .cc169-verified-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px}html body.view-store #app #productos .product-body{padding:12px!important;gap:10px}html body.view-store #app #productos .cc169-offer-title{font-size:15px}html body.view-store #app #productos .cc169-cover-title{font-size:20px}html body.view-store #app #productos .product-topmeta{flex-wrap:wrap}html body.view-store #app #productos .v23-card-price strong{font-size:21px}html body.view-store #app #productos .product-actions{padding:0 12px 12px!important}html body.view-store #app #productos .cc169-product-fact{grid-template-columns:1fr;gap:2px}html body.view-store #app #productos .cc169-buy{font-size:12px!important}html body.view-store #app #productos .cc399-conditions summary{font-size:11px}}
 @media(max-width:360px){html body.view-store #app #productos .cc169-verified-grid{grid-template-columns:1fr!important}}
 html body.view-store #app #productos .cc169-offer-cover::before,html body.view-store #app #productos .cc169-offer-cover::after{content:none}
 html body.view-store #app #productos .availability-badge{box-shadow:none;backdrop-filter:none;text-shadow:none}
 html body.view-store #app #productos .cc391-rate-note{color:var(--cat-muted);font:400 11px/1.6 system-ui}
 html body.view-store #app #productos .cc391-rate-note a{color:var(--cat-accent)}
 html body.view-store #app #productos .cc391-rate-note :is(small,span){color:var(--cat-muted);font:inherit}
+
+html body.view-store #app .cc423-search-hero {
+  display:grid; justify-items:center; gap:14px; padding:clamp(22px,5vw,54px) 14px;
+  margin-bottom:24px; border:1px solid var(--cat-line); border-radius:24px;
+  background:radial-gradient(ellipse at top,color-mix(in srgb,var(--cat-accent) 19%,var(--cat-surface)),var(--cat-surface) 65%);
+}
+html body.view-store #app .cc423-search-controls {
+  display:flex; align-items:center; gap:8px; width:min(100%,610px); min-width:0;
+}
+html body.view-store #app .cc423-search-controls .cc117-searchbar { flex:1; min-width:0; }
+html body.view-store #app #cc423-clear,
+html body.view-store #app .cc423-close {
+  flex:none; min-height:44px; min-width:44px; padding:7px 11px; cursor:pointer;
+  border:1px solid var(--cat-line); border-radius:10px; background:var(--cat-field); color:var(--cat-ink);
+}
+html body.view-store #app #cc117-search::-webkit-search-cancel-button { display:none; }
+html body.view-store #app .cc423-product-heading h2 { margin:0; color:var(--cat-ink); font-size:22px; }
+html body.view-store #app .cc423-product-heading .v23-count { color:var(--cat-muted); font-size:12px; margin-left:6px; }
+html body.view-store #app #productos .cc423-title-button {
+  border:0; padding:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer;
+  overflow-wrap:anywhere; max-width:100%;
+}
+html body.view-store #app #productos .cc423-title-button:hover { text-decoration:underline; }
+html body.view-store #app #productos .cc423-seller,
+html body.view-store #app #productos .cc423-service-meta { margin:0; font-size:12px; color:var(--cat-muted); overflow-wrap:anywhere; }
+html body.view-store #app #productos .availability-badge {
+  background:color-mix(in srgb,var(--cat-accent) 13%,var(--cat-surface)); border-radius:12px; padding:3px 8px;
+}
+html body.view-store #app #productos .v23-card-price strong { color:var(--cat-accent); }
+html body.view-store #app #productos .cc423-product-dialog {
+  position:fixed; inset:0; margin:auto; width:min(760px,calc(100% - 24px)); max-height:calc(100dvh - 24px);
+  border:1px solid var(--cat-line); border-radius:18px; padding:0;
+  background:var(--cat-surface); color:var(--cat-ink); overflow:auto; overscroll-behavior:contain;
+}
+html body.view-store #app #productos .cc423-product-dialog::backdrop { background:#081320bf; }
+html body.view-store #app #productos .cc423-dialog-header {
+  position:sticky; z-index:1; top:0; display:flex; gap:12px; align-items:center; justify-content:space-between;
+  padding:14px clamp(14px,4vw,24px); background:var(--cat-surface); border-bottom:1px solid var(--cat-line);
+}
+html body.view-store #app #productos .cc423-dialog-header h2 { margin:0; overflow-wrap:anywhere; font-size:clamp(16px,3vw,23px); }
+html body.view-store #app #productos .cc423-dialog-content { padding:clamp(14px,4vw,24px); }
+html body.view-store #app #productos .cc423-large-flyer {
+  display:block; width:auto; max-width:100%; max-height:65dvh; object-fit:contain; margin:0 auto 20px;
+}
+html body.view-store #app #productos .cc423-description { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.65; }
+html body.view-store #app #productos .cc423-product-heading {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:10px; padding:0; min-height:0;
+}
+html body.view-store #app #productos .cc169-offer:hover .cc170-public-flyer { transform:none; }
+html body.view-store #app #productos .cc169-offer-cover:focus-visible { outline-offset:-4px; }
+html body.view-store #app .cc117-search-section { grid-template-columns:1fr; }

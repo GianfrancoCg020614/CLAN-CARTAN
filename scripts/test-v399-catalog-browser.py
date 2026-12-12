@@ -1,8 +1,14 @@
 """Real local catalogue, synthetic API responses; no purchase or external messages."""
 from pathlib import Path
 from datetime import datetime,timezone
-import json,shutil,time
+import json,shutil,time,struct,zlib
 from playwright.sync_api import expect, sync_playwright
+def flyer_png():
+ def chunk(kind,data):
+  return struct.pack('!I',len(data))+kind+data+struct.pack('!I',zlib.crc32(kind+data))
+ width,height=180,320
+ pixels=b''.join(b'\x00'+bytes((22,y%175+40,143))*width for y in range(height))
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('!2I5B',width,height,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(pixels))+chunk(b'IEND',b'')
 OUT=Path('artifacts/v399');OUT.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
@@ -10,6 +16,8 @@ with sync_playwright() as p:
   for role in ['visitor','affiliate','admin']:
    c=b.new_context(viewport={'width':width,'height':900 if width>600 else 844});mode=['products'];errors=[]
    products=[{'id':'11111111-1111-4111-8111-11111111111'+str(i),'service':service,'title':title,'description':desc,'duration_days':30,'price_pen':12+i,'price_tier':'PUBLIC','stock':5,'seller_name':'Vendedor de prueba'} for i,(service,title,desc) in enumerate([('Netflix','Netflix · Acceso mensual','Condiciones de acceso al servicio.'),('Canva','Canva · Diseño creativo','Edición creativa y recursos digitales.'),('Spotify','Spotify · Música','Condiciones de acceso al servicio.'),('Disney+','Disney+ · Entretenimiento','Condiciones de acceso al servicio.')])]
+   products[0]['flyer_path']='/'.join([products[0]['id']]*3)+'.png'
+   c.route('**/storage/v1/object/public/cc-stream-flyers/**',lambda r:r.fulfill(content_type='image/png',body=flyer_png()))
    def route(r):
     n=r.request.url.split('/rest/v1/')[-1].split('?')[0];value=[]
     if n=='rpc/cc_portal_public_catalog_v3':
@@ -30,8 +38,34 @@ with sync_playwright() as p:
    page.evaluate("window.__catalogInput=document.querySelector('#cc117-search')");page.locator('#cc117-search').fill('edicion');page.wait_for_function("document.querySelectorAll('.cc169-offer').length===1");assert page.evaluate("__catalogInput===document.querySelector('#cc117-search')");assert 'Canva' in page.locator('.cc169-offer').inner_text();page.locator('#cc117-search').fill('');page.wait_for_function("document.querySelectorAll('.cc169-offer').length===4")
    page.evaluate("window.__catalogHeader=document.querySelector('.cc117-header')");page.get_by_role('button',name='Recursos',exact=True).click();page.wait_for_function("document.querySelectorAll('.cc169-offer').length===1");page.get_by_role('button',name='Todos',exact=True).click();page.wait_for_function("document.querySelectorAll('.cc169-offer').length===4")
    assert page.evaluate("__catalogHeader===document.querySelector('.cc117-header')")
+   search=page.locator('#cc117-search')
+   search.fill('disney plus')
+   expect(page.locator('.cc169-offer')).to_have_count(1)
+   expect(page.locator('#cc423-suggestions option')).to_have_count(1)
+   page.get_by_role('button',name='Limpiar búsqueda').click()
+   expect(search).to_be_focused()
+   expect(page.locator('.cc169-offer')).to_have_count(4)
    for theme in ['light','dark']:
-    page.evaluate('(v)=>CCTheme.set(v)',theme);page.wait_for_timeout(350);assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');assert page.locator('.cc169-buy').count()==4;page.locator('.cc399-conditions summary').first.click();assert page.locator('.cc169-product-facts').first.is_visible();expect(page.locator('.cc422-terms').first).to_contain_text('Horario de prueba');page.locator('.cc399-conditions summary').first.click();page.evaluate('scrollTo(0,0)');page.screenshot(path=str(OUT/f'catalog-{role}-{width}-{theme}.png'))
+    page.evaluate('(v)=>CCTheme.set(v)',theme)
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    assert page.locator('.cc169-buy').count()==4
+    cover=page.get_by_role('button',name='Ver detalles de Netflix · Acceso mensual')
+    expect(cover.locator('img')).to_be_visible()
+    assert cover.evaluate('(e)=>Math.abs(e.offsetWidth-e.offsetHeight)<=1')
+    assert cover.locator('img').evaluate('(e)=>getComputedStyle(e).objectFit')=='contain'
+    assert 'Condiciones de acceso' not in page.locator('.cc169-offer').first.inner_text()
+    page.evaluate('scrollTo(0,0)')
+    page.screenshot(path=str(OUT/f'catalog-{role}-{width}-{theme}.png'))
+    cover.click()
+    dialog=page.get_by_role('dialog',name='Netflix · Acceso mensual')
+    expect(dialog.locator('.cc423-large-flyer')).to_be_visible()
+    expect(dialog.locator('.cc423-description')).to_contain_text('Condiciones de acceso')
+    dialog.locator('summary').click()
+    expect(dialog.locator('.cc422-terms')).to_contain_text('Horario de prueba')
+    page.screenshot(path=str(OUT/f'detail-{role}-{width}-{theme}.png'))
+    page.keyboard.press('Escape')
+    expect(dialog).to_have_count(0)
+    expect(cover).to_be_focused()
    mode[0]='empty';page.evaluate('cc169RefreshCatalog()');page.wait_for_function("document.querySelector('.cc169-status')?.textContent.includes('Todavía no hay productos')");assert page.locator('.cc169-example').count()==0;assert page.locator('.cc169-offer').count()==0;page.screenshot(path=str(OUT/f'catalog-empty-{role}-{width}.png'))
    mode[0]='error';page.evaluate('cc169RefreshCatalog()');page.wait_for_function("document.querySelector('.cc169-status')?.textContent.includes('No se pudo verificar')");mode[0]='products';page.get_by_role('button',name='Volver a consultar',exact=True).click();page.wait_for_function("document.querySelectorAll('.cc169-offer').length===4");assert not errors,errors;page.locator('.cc117-actions-top .cc117-link').click();page.wait_for_timeout(1100);assert page.locator('#cc77home').is_visible();
    if role!='visitor':assert page.locator('#cc398-support-launcher').is_visible();assert page.locator('#cc398-support-launcher').evaluate('(n)=>n.parentElement===document.body')
