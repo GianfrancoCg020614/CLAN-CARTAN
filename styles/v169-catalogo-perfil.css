@@ -103,17 +103,39 @@ html body.view-store #app #productos .cc169-offer {
   background:linear-gradient(155deg,var(--cat-surface) 50%,color-mix(in srgb,var(--cat-field) 45%,var(--cat-surface)))!important;
 }
 html body.view-store #app #productos .cc169-offer .product-body { gap:8px; }
-html body.view-store #app #productos .cc423-seller {
+html body.view-store #app #productos .cc423-seller,
+#cc166-panel .cc425-supplier-preview .cc423-seller {
   display:flex; align-items:center; gap:7px; min-height:22px;
+  margin:0; font:400 12px/1.5 system-ui; overflow-wrap:anywhere;
 }
 .cc424-catalog-logo {
   display:block; width:22px; height:22px; border-radius:50%; object-fit:contain; background:var(--cat-field);
 }
 .cc424-supplier-panel { margin:10px 0; }
 .cc424-supplier-fields { display:grid; gap:10px; padding:10px; }
-.cc424-supplier-logo { width:60px; height:60px; object-fit:contain; border-radius:50%; }
+
 html #cc166-panel .cc424-supplier-panel > summary {
   color:var(--ui-text,#e4eaf0); font-weight:700; cursor:pointer;
 }
 #cc166-panel .cc424-supplier-fields label { display:grid; gap:6px; }
 #cc166-panel .cc424-supplier-fields input { width:100%; min-width:0; }
+
+
+#cc166-panel #cc425-supplier-onboarding { max-width:820px; margin-inline:auto; }
+#cc166-panel #cc425-supplier-onboarding .cc424-supplier-fields {
+  padding:0; gap:16px;
+}
+#cc166-panel .cc425-supplier-preview {
+  display:grid; justify-items:start; gap:8px; padding:16px; min-width:0;
+  border-radius:14px; border:1px solid var(--ui-line,#435669);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--ui-surface,#222e3b) 85%,#14958b),var(--ui-surface,#222e3b));
+}
+#cc166-panel .cc425-supplier-preview h3 { margin:0; font-size:14px; color:var(--ui-text,#e4eaf0); }
+#cc166-panel .cc425-supplier-preview .cc423-seller {
+  min-width:0; max-width:100%; padding:10px 12px; border-radius:10px;
+  color:var(--cat-muted); background:var(--cat-surface);
+}
+#cc166-panel .cc425-supplier-preview .cc424-catalog-logo { flex:none; }
+#cc166-panel .cc425-supplier-preview .cc424-catalog-logo[hidden],
+#cc166-panel .cc425-supplier-preview .cc166-note:empty { display:none; }
+#cc166-panel .cc425-supplier-preview .cc166-note { margin:0; }

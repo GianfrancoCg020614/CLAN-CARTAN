@@ -157,7 +157,7 @@
     if(window.cc391Usd)amount.append(window.cc391Usd.amount(product.price_pen));
     priceBox.append(amount);body.append(priceBox);
     const actions=text('div','product-actions cc117-one-action');
-    actions.append(button(window.CC_V53_SESSION?.jwt?'Comprar con billetera':'Ingresar para comprar',
+    actions.append(button(window.CC_V53_SESSION?.jwt?'Comprar':'Ingresar para comprar',
       function(){purchase(product,this)},'btn primary cc169-buy'));
     card.append(cover,body,actions);
     return card;
