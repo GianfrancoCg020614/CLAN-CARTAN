@@ -196,6 +196,16 @@ async function onSubmit(e){const f=e.target.closest('[data-ma3-form]');if(!f)ret
  finally{busy=false;if(button)button.disabled=false;}
 }
 function init(){document.addEventListener('cc192-session-ended',()=>{version++;reset();});document.addEventListener('ma388-search',e=>{financePage=0;searchQuery=String(e.detail?.query||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(current&&document.querySelector('.ma1611-nav [data-area=finanzas].active'))enhance('finanzas',$('ma1611content'),current);});document.addEventListener('click',onClick);document.addEventListener('submit',onSubmit);document.addEventListener('click',e=>{if(e.target.closest('#cc54logout'))reset();},true);}
+window.ma1613OpenHistory=async(id,context)=>{
+ if(!context.account?.active||context.sessionId!==ss()?.userId)return;
+ if(state.userId!==context.sessionId)reset();
+ current=context;
+ dialog('Historial del contrato','<p>Consultando movimientos…</p>');
+ const pending=$('ma3dialog');
+ await fetchMore(context);
+ if(!pending.isConnected||context.sessionId!==ss()?.userId)return;
+ leaseDialog('history',id);
+};
 window.ma1613OpenServices=async(id,context)=>{
  if(!context.account?.active||context.sessionId!==ss()?.userId)return;
  if(state.userId!==context.sessionId)reset();
