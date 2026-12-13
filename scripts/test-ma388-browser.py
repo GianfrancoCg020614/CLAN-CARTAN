@@ -52,9 +52,23 @@ with sync_playwright() as p:
   assert page.locator('#cc177-return-panel').count()==0;assert page.locator('.ma1611-head').count()==1;assert page.locator('.ma1611-brand-logo').evaluate('(i)=>i.complete&&i.naturalWidth>0')
   assert page.locator('#ma1611close').is_visible();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
   page.screenshot(path=str(OUT/('pc.png' if width>850 else 'celular-'+str(width)+'.png')))
-  page.locator('[data-ma-action=new-property]').click();page.locator('[data-ma-form=property] [name=name]').fill('Inmueble de prueba');page.locator('[data-ma-form=property] [name=address]').fill('Referencia controlada');page.locator('[data-ma-form=property] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_add_property'
+  page.locator('[data-ma-action=new-property]').click();page.locator('[data-ma-form=property] [name=name]').fill('Inmueble de prueba');page.locator('[data-ma-form=property] [name=address]').fill('Referencia controlada');page.locator('[data-ma-form=property] [name=rooms]').fill('3');page.locator('[data-ma-form=property] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_save_property_v427' and writes[-1]['body']['p_rooms']==3
   page.locator('[data-ma-action=new-unit]').click();page.locator('[data-ma-form=unit] [name=alias]').fill('Unidad de prueba');page.locator('[name=daily]').fill('20');page.locator('[data-ma-form=unit] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_add_unit'
   page.locator('[data-ma-action=disable]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_set_unit_state';page.locator('[data-ma-action=ready]').click();page.wait_for_timeout(100);assert writes[-1]['body']['p_state']=='READY'
+  page.get_by_text('Disponibilidad de cuartos',exact=True).wait_for()
+  page.locator('[data-ma-action=room][data-unit="1"]').click()
+  room=page.locator('#ma1612dialog')
+  assert 'Historial del cuarto' in room.inner_text() and 'Juan Rodríguez' in room.inner_text()
+  page.screenshot(path=str(OUT/('ficha-v427-'+str(width)+'.png')))
+  room.locator('[data-ma-action=room-history]').click()
+  page.locator('#ma388-history table').wait_for()
+  page.locator('[data-ma3-action=dismiss]').click()
+  room.locator('[data-ma-action=edit-unit]').click()
+  room.locator('[name=alias]').fill('Cuarto Norte')
+  room.locator('[type=submit]').click()
+  room.locator('[data-ma-action=edit-unit]').wait_for()
+  assert writes[-1]['name']=='rpc/ma_update_unit_v427' and writes[-1]['body']['p_alias']=='Cuarto Norte'
+  room.locator('[data-ma-action=close]').click()
   nav('inquilinos');page.locator('#ma388search').fill('Perez Juan');page.wait_for_timeout(50);assert 'Juan Rodríguez' in page.locator('#ma1611content').inner_text();assert 'Ana Torres' not in page.locator('#ma1611content').inner_text();page.locator('#ma388search').fill('')
   page.locator('[data-ma-action=new-tenant]').click();assert page.locator('[data-ma-form=tenant] input').first.get_attribute('name')=='document';page.locator('[name=document]').fill('11112222');page.locator('[data-ma4-dni]').click();page.wait_for_timeout(100);assert page.locator('[data-ma-form=tenant] [name=name]').input_value()=='Cliente Verificado';page.locator('.ma426-vehicle summary').click();page.locator('[name=vehicle_type]').select_option('MOTO');page.locator('[name=vehicle_plate]').fill('A12-345');page.locator('[data-ma-form=tenant] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_save_tenant_v426';assert writes[-1]['body']['p_vehicle_plate']=='A12-345'
   nav('contratos');page.locator('[data-ma-action=extend][data-lease="'+PEN+'"]').click();assert '2026-12-01' in page.locator('[data-ma426-due]').inner_text();page.locator('[data-ma-form=extend] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_extend_lease';page.locator('[data-ma-action=end][data-lease="'+PEN+'"]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_end_lease';page.locator('[data-ma-action=new-lease]').click();page.locator('[data-ma-form=lease] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_start_lease'
@@ -101,6 +115,8 @@ with sync_playwright() as p:
    assert page.locator('#ma3dialog').count()==0
   page.locator('[data-ma3-action=expense]').click();page.locator('[name=category]').fill('Mantenimiento');page.locator('[name=description]').fill('Gasto de prueba');page.locator('#ma3dialog [name=amount]').fill('3');page.locator('#ma3dialog [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_record_expense'
   nav('avisos');page.locator('.ma4-row').first.wait_for();assert page.locator('#ma4-search').count()==0;assert '2,501' in page.locator('.ma4-row').first.inner_text();assert page.locator('.ma4-wa').count()==1;assert 'www.ClanCartan.com' in page.locator('.ma4-wa').get_attribute('href')
+  notice=parse_qs(urlparse(page.locator('.ma4-wa').get_attribute('href')).query)['text'][0]
+  assert 'Tu mensualidad venció' in notice and 'captura del comprobante' in notice
   with page.expect_download() as dl:page.locator('[data-ma4-action=xlsx]').click()
   report_file=OUT/('reporte-'+str(width)+'.xlsx');dl.value.save_as(str(report_file))
   with zipfile.ZipFile(report_file) as workbook:assert len([n for n in workbook.namelist() if n.startswith('xl/worksheets/sheet')])==8

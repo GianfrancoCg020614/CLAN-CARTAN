@@ -70,16 +70,17 @@ function actionButton(name,label,extra=''){
 }
 function renderProperties(){
  const displayed=properties.filter(p=>matches([p.name,p.address,...units.filter(u=>Number(u.property_id)===Number(p.id)).map(unitText)].join(' ')));
- const occupied=units.filter(u=>currentLease(u.id)).length;
+ const rooms=units.filter(u=>u.kind==='HABITACION');
+ const availableRooms=rooms.filter(u=>u.state==='READY'&&!currentLease(u.id)).length;
  const available=units.filter(u=>u.state==='READY'&&!currentLease(u.id)).length;
- const percent=units.length?Math.round(occupied/units.length*100):0;
+ const percent=rooms.length?Math.round(availableRooms/rooms.length*100):0;
  const indicatorIcon=name=>{
   const icon=window.CCIcons?.svg(name);
   return icon?'<span class="cc408-indicator-icon" aria-hidden="true">'+icon+'</span>':'';
  };
- const overview='<section class="ma398-overview" aria-label="Ocupación y disponibilidad">'+
-  '<article><small class="ma398-metric-label">'+indicatorIcon('building')+'Ocupación actual</small><strong>'+occupied+' <span>de '+units.length+' unidades</span></strong><progress max="100" value="'+percent+'" aria-label="Ocupación '+percent+' por ciento"></progress><small>'+percent+'% de las unidades registradas</small></article>'+
-  '<article><small class="ma398-metric-label">'+indicatorIcon('key')+'Disponibles para alquilar</small><strong>'+available+'</strong><p>Unidades listas y sin contrato activo.</p></article></section>';
+ const overview='<section class="ma398-overview" aria-label="Disponibilidad">'+
+  '<article><small class="ma398-metric-label">'+indicatorIcon('key')+'Disponibilidad de cuartos</small><strong>'+availableRooms+' <span>de '+rooms.length+' registrados</span></strong><progress max="100" value="'+percent+'" aria-label="'+percent+' por ciento disponibles"></progress><small>'+percent+'% listos para alquilar</small></article>'+
+  '<article><small class="ma398-metric-label">'+indicatorIcon('building')+'Locales disponibles</small><strong>'+(available-availableRooms)+'</strong><p>Listos y sin contrato activo.</p></article></section>';
  const counters=[
   ['Inmuebles',properties.length,'inmuebles','building'],
   ['Habitaciones y locales',units.length,'inmuebles','key'],
@@ -92,11 +93,13 @@ function renderProperties(){
  const quick='<div class="ma398-quick" aria-label="Acciones principales">'+actionButton('new-property','＋ Registrar inmueble')+actionButton('new-tenant','＋ Registrar inquilino')+actionButton('new-lease','Crear contrato',available?'':'disabled title="Registra una unidad disponible primero"')+'</div>';
  const blocks=pageItems(displayed).map(p=>{
   const within=units.filter(u=>Number(u.property_id)===Number(p.id));
-  return '<article class="ma1612-box"><header><div><h4>'+esc(p.name)+'</h4><small>'+esc(p.address||'Sin dirección')+'</small></div>'+actionButton('new-unit','＋ Cuarto/local','data-property="'+p.id+'"')+'</header>'+
+  const registered=within.filter(u=>u.kind==='HABITACION').length;
+  const counts=registered+' cuartos registrados'+(p.room_count!=null?' de '+p.room_count+' declarados':'');
+  return '<article class="ma1612-box"><header><div><h4>'+esc(p.name)+'</h4><small>'+esc(p.address||'Sin dirección')+'</small><small>'+esc(counts)+'</small></div><div class="ma1612-actions">'+actionButton('edit-property','Editar inmueble','data-property="'+p.id+'"')+actionButton('new-unit','＋ Cuarto/local','data-property="'+p.id+'"')+'</div></header>'+
   (within.length?'<div class="ma1612-list">'+within.filter(u=>!searchQuery||matches(unitText(u))).map(u=>{
    const l=currentLease(u.id),t=l?tenancy(l.tenant_id):{};
    const status=l?'Ocupado':u.state==='CLEANING'?'En limpieza':u.state==='DISABLED'?'Inhabilitado':'Disponible';
-   return '<div class="ma1612-line"><div><strong>'+esc(ucode(u))+' · '+esc(u.alias)+'</strong><small>'+esc(u.kind==='LOCAL'?'Local':'Habitación')+' · Piso '+esc(u.floor||'—')+' · '+esc(status)+'</small><small>Día '+money(u.daily_rate,u.currency)+' · Mes '+money(u.monthly_rate,u.currency)+'</small>'+(l?'<small>Inquilino: '+esc(t.full_name||'')+'</small>':'')+'</div><div class="ma1612-actions">'+(!l&&u.state!=='READY'?actionButton('ready','Lista para alquilar','data-unit="'+u.id+'"'):'')+(!l&&u.state==='READY'?actionButton('disable','Inhabilitar','data-unit="'+u.id+'"'):'')+'</div></div>';
+   return '<div class="ma1612-line"><div><strong>'+esc(ucode(u))+' · '+esc(u.alias)+'</strong><small>'+esc(u.kind==='LOCAL'?'Local':'Habitación')+' · Piso '+esc(u.floor||'—')+' · '+esc(status)+'</small><small>Día '+money(u.daily_rate,u.currency)+' · Mes '+money(u.monthly_rate,u.currency)+'</small>'+(l?'<small>Inquilino: '+esc(t.full_name||'')+'</small>':'')+'</div><div class="ma1612-actions">'+actionButton('room','Ver ficha','data-unit="'+u.id+'"')+(!l&&u.state!=='READY'?actionButton('ready','Lista para alquilar','data-unit="'+u.id+'"'):'')+(!l&&u.state==='READY'?actionButton('disable','Inhabilitar','data-unit="'+u.id+'"'):'')+'</div></div>';
   }).join('')+'</div>':'<p>Aún no hay habitaciones ni locales registrados.</p>')+'</article>';
  }).join('');
  return section('Habitaciones y locales','Disponibilidad, tarifas y ocupación de tus unidades.',overview+stats+quick+'<section class="ma398-property-list" aria-label="Tus inmuebles">'+pages(displayed)+(blocks||(properties.length?'<div class="ma398-empty"><h4>Sin coincidencias</h4><p>Prueba otro nombre, documento o código en el buscador.</p></div>':'<div class="ma398-empty"><h4>Comienza con tu primer inmueble</h4><p>Después podrás añadir habitaciones o locales, registrar inquilinos y crear contratos.</p></div>'))+'</section>');
@@ -148,9 +151,43 @@ function dialog(title,form){
  document.body.append(d);
 }
 const input=(label,name,type='text',extra='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" '+extra+' required></label>';
-function newProperty(){dialog('Registrar inmueble','<form data-ma-form="property">'+input('Nombre del edificio / inmueble','name','text','maxlength="120"')+input('Dirección / referencia','address','text','maxlength="250"')+'<button type="submit">Guardar inmueble</button></form>');}
-function newUnit(property){if(!properties.length){note('Primero registra un inmueble.',true);return;}
- dialog('Registrar habitación o local','<form data-ma-form="unit"><label>Edificio<select name="property" required>'+properties.map(p=>'<option value="'+p.id+'" '+(String(property)===String(p.id)?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label><label>Tipo<select name="kind"><option value="HABITACION">Habitación</option><option value="LOCAL">Local</option></select></label>'+input('Nombre o alias','alias','text','maxlength="120"')+'<label>Piso / ubicación<input name="floor" maxlength="40"></label><label>Tarifa por día ('+(window.CC_BUSINESS_CURRENCY||'PEN')+')<input type="number" name="daily" value="0" min="0" max="100000" step="0.01" required></label><label>Tarifa mensual ('+(window.CC_BUSINESS_CURRENCY||'PEN')+')<input type="number" name="monthly" value="0" min="0" max="100000" step="0.01" required></label><p>Al menos una tarifa debe ser mayor que cero.</p><button type="submit">Guardar habitación / local</button></form>');}
+function propertyForm(id){
+ const p=prop(id);
+ dialog(p.id?'Editar inmueble':'Registrar inmueble','<form data-ma-form="property" data-id="'+esc(p.id||'')+'">'+
+  input('Nombre del inmueble','name','text','maxlength="120" value="'+esc(p.name||'')+'"')+
+  input('Dirección / referencia','address','text','maxlength="250" value="'+esc(p.address||'')+'"')+
+  input('Cantidad de cuartos','rooms','number','min="0" max="1000" step="1" value="'+esc(p.room_count??'')+'"')+
+  '<p>Registra después la ficha, ubicación y tarifa de cada cuarto.</p><button type="submit">Guardar inmueble</button></form>');
+}
+function unitForm(property,id){
+ if(!properties.length){note('Primero registra un inmueble.',true);return;}
+ const u=unit(id);
+ const currency=u.currency||window.CC_BUSINESS_CURRENCY||'PEN';
+ const parent=u.id?'':'<label>Inmueble<select name="property" required>'+properties.map(p=>'<option value="'+p.id+'" '+(String(property)===String(p.id)?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label><label>Tipo<select name="kind"><option value="HABITACION">Cuarto</option><option value="LOCAL">Local</option></select></label>';
+ const rate=(caption,name,value)=>input(caption+' ('+esc(currency)+')',name,'number','min="0" max="100000" step="0.01" value="'+esc(value??0)+'"');
+ dialog(u.id?'Editar '+ucode(u):'Registrar cuarto o local','<form data-ma-form="unit" data-id="'+esc(u.id||'')+'">'+
+  parent+input('Nombre o alias','alias','text','maxlength="120" value="'+esc(u.alias||'')+'"')+
+  '<label>Piso / ubicación<input name="floor" maxlength="40" value="'+esc(u.floor||'')+'"></label>'+
+  rate('Tarifa diaria','daily',u.daily_rate)+rate('Tarifa mensual','monthly',u.monthly_rate)+
+  '<p>Las tarifas se aplican al registrar nuevos contratos.</p><button type="submit">Guardar ficha</button></form>');
+}
+function roomCard(id){
+ const u=unit(id);
+ if(!u.id)return;
+ const active=currentLease(id),person=active?tenancy(active.tenant_id):null;
+ const history=leases.filter(l=>Number(l.unit_id)===Number(id));
+ const details='<p>'+esc(prop(u.property_id).name)+' · '+esc(u.floor||'Sin piso registrado')+'</p>'+
+  '<p>Tarifa diaria '+money(u.daily_rate,u.currency)+' · Mensual '+money(u.monthly_rate,u.currency)+'</p>'+
+  (person?'<p><strong>'+esc(person.full_name)+'</strong> · WhatsApp '+esc(person.whatsapp||'Sin número')+'</p>':'<p>Sin contrato activo.</p>');
+ const rows=history.map(l=>'<article class="ma1612-line"><div><strong>'+esc(tenancy(l.tenant_id).full_name||'Inquilino')+'</strong><small>'+
+  esc(l.start_on)+' → '+esc(l.end_on||l.next_due_on)+' · '+(l.state==='ACTIVE'?'Activo':'Finalizado')+'</small></div>'+
+  actionButton('room-history','Movimientos','data-lease="'+esc(l.id)+'"')+'</article>').join('');
+ dialog(ucode(u)+' · '+u.alias,'<div class="ma427-room">'+details+'<div class="ma1612-actions">'+
+  actionButton('edit-unit','Editar ficha','data-unit="'+u.id+'"')+
+  (active?actionButton('services','Luz y agua','data-lease="'+esc(active.id)+'"')+
+   actionButton('room-notice','Aviso de pago','data-unit="'+u.id+'"'):'')+
+  '</div><h4>Historial del cuarto</h4><div class="ma1612-list">'+(rows||'<p>Aún no hay contratos registrados.</p>')+'</div></div>');
+}
 const vehicles={MOTO:'Moto lineal',MOTOCAR:'Motocar / mototaxi',AUTO:'Auto',CAMIONETA:'Camioneta',OTRO:'Otro'};
 function contractDate(start,period,mode='MONTH'){
  const [y,m,d]=String(start).split('-').map(Number);
@@ -170,8 +207,17 @@ async function onClick(e){const b=e.target.closest('[data-ma-action]');if(!b)ret
  if(act!=='close'&&act!=='reload'&&(!account?.active||uid!==session()?.userId)){note('Renueva tu acceso antes de continuar.',true);return;}
  if(act==='close'){$('ma1612dialog')?.remove();return;}
  if(act==='go-area'){const next=b.dataset.targetArea;if(!['inmuebles','inquilinos','contratos'].includes(next))return;document.querySelector('.ma1611-nav [data-area="'+next+'"]')?.click();if(next==='inmuebles')document.querySelector('.ma398-property-list')?.scrollIntoView({block:'start',behavior:'auto'});return;}
- if(act==='new-property'){newProperty();return;}
- if(act==='new-unit'){newUnit(b.dataset.property);return;}
+ if(act==='new-property'||act==='edit-property'){propertyForm(b.dataset.property);return;}
+ if(act==='new-unit'||act==='edit-unit'){unitForm(b.dataset.property,b.dataset.unit);return;}
+ if(act==='room'){roomCard(b.dataset.unit);return;}
+ if(act==='room-history'){window.ma1613OpenHistory?.(b.dataset.lease,{account,leases,units,tenants,properties,sessionId:uid});return;}
+ if(act==='room-notice'){
+  $('ma1612dialog')?.remove();
+  document.querySelector('.ma1611-nav [data-area="avisos"]')?.click();
+  const search=$('ma388search');
+  if(search){search.value=ucode(unit(b.dataset.unit));search.dispatchEvent(new Event('input',{bubbles:true}));}
+  return;
+ }
  if(act==='new-tenant'){tenantForm(null);return;}
  if(act==='edit-tenant'){tenantForm(b.dataset.tenant);return;}
  if(act==='new-lease'){leaseForm();return;}
@@ -207,8 +253,12 @@ async function onSubmit(e){const form=e.target.closest('[data-ma-form]');if(!for
   const kind=form.dataset.maForm;
   let newLease=null;
   if(kind==='extend'){const count=Number(v('periods'));if(!Number.isInteger(count)||count<1||count>365)throw Error('Indica un número entero entre 1 y 365.');await rpc('ma_extend_lease',{p_lease:form.dataset.lease,p_more:count});}
-  if(kind==='property') await rpc('ma_add_property',{p_name:v('name'),p_address:v('address')});
-  if(kind==='unit') await rpc('ma_add_unit',{p_property:Number(v('property')),p_kind:v('kind'),p_alias:v('alias'),p_floor:v('floor'),p_daily:Number(v('daily')),p_monthly:Number(v('monthly'))});
+  if(kind==='property')await rpc('ma_save_property_v427',{p_id:form.dataset.id?Number(form.dataset.id):null,p_name:v('name'),p_address:v('address'),p_rooms:Number(v('rooms'))});
+  if(kind==='unit'){
+   const values={p_alias:v('alias'),p_floor:v('floor'),p_daily:Number(v('daily')),p_monthly:Number(v('monthly'))};
+   if(form.dataset.id)await rpc('ma_update_unit_v427',{p_unit:Number(form.dataset.id),...values});
+   else await rpc('ma_add_unit',{p_property:Number(v('property')),p_kind:v('kind'),...values});
+  }
   if(kind==='tenant'){
    if(v('kind')==='DNI' && !/^\d{8}$/.test(v('document')))throw Error('El DNI debe tener exactamente 8 dígitos.');
    let phone=v('whatsapp').replace(/\s|\(|\)|-/g,'');if(/^9[0-9]{8}$/.test(phone))phone='+51'+phone;
@@ -220,6 +270,7 @@ async function onSubmit(e){const form=e.target.closest('[data-ma-form]');if(!for
   if(kind==='lease')newLease=await rpc('ma_start_lease',{p_unit:Number(v('unit')),p_tenant:v('tenant'),p_mode:v('mode'),p_start:v('start')});
   if(session()?.userId!==actor||session()?.jwt!==jwt)return;
   window.ma1613Invalidate?.();window.ma1614Invalidate?.();form.closest('#ma1612dialog')?.remove();await load();note('Guardado correctamente.');
+  if(kind==='unit'&&form.dataset.id&&session()?.userId===actor&&session()?.jwt===jwt)roomCard(form.dataset.id);
   if(newLease&&v('mode')==='MONTH'&&session()?.userId===actor&&session()?.jwt===jwt){
    void window.ma1613OpenServices?.(newLease,{account,leases,units,tenants,properties,sessionId:uid});
   }

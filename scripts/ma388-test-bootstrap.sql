@@ -34,3 +34,14 @@ create function public.ma_guard() returns uuid language sql stable as $$select a
 create function public.ma_save_tenant(uuid,text,text,text,text,boolean) returns uuid language sql as $$
  insert into public.ma_tenants(reseller_id) values(public.ma_guard()) returning id
 $$;
+
+create table public.ma_properties (
+ id bigint generated always as identity primary key,reseller_id uuid,name text,address text
+);
+create table public.ma_units (
+ id bigint generated always as identity primary key,reseller_id uuid,property_id bigint,
+ alias text,floor text,daily_rate numeric,monthly_rate numeric
+);
+create function public.ma_add_property(p_name text,p_address text) returns bigint language sql as $$
+ insert into public.ma_properties(reseller_id,name,address) values(public.ma_guard(),p_name,p_address) returning id
+$$;

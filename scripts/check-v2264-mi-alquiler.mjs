@@ -24,7 +24,7 @@ assert.ok(core.indexOf(guard) < core.indexOf(finance), 'Finanzas se ejecuta ante
 assert.ok(core.indexOf(guard) < core.indexOf(alerts), 'Avisos se ejecuta antes del bloqueo');
 assert.ok(core.includes("Number(l.unit_id)===Number(id)"), 'Comparación inconsistente de unidad ocupada');
 assert.ok(core.includes("Number(u.property_id)===Number(p.id)"), 'Comparación inconsistente de inmueble');
-for (const rpc of ['ma_ensure_account','ma_add_property','ma_add_unit','ma_save_tenant','ma_start_lease','ma_end_lease']) {
+for (const rpc of ['ma_ensure_account','ma_save_property_v427','ma_add_unit','ma_save_tenant','ma_start_lease','ma_end_lease']) {
   assert.ok(core.includes(rpc), 'Falta operación: ' + rpc);
 }
 assert.ok(read('v161-3-mi-alquiler.js').includes('ma_record_payment'), 'Falta registro de cobros');

@@ -23,7 +23,8 @@ function generated(c){
  const le=c.leases.filter(l=>l.state==='ACTIVE');
  return le.map(l=>{const t=c.tenants.find(x=>x.id===l.tenant_id)||{},u=c.units.find(x=>String(x.id)===String(l.unit_id))||{};
   const due=String(l.next_due_on||''),days=dateDiff(due),tel=phoneDigits(t.whatsapp),permit=t.consent_whatsapp===true;
-  const paid=Number(completeBalances.find(x=>x.id===l.id)?.balance||0);
+  const ledger=completeBalances.find(x=>x.id===l.id);
+  const paid=Number((days<0?ledger?.due:ledger?.balance)||0);
   const opened=notices.some(n=>n.lease_id===l.id&&n.due_on===due&&phoneDigits(n.phone_snapshot)===tel&&n.event_type==='OPENED');
   return {lease:l,unit:u,tenant:t,due,days,tel,permit,opened,owed:Math.max(0,paid),code:code(u)};
  }).sort((a,b)=>(a.days??99999)-(b.days??99999));
@@ -52,11 +53,18 @@ function findSimilar(hay,needle){if(hay.includes(needle))return true;if(needle.l
   let i=0,j=0,err=0;while(i<w.length&&j<needle.length){if(w[i]===needle[j]){i++;j++;continue;}err++;if(err>1)return false;if(w.length>needle.length)i++;else if(w.length<needle.length)j++;else{i++;j++;}}return err+Math.max(w.length-i,needle.length-j)<=1;});
 }
 function searchCards(text){const needle=norm(text);const terms=needle.split(/\s+/).filter(Boolean);return alerts.filter(a=>{const t=a.tenant,u=a.unit,l=a.lease;const blob=norm([a.code,u.alias,u.kind,u.floor,t.full_name,t.document_number,t.whatsapp,phoneDigits(t.whatsapp),l.state,l.mode,a.due].join(' '));return terms.every(x=>findSimilar(blob,x));});}
-function whatsAppLink(a){const txt='🏠 MI ALQUILER\n\nHola '+a.tenant.full_name+', te escribimos por el alquiler de '+a.code+(a.unit.alias?' ('+a.unit.alias+')':'')+'. '+(a.days<0?'El vencimiento fue el ':'El vencimiento es el ')+a.due+'. '+(a.owed>0?'Saldo registrado pendiente: '+cash(a.owed,a.lease.currency)+'. ':'')+'Por favor, confirma tu fecha de pago o renovación. Gracias.\n\nwww.ClanCartan.com';
+function whatsAppLink(a){
+ const rental=a.code+(a.unit.alias?' ('+a.unit.alias+')':'');
+ const monthly=a.lease.mode==='MONTH';
+ const expired=a.days<0&&a.owed>0;
+ const opening='Hola '+a.tenant.full_name+', te escribimos por el alquiler de '+rental+'.';
+ const detail=expired?(monthly?'Tu mensualidad venció el ':'Tu alquiler venció el ')+a.due+'. Saldo pendiente: '+cash(a.owed,a.lease.currency)+'. Por favor, realiza el depósito por el medio acordado y envíanos por este WhatsApp una captura del comprobante para registrar tu pago.':
+  'La fecha de vencimiento registrada es '+a.due+'. '+(a.owed>0?'Saldo pendiente: '+cash(a.owed,a.lease.currency)+'. ':'')+'Por favor, confirma tu fecha de pago o renovación.';
+ const txt='🏠 MI ALQUILER\n\n'+opening+'\n\n'+detail+'\n\nGracias.\nwww.ClanCartan.com';
  return 'https://wa.me/'+a.tel+'?text='+encodeURIComponent(txt);
 }
 function rowHTML(a){const [label,level]=status(a.days);const can=a.permit&&a.tel;const state=a.opened?'<span class="ma4-opened">Enlace abierto a este número</span>':'';
- const btn=can?'<a class="ma4-wa" href="'+esc(whatsAppLink(a))+'" target="_blank" rel="noopener noreferrer" data-ma4-notice="'+esc(a.lease.id)+'">Abrir WhatsApp ↗</a>':'<small class="ma4-disabled">'+(!a.permit?'Sin autorización de avisos':'WhatsApp inválido o sin registrar')+'</small>';
+ const btn=can?'<a class="ma4-wa" href="'+esc(whatsAppLink(a))+'" target="_blank" rel="noopener noreferrer" data-ma4-notice="'+esc(a.lease.id)+'">Preparar WhatsApp ↗</a>':'<small class="ma4-disabled">'+(!a.permit?'Sin autorización de avisos':'WhatsApp inválido o sin registrar')+'</small>';
  return '<article class="ma4-row"><div><strong>'+esc(a.code)+' · '+esc(a.tenant.full_name||'Inquilino')+'</strong><small>'+esc(a.unit.alias||'')+' · '+esc(a.lease.mode==='DAY'?'Diario':'Mensual')+' · Vence '+esc(a.due)+'</small><small>Saldo registrado '+cash(a.owed,a.lease.currency)+' · '+esc(a.tel?'+'+a.tel:'Sin teléfono válido')+'</small>'+state+'</div><div class="ma4-side"><span class="ma4-flag '+level+'">'+esc(label)+'</span>'+btn+'</div></article>';
 }
 function visibleAlerts(){return searchCards(reportQuery).filter(a=>reportScope!=='urgent'||a.days!==null&&a.days<=5);}
