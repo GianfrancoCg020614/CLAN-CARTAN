@@ -19,3 +19,18 @@ insert into public.ma_ledger(reseller_id,lease_id,kind,amount_pen,currency,due_o
 insert into public.ma_ledger(reseller_id,lease_id,kind,amount_pen,currency,due_on) values('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000101','PAYMENT',-1000,'PEN',null),('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000102','RENT',20,'USD',(now() at time zone 'America/Lima')::date),('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000102','PAYMENT',-5,'USD',null),('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000103','RENT',999,'EUR',current_date);
 insert into public.ma_guarantee_events values('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000101','RECEIVED',100,'PEN'),('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000101','REFUNDED',20,'PEN');
 insert into public.ma_expenses values('00000000-0000-4000-8000-000000000001',9,'PEN'),('00000000-0000-4000-8000-000000000001',7,'USD');
+
+create schema cc_internal;
+alter table public.ma_leases add column state text,add column start_on date,add column mode text,add column periods integer;
+alter table public.ma_ledger add column request_id uuid unique,add column label text,add column service text,
+ add column period_no integer,add column period_month date;
+create table public.ma_meter_readings (
+ id uuid default gen_random_uuid(),request_id uuid unique,reseller_id uuid,lease_id uuid,
+ service text,reading numeric,previous_reading numeric,consumption numeric,price_per_unit numeric,
+ charged_pen numeric,reading_on date,created_at timestamptz default now()
+);
+create table public.ma_tenants(id uuid default gen_random_uuid() primary key,reseller_id uuid);
+create function public.ma_guard() returns uuid language sql stable as $$select auth.uid()$$;
+create function public.ma_save_tenant(uuid,text,text,text,text,boolean) returns uuid language sql as $$
+ insert into public.ma_tenants(reseller_id) values(public.ma_guard()) returning id
+$$;
