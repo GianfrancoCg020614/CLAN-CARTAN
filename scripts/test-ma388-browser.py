@@ -55,7 +55,7 @@ with sync_playwright() as p:
   page.locator('[data-ma-action=new-property]').click();page.locator('[data-ma-form=property] [name=name]').fill('Inmueble de prueba');page.locator('[data-ma-form=property] [name=address]').fill('Referencia controlada');page.locator('[data-ma-form=property] [name=rooms]').fill('3');page.locator('[data-ma-form=property] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_save_property_v427' and writes[-1]['body']['p_rooms']==3
   page.locator('[data-ma-action=new-unit]').click();page.locator('[data-ma-form=unit] [name=alias]').fill('Unidad de prueba');page.locator('[name=daily]').fill('20');page.locator('[data-ma-form=unit] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_add_unit'
   page.locator('[data-ma-action=disable]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_set_unit_state';page.locator('[data-ma-action=ready]').click();page.wait_for_timeout(100);assert writes[-1]['body']['p_state']=='READY'
-  assert 'Disponibilidad de cuartos' in page.locator('#ma1611content').inner_text()
+  page.get_by_text('Disponibilidad de cuartos',exact=True).wait_for()
   page.locator('[data-ma-action=room][data-unit="1"]').click()
   room=page.locator('#ma1612dialog')
   assert 'Historial del cuarto' in room.inner_text() and 'Juan Rodríguez' in room.inner_text()
