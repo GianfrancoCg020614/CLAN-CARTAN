@@ -98,8 +98,11 @@ function renderProperties(){
   return '<article class="ma1612-box"><header><div><h4>'+esc(p.name)+'</h4><small>'+esc(p.address||'Sin dirección')+'</small><small>'+esc(counts)+'</small></div><div class="ma1612-actions">'+actionButton('edit-property','Editar inmueble','data-property="'+p.id+'"')+actionButton('new-unit','＋ Cuarto/local','data-property="'+p.id+'"')+'</div></header>'+
   (within.length?'<div class="ma1612-list">'+within.filter(u=>!searchQuery||matches(unitText(u))).map(u=>{
    const l=currentLease(u.id),t=l?tenancy(l.tenant_id):{};
-   const status=l?'Ocupado':u.state==='CLEANING'?'En limpieza':u.state==='DISABLED'?'Inhabilitado':'Disponible';
-   return '<div class="ma1612-line"><div><strong>'+esc(ucode(u))+' · '+esc(u.alias)+'</strong><small>'+esc(u.kind==='LOCAL'?'Local':'Habitación')+' · Piso '+esc(u.floor||'—')+' · '+esc(status)+'</small><small>Día '+money(u.daily_rate,u.currency)+' · Mes '+money(u.monthly_rate,u.currency)+'</small>'+(l?'<small>Inquilino: '+esc(t.full_name||'')+'</small>':'')+'</div><div class="ma1612-actions">'+actionButton('room','Ver ficha','data-unit="'+u.id+'"')+(!l&&u.state!=='READY'?actionButton('ready','Lista para alquilar','data-unit="'+u.id+'"'):'')+(!l&&u.state==='READY'?actionButton('disable','Inhabilitar','data-unit="'+u.id+'"'):'')+'</div></div>';
+   const local=u.kind==='LOCAL';
+   const tone=l?'occupied':u.state==='DISABLED'?'disabled':u.state==='CLEANING'?'cleaning':'free';
+   const label=l?(local?'Ocupado':'Ocupada'):u.state==='CLEANING'?'Por habilitar':u.state==='DISABLED'?(local?'Inhabilitado':'Inhabilitada'):'Libre';
+   const state='<span class="ma428-state" data-state="'+tone+'">'+({occupied:'🔑',disabled:'⛔',cleaning:'○',free:'✓'})[tone]+' '+label+'</span>';
+   return '<div class="ma1612-line ma428-unit" data-state="'+tone+'"><div><strong>'+esc(ucode(u))+' · '+esc(u.alias)+'</strong><small>'+esc(local?'Local':'Habitación')+' · Piso '+esc(u.floor||'—')+'</small>'+state+'<small>Día '+money(u.daily_rate,u.currency)+' · Mes '+money(u.monthly_rate,u.currency)+'</small>'+(l?'<small>Inquilino: '+esc(t.full_name||'')+'</small>':'')+'</div><div class="ma1612-actions">'+actionButton('room','Ver ficha','data-unit="'+u.id+'"')+(!l&&u.state!=='READY'?actionButton('ready','Marcar como libre','data-unit="'+u.id+'"'):'')+(!l&&u.state!=='DISABLED'?actionButton('disable','Inhabilitar','data-unit="'+u.id+'"'):'')+'</div></div>';
   }).join('')+'</div>':'<p>Aún no hay habitaciones ni locales registrados.</p>')+'</article>';
  }).join('');
  return section('Habitaciones y locales','Disponibilidad, tarifas y ocupación de tus unidades.',overview+stats+quick+'<section class="ma398-property-list" aria-label="Tus inmuebles">'+pages(displayed)+(blocks||(properties.length?'<div class="ma398-empty"><h4>Sin coincidencias</h4><p>Prueba otro nombre, documento o código en el buscador.</p></div>':'<div class="ma398-empty"><h4>Comienza con tu primer inmueble</h4><p>Después podrás añadir habitaciones o locales, registrar inquilinos y crear contratos.</p></div>'))+'</section>');
@@ -163,12 +166,14 @@ function unitForm(property,id){
  if(!properties.length){note('Primero registra un inmueble.',true);return;}
  const u=unit(id);
  const currency=u.currency||window.CC_BUSINESS_CURRENCY||'PEN';
- const parent=u.id?'':'<label>Inmueble<select name="property" required>'+properties.map(p=>'<option value="'+p.id+'" '+(String(property)===String(p.id)?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label><label>Tipo<select name="kind"><option value="HABITACION">Cuarto</option><option value="LOCAL">Local</option></select></label>';
+ const parent=u.id?'':'<label>Inmueble<select name="property" required>'+properties.map(p=>'<option value="'+p.id+'" '+(String(property)===String(p.id)?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>';
+ const kind='<label>Tipo de unidad<select name="kind"><option value="HABITACION" '+(u.kind==='HABITACION'?'selected':'')+'>Habitación</option><option value="LOCAL" '+(u.kind==='LOCAL'?'selected':'')+'>Local</option></select></label>';
  const rate=(caption,name,value)=>input(caption+' ('+esc(currency)+')',name,'number','min="0" max="100000" step="0.01" value="'+esc(value??0)+'"');
  dialog(u.id?'Editar '+ucode(u):'Registrar cuarto o local','<form data-ma-form="unit" data-id="'+esc(u.id||'')+'">'+
-  parent+input('Nombre o alias','alias','text','maxlength="120" value="'+esc(u.alias||'')+'"')+
+  parent+kind+input('Nombre o alias','alias','text','maxlength="120" value="'+esc(u.alias||'')+'"')+
   '<label>Piso / ubicación<input name="floor" maxlength="40" value="'+esc(u.floor||'')+'"></label>'+
   rate('Tarifa diaria','daily',u.daily_rate)+rate('Tarifa mensual','monthly',u.monthly_rate)+
+  '<label>Observaciones<textarea name="observations" maxlength="1000" rows="3">'+esc(u.observations||'')+'</textarea></label>'+
   '<p>Las tarifas se aplican al registrar nuevos contratos.</p><button type="submit">Guardar ficha</button></form>');
 }
 function roomCard(id){
@@ -178,17 +183,93 @@ function roomCard(id){
  const history=leases.filter(l=>Number(l.unit_id)===Number(id));
  const details='<p>'+esc(prop(u.property_id).name)+' · '+esc(u.floor||'Sin piso registrado')+'</p>'+
   '<p>Tarifa diaria '+money(u.daily_rate,u.currency)+' · Mensual '+money(u.monthly_rate,u.currency)+'</p>'+
+  (u.observations?'<p class="ma428-observations"><strong>Observaciones</strong><br>'+esc(u.observations)+'</p>':'')+
   (person?'<p><strong>'+esc(person.full_name)+'</strong> · WhatsApp '+esc(person.whatsapp||'Sin número')+'</p>':'<p>Sin contrato activo.</p>');
  const rows=history.map(l=>'<article class="ma1612-line"><div><strong>'+esc(tenancy(l.tenant_id).full_name||'Inquilino')+'</strong><small>'+
   esc(l.start_on)+' → '+esc(l.end_on||l.next_due_on)+' · '+(l.state==='ACTIVE'?'Activo':'Finalizado')+'</small></div>'+
-  actionButton('room-history','Movimientos','data-lease="'+esc(l.id)+'"')+'</article>').join('');
+  '<div class="ma1612-actions">'+actionButton('room-history','Movimientos','data-lease="'+esc(l.id)+'"')+
+  (l.state==='ACTIVE'?'':actionButton('occupants','Ocupantes','data-lease="'+esc(l.id)+'"'))+'</div></article>').join('');
  dialog(ucode(u)+' · '+u.alias,'<div class="ma427-room">'+details+'<div class="ma1612-actions">'+
   actionButton('edit-unit','Editar ficha','data-unit="'+u.id+'"')+
-  (active?actionButton('services','Luz y agua','data-lease="'+esc(active.id)+'"')+
+  actionButton('unit-revisions','Historial de cambios','data-unit="'+u.id+'"')+
+  (active?actionButton('occupants','Ocupantes','data-lease="'+esc(active.id)+'"')+actionButton('services','Luz y agua','data-lease="'+esc(active.id)+'"')+
    actionButton('room-notice','Aviso de pago','data-unit="'+u.id+'"'):'')+
   '</div><h4>Historial del cuarto</h4><div class="ma1612-list">'+(rows||'<p>Aún no hay contratos registrados.</p>')+'</div></div>');
 }
 const vehicles={MOTO:'Moto lineal',MOTOCAR:'Motocar / mototaxi',AUTO:'Auto',CAMIONETA:'Camioneta',OTRO:'Otro'};
+function unitRevisions(id){
+ const u=unit(id);
+ if(!u.id)return;
+ const actor=session()?.userId,jwt=session()?.jwt;
+ dialog('Historial de cambios · '+ucode(u),actionButton('room','← Volver a la ficha','data-unit="'+esc(id)+'"')+
+  '<div class="ma428-occupants"></div>');
+ const target=$('ma1612dialog').querySelector('.ma428-occupants');
+ const labels={kind:'Tipo',serial:'Número de código',alias:'Nombre',floor:'Piso',daily_rate:'Tarifa diaria',
+  monthly_rate:'Tarifa mensual',observations:'Observaciones',state:'Estado',full_name:'Nombre del ocupante',
+  document_type:'Tipo de documento',document_number:'Documento',children:'Número de hijos',parks:'Usa cochera',vehicle_type:'Vehículo',vehicle_plate:'Placa'};
+ const values={HABITACION:'Habitación',LOCAL:'Local',READY:'Libre',DISABLED:'Inhabilitada',CLEANING:'Por habilitar',true:'Sí',false:'No'};
+ const display=(key,value)=>esc((key==='vehicle_type'?vehicles[value]:values[value])??(value==null||value===''?'Sin dato':value));
+ async function fetchPage(before=null){
+  try{
+   const rows=await rpc('ma_unit_revisions_v428',{p_unit:Number(id),p_before:before});
+   if(!target.isConnected||session()?.userId!==actor||session()?.jwt!==jwt)return;
+   if(!Array.isArray(rows))throw Error('Respuesta inválida');
+   target.querySelector('[data-ma428-more]')?.remove();
+   if(!rows.length&&!before)target.textContent='Aún no hay cambios registrados.';
+   for(const row of rows.slice(0,20)){
+    const changes=Object.keys(labels).filter(k=>row.old_values?.[k]!==row.new_values?.[k]);
+    const card=document.createElement('article');card.className='ma428-occupant';
+    card.innerHTML='<strong>'+esc(row.subject==='OCUPANTE'?'Ocupante':'Habitación o local')+' · '+esc(new Date(row.recorded_at).toLocaleString('es-PE'))+'</strong>'+
+     changes.map(k=>'<small>'+labels[k]+': '+display(k,row.old_values[k])+' → '+display(k,row.new_values[k])+'</small>').join('');
+    if(changes.length)target.append(card);
+   }
+   if(rows.length>20){
+    const more=document.createElement('button');more.type='button';more.dataset.ma428More='true';more.textContent='Ver cambios anteriores';
+    more.onclick=()=>{more.disabled=true;void fetchPage(rows[19].id);};target.append(more);
+   }
+  }catch(e){if(target.isConnected&&session()?.userId===actor&&session()?.jwt===jwt){const error=document.createElement('p');error.textContent=String(e.message||e);target.append(error);}}
+ }
+ void fetchPage();
+}
+function occupants(leaseId){
+ const lease=leases.find(l=>l.id===leaseId);
+ if(!lease)return;
+ const actor=session()?.userId,jwt=session()?.jwt;
+ dialog('Ocupantes · '+ucode(unit(lease.unit_id)),actionButton('room','← Volver a la ficha','data-unit="'+esc(lease.unit_id)+'"')+
+  '<div class="ma428-occupants" role="status">Consultando ocupantes…</div>');
+ const target=$('ma1612dialog').querySelector('.ma428-occupants');
+ const active=lease.state==='ACTIVE';
+ const current=()=>target.isConnected&&session()?.userId===actor&&session()?.jwt===jwt;
+ rpc('ma_occupants_v428',{p_lease:leaseId}).then(rows=>{
+  if(!current())return;
+  if(!Array.isArray(rows))throw Error('Respuesta inválida');
+  target.removeAttribute('role');
+  target.innerHTML='<p>Titular: <strong>'+esc(tenancy(lease.tenant_id).full_name||'Inquilino')+'</strong></p>'+
+   (active?'<button type="button" data-ma428-add>＋ Registrar ocupante</button>':'')+
+   (rows.length?rows.map((o,index)=>'<article class="ma428-occupant"><strong>👤 '+esc(o.full_name)+'</strong><small>'+
+    esc(o.document_number?o.document_type+' · '+o.document_number:'Registro manual')+' · Hijos: '+Number(o.children||0)+'</small><small>'+
+    (o.parks?'🚗 Guarda vehículo en la cochera':'No usa la cochera')+
+    (o.vehicle_plate?' · '+esc(vehicles[o.vehicle_type]||'Vehículo')+' · '+esc(o.vehicle_plate):'')+'</small>'+
+    (active?'<button type="button" data-ma428-edit="'+index+'">Editar</button>':'')+'</article>').join(''):'<p>Aún no hay fichas de ocupantes registradas.</p>');
+  target.querySelector('[data-ma428-add]')?.addEventListener('click',()=>occupantForm(leaseId));
+  target.querySelectorAll('[data-ma428-edit]').forEach(b=>b.addEventListener('click',()=>occupantForm(leaseId,rows[Number(b.dataset.ma428Edit)])));
+ }).catch(e=>{if(current())target.textContent='No se pudo consultar: '+String(e.message||e);});
+}
+function occupantForm(leaseId,o={}){
+ dialog(o.id?'Editar ocupante':'Registrar ocupante',
+  actionButton('occupants','← Ocupantes','data-lease="'+esc(leaseId)+'"')+
+  '<form data-ma-form="occupant" data-lease="'+esc(leaseId)+'" data-id="'+esc(o.id||'')+'">'+
+  '<label>Tipo de documento<select name="kind">'+['DNI','CE','PASSPORT','CEDULA','OTHER'].map(k=>'<option value="'+k+'" '+(o.document_type===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label>'+
+  '<label>Número de documento (opcional)<input name="document" maxlength="40" value="'+esc(o.document_number||'')+'"></label>'+
+  '<button type="button" data-ma4-dni>Buscar DNI</button><small id="ma4-dni-status" role="status">Puedes buscar por DNI o escribir el nombre.</small>'+
+  input('Nombres y apellidos','name','text','maxlength="160" value="'+esc(o.full_name||'')+'"')+
+  input('Número de hijos','children','number','min="0" max="99" step="1" value="'+Number(o.children||0)+'"')+
+  '<label class="ma1612-checkbox"><input type="checkbox" name="parks" '+(o.parks?'checked':'')+'> Guarda vehículo en la cochera</label>'+
+  '<label>Tipo de vehículo<select name="vehicle_type"><option value="">Sin vehículo</option>'+
+  Object.entries(vehicles).map(([k,label])=>'<option value="'+k+'" '+(o.vehicle_type===k?'selected':'')+'>'+label+'</option>').join('')+
+  '</select></label><label>Placa<input name="vehicle_plate" maxlength="12" value="'+esc(o.vehicle_plate||'')+'"></label>'+
+  '<button type="submit">Guardar ocupante</button></form>');
+}
 function contractDate(start,period,mode='MONTH'){
  const [y,m,d]=String(start).split('-').map(Number);
  if(!y||!m||!d||!Number.isSafeInteger(period)||period<0)return '';
@@ -210,6 +291,8 @@ async function onClick(e){const b=e.target.closest('[data-ma-action]');if(!b)ret
  if(act==='new-property'||act==='edit-property'){propertyForm(b.dataset.property);return;}
  if(act==='new-unit'||act==='edit-unit'){unitForm(b.dataset.property,b.dataset.unit);return;}
  if(act==='room'){roomCard(b.dataset.unit);return;}
+ if(act==='occupants'){occupants(b.dataset.lease);return;}
+ if(act==='unit-revisions'){unitRevisions(b.dataset.unit);return;}
  if(act==='room-history'){window.ma1613OpenHistory?.(b.dataset.lease,{account,leases,units,tenants,properties,sessionId:uid});return;}
  if(act==='room-notice'){
   $('ma1612dialog')?.remove();
@@ -234,7 +317,7 @@ async function onClick(e){const b=e.target.closest('[data-ma-action]');if(!b)ret
    form.addEventListener('input',preview);preview();return;
   }
   if(act==='end'){
-   if(!window.confirm('¿Confirmar retiro? La habitación/local pasará a limpieza. El historial no se eliminará.'))return;
+   if(!window.confirm('¿Confirmar retiro? Podrás habilitar la habitación o el local después del retiro. El historial se conserva.'))return;
    await rpc('ma_end_lease',{p_lease:b.dataset.lease});window.ma1613Invalidate?.();window.ma1614Invalidate?.();await load();return;
   }
   if(act==='ready'||act==='disable'){
@@ -255,9 +338,18 @@ async function onSubmit(e){const form=e.target.closest('[data-ma-form]');if(!for
   if(kind==='extend'){const count=Number(v('periods'));if(!Number.isInteger(count)||count<1||count>365)throw Error('Indica un número entero entre 1 y 365.');await rpc('ma_extend_lease',{p_lease:form.dataset.lease,p_more:count});}
   if(kind==='property')await rpc('ma_save_property_v427',{p_id:form.dataset.id?Number(form.dataset.id):null,p_name:v('name'),p_address:v('address'),p_rooms:Number(v('rooms'))});
   if(kind==='unit'){
-   const values={p_alias:v('alias'),p_floor:v('floor'),p_daily:Number(v('daily')),p_monthly:Number(v('monthly'))};
-   if(form.dataset.id)await rpc('ma_update_unit_v427',{p_unit:Number(form.dataset.id),...values});
-   else await rpc('ma_add_unit',{p_property:Number(v('property')),p_kind:v('kind'),...values});
+   const values={p_alias:v('alias'),p_floor:v('floor'),p_daily:Number(v('daily')),p_monthly:Number(v('monthly')),p_observations:v('observations')};
+   if(form.dataset.id)await rpc('ma_update_unit_v428',{p_unit:Number(form.dataset.id),p_kind:v('kind'),...values});
+   else await rpc('ma_add_unit_v428',{p_property:Number(v('property')),p_kind:v('kind'),...values});
+  }
+  if(kind==='occupant'){
+   const parks=form.elements.parks.checked,vehicle=v('vehicle_type'),plate=v('vehicle_plate').toUpperCase().replace(/ +/g,'');
+   if(vehicle?!/^[A-Z0-9-]{3,12}$/.test(plate):parks||!!plate)throw Error('Selecciona el tipo de vehículo e indica su placa.');
+   await rpc('ma_save_occupant_v428',{p_id:form.dataset.id||null,p_lease:form.dataset.lease,p_name:v('name'),
+    p_document_type:v('kind'),p_document_number:v('document')||null,p_children:Number(v('children')),p_parks:parks,
+    p_vehicle_type:vehicle||null,p_vehicle_plate:plate||null});
+   if(session()?.userId===actor&&session()?.jwt===jwt)occupants(form.dataset.lease);
+   return;
   }
   if(kind==='tenant'){
    if(v('kind')==='DNI' && !/^\d{8}$/.test(v('document')))throw Error('El DNI debe tener exactamente 8 dígitos.');

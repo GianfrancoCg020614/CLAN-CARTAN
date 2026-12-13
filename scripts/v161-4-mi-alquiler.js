@@ -83,7 +83,7 @@ function enhance(area,target,c){if(area!=='avisos')return false;if(!c?.account||
  if(!loaded){target.innerHTML='<div class="ma4-wrap"><p>Consultando vencimientos de tu cartera…</p></div>';void load(c);return true;}
  target.innerHTML=panel(c);const search=$('ma4-search');if(search)search.value=reportQuery;renderList();return true;
 }
-async function lookupDni(button){if(button.disabled)return;const form=button.closest('form[data-ma-form="tenant"]');if(!form)return;
+async function lookupDni(button){if(button.disabled)return;const form=button.closest('form:is([data-ma-form="tenant"],[data-ma-form="occupant"])');if(!form)return;
  const dni=form.elements.namedItem('document')?.value?.trim(),kind=form.elements.namedItem('kind')?.value;
  const info=form.querySelector('#ma4-dni-status'),name=form.elements.namedItem('name');if(!info||!name)return;
  if(kind!=='DNI'||!/^\d{8}$/.test(dni)){info.textContent='Para consultar API Perú selecciona DNI e ingresa exactamente 8 dígitos.';return;}

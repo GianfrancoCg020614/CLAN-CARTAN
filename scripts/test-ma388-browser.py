@@ -12,7 +12,7 @@ results=[]
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
  for width in [1366,390,320]:
-  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844},device_scale_factor=1);errors=[];writes=[];lost=[True];meters=[]
+  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844},device_scale_factor=1);errors=[];writes=[];lost=[True];meters=[];occupants=[]
   properties=[{'id':1,'name':'Residencial Central','address':'Referencia de prueba'}]
   units=[{'id':1,'property_id':1,'kind':'HABITACION','code':'H-001','alias':'Habitación Norte','state':'READY','currency':'PEN','daily_rate':25,'monthly_rate':400,'floor':'1'},{'id':2,'property_id':1,'kind':'LOCAL','code':'L-001','alias':'Local Central','state':'READY','currency':'USD','daily_rate':10,'monthly_rate':100,'floor':'1'},{'id':3,'property_id':1,'kind':'HABITACION','code':'H-002','alias':'Habitación Libre','state':'READY','currency':'PEN','daily_rate':30,'monthly_rate':450,'floor':'2'}]
   tenants=[{'id':'tenant-1','full_name':'Juan Rodríguez Pérez','document_type':'DNI','document_number':'12345678','whatsapp':'+51987654321','consent_whatsapp':True},{'id':'tenant-2','full_name':'Ana Torres','document_type':'DNI','document_number':'87654321','whatsapp':'+51911223344','consent_whatsapp':False}]
@@ -25,6 +25,8 @@ with sync_playwright() as p:
    if n=='rpc/cc_finance_wallet':r.fulfill(json={'available_pen':17});return
    tables={'ma_properties':properties,'ma_units':units,'ma_tenants':tenants,'ma_leases':leases}
    if n in tables:r.fulfill(json=tables[n] if parse_qs(urlparse(req.url).query).get('reseller_id',['eq.'+OWNER])[0]=='eq.'+OWNER else []);return
+   if n=='rpc/ma_occupants_v428':r.fulfill(json=occupants);return
+   if n=='rpc/ma_unit_revisions_v428':r.fulfill(json=[{'id':1,'subject':'UNIDAD','recorded_at':'2026-12-01T10:00:00Z','old_values':{'observations':'Original'},'new_values':{'observations':'Actualizada'}}]);return
    if n=='ma_meter_readings':r.fulfill(json=meters);return
    if n=='ma_ledger':
     params=parse_qs(urlparse(req.url).query);lease=params.get('lease_id',[''])[0].removeprefix('eq.')
@@ -32,6 +34,9 @@ with sync_playwright() as p:
      offset=max(0,int(params.get('offset',['0'])[0]));rows=json.loads(sql("begin;set local role authenticated;set local request.jwt.claim.sub='"+OWNER+"';select coalesce(jsonb_agg(x),'[]'::jsonb) from (select id,kind as label,due_on,amount_pen,currency from public.ma_ledger where lease_id='"+lease+"' order by id desc limit 21 offset "+str(offset)+") x;commit;"));r.fulfill(json=rows);return
    if n.startswith('rpc/ma_'):
     writes.append({'name':n,'body':data})
+    if n=='rpc/ma_save_occupant_v428':
+     occupants.append({k.removeprefix('p_'):v for k,v in data.items()})
+     occupants[-1].update(id='occupant-1',full_name=data['p_name'])
     if n=='rpc/ma_services_v426' and data['p_service']=='LUZ':
      meters.insert(0,{'lease_id':data['p_lease'],'service':'LUZ','reading':data['p_reading'],'billing_cycle':data['p_cycle'],
                       'price_per_unit':data['p_price'],'reading_on':'2026-10-01' if data['p_cycle']==0 else '2026-11-01'})
@@ -53,7 +58,7 @@ with sync_playwright() as p:
   assert page.locator('#ma1611close').is_visible();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
   page.screenshot(path=str(OUT/('pc.png' if width>850 else 'celular-'+str(width)+'.png')))
   page.locator('[data-ma-action=new-property]').click();page.locator('[data-ma-form=property] [name=name]').fill('Inmueble de prueba');page.locator('[data-ma-form=property] [name=address]').fill('Referencia controlada');page.locator('[data-ma-form=property] [name=rooms]').fill('3');page.locator('[data-ma-form=property] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_save_property_v427' and writes[-1]['body']['p_rooms']==3
-  page.locator('[data-ma-action=new-unit]').click();page.locator('[data-ma-form=unit] [name=alias]').fill('Unidad de prueba');page.locator('[name=daily]').fill('20');page.locator('[data-ma-form=unit] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_add_unit'
+  page.locator('[data-ma-action=new-unit]').click();page.locator('[data-ma-form=unit] [name=alias]').fill('Unidad de prueba');page.locator('[name=daily]').fill('20');page.locator('[data-ma-form=unit] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_add_unit_v428'
   page.locator('[data-ma-action=disable]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_set_unit_state';page.locator('[data-ma-action=ready]').click();page.wait_for_timeout(100);assert writes[-1]['body']['p_state']=='READY'
   page.get_by_text('Disponibilidad de cuartos',exact=True).wait_for()
   page.locator('[data-ma-action=room][data-unit="1"]').click()
@@ -64,10 +69,30 @@ with sync_playwright() as p:
   page.locator('#ma388-history table').wait_for()
   page.locator('[data-ma3-action=dismiss]').click()
   room.locator('[data-ma-action=edit-unit]').click()
-  room.locator('[name=alias]').fill('Cuarto Norte')
+  room.locator('[name=alias]').fill('Local Norte')
+  room.locator('[name=kind]').select_option('LOCAL')
+  room.locator('[name=observations]').fill('Puerta nueva')
   room.locator('[type=submit]').click()
   room.locator('[data-ma-action=edit-unit]').wait_for()
-  assert writes[-1]['name']=='rpc/ma_update_unit_v427' and writes[-1]['body']['p_alias']=='Cuarto Norte'
+  assert writes[-1]['name']=='rpc/ma_update_unit_v428' and writes[-1]['body']['p_kind']=='LOCAL' and writes[-1]['body']['p_observations']=='Puerta nueva'
+  room.locator('[data-ma-action=unit-revisions]').click()
+  room.get_by_text('Observaciones: Original → Actualizada').wait_for()
+  room.locator('[data-ma-action=room]').click()
+  room.locator('[data-ma-action=occupants]').first.click()
+  room.locator('[data-ma428-add]').click()
+  occupant=room.locator('form[data-ma-form=occupant]')
+  occupant.locator('[name=document]').fill('11112222')
+  occupant.locator('[data-ma4-dni]').click()
+  page.wait_for_function("document.querySelector('[data-ma-form=occupant] [name=name]')?.value==='Cliente Verificado'")
+  occupant.locator('[name=children]').fill('2')
+  occupant.locator('[name=parks]').check()
+  occupant.locator('[name=vehicle_type]').select_option('MOTO')
+  occupant.locator('[name=vehicle_plate]').fill('A12-345')
+  page.screenshot(path=str(OUT/('ocupante-v428-'+str(width)+'.png')))
+  occupant.locator('[type=submit]').click()
+  room.get_by_text('Guarda vehículo en la cochera',exact=False).wait_for()
+  assert writes[-1]['body']['p_children']==2 and writes[-1]['body']['p_parks']
+  page.screenshot(path=str(OUT/('ocupantes-v428-'+str(width)+'.png')))
   room.locator('[data-ma-action=close]').click()
   nav('inquilinos');page.locator('#ma388search').fill('Perez Juan');page.wait_for_timeout(50);assert 'Juan Rodríguez' in page.locator('#ma1611content').inner_text();assert 'Ana Torres' not in page.locator('#ma1611content').inner_text();page.locator('#ma388search').fill('')
   page.locator('[data-ma-action=new-tenant]').click();assert page.locator('[data-ma-form=tenant] input').first.get_attribute('name')=='document';page.locator('[name=document]').fill('11112222');page.locator('[data-ma4-dni]').click();page.wait_for_timeout(100);assert page.locator('[data-ma-form=tenant] [name=name]').input_value()=='Cliente Verificado';page.locator('.ma426-vehicle summary').click();page.locator('[name=vehicle_type]').select_option('MOTO');page.locator('[name=vehicle_plate]').fill('A12-345');page.locator('[data-ma-form=tenant] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_save_tenant_v426';assert writes[-1]['body']['p_vehicle_plate']=='A12-345'
