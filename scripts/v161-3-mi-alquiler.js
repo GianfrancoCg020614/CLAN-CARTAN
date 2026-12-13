@@ -52,7 +52,7 @@ function finance(context){
   const entries=state.ledger.filter(x=>x.lease_id===l.id);
   const balanceAll=Math.max(0,balance(l.id));
   const due=n(state.balances.find(x=>x.id===l.id)?.due);
-  return '<article class="ma3-card"><div class="ma3-title"><div><h4>'+esc(leaseName(l,context))+'</h4><small>'+esc(l.mode==='DAY'?'Alquiler diario':'Alquiler mensual')+' · '+esc(l.state==='ACTIVE'?'Ocupado':'Finalizado')+'</small></div><div><strong>'+cash(balanceAll,l.currency)+'</strong>'+badge('Exigible aprox. '+cash(Math.max(0,due),l.currency))+'</div></div><p>Garantía a devolver o aplicar: '+cash(held(l.id),l.currency)+'</p><div class="ma3-actions">'+btn('payment','Cobrar','data-lease="'+l.id+'" '+(balanceAll<=0?'disabled title="Sin deuda pendiente"':''))+(l.state==='ACTIVE'?btn('meter','Medidor','data-lease="'+l.id+'"')+btn('fixed','Tarifa fija','data-lease="'+l.id+'"'):'')+btn('guarantee','Garantía','data-lease="'+l.id+'"')+btn('history','Historial','data-lease="'+l.id+'"')+'</div></article>';
+  return '<article class="ma3-card"><div class="ma3-title"><div><h4>'+esc(leaseName(l,context))+'</h4><small>'+esc(l.mode==='DAY'?'Alquiler diario':'Alquiler mensual')+' · '+esc(l.state==='ACTIVE'?'Ocupado':'Finalizado')+'</small></div><div><strong>'+cash(balanceAll,l.currency)+'</strong>'+badge('Exigible aprox. '+cash(Math.max(0,due),l.currency))+'</div></div><p>Garantía a devolver o aplicar: '+cash(held(l.id),l.currency)+'</p><div class="ma3-actions">'+btn('payment','Cobrar','data-lease="'+l.id+'" '+(balanceAll<=0?'disabled title="Sin deuda pendiente"':''))+(l.state==='ACTIVE'?(l.mode==='MONTH'?btn('services','Luz y agua','data-lease="'+l.id+'"'):'')+btn('meter',l.mode==='MONTH'?'Otros medidores':'Medidor','data-lease="'+l.id+'"')+btn('fixed','Tarifa fija','data-lease="'+l.id+'"'):'')+btn('guarantee','Garantía','data-lease="'+l.id+'"')+btn('history','Historial','data-lease="'+l.id+'"')+'</div></article>';
  }).join('')+'</div>':'<p>Aún no hay contratos. Regístralos en «Alquileres y vencimientos».</p>';
  cards+='<section class="ma3-card"><h4>Últimos gastos</h4><div class="ma3-table"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th></tr></thead><tbody>'+state.expenses.slice(0,15).map(e=>'<tr><td>'+esc(e.occurred_on)+'</td><td>'+esc(e.category)+' · '+esc(e.description)+'</td><td>'+cash(e.amount_pen,e.currency)+'</td></tr>').join('')+'</tbody></table></div></section>';
  return panel('Cobros y servicios',cards);
@@ -90,13 +90,55 @@ function enhance(area,target,context){
  if(!state.loaded){target.innerHTML=panel('Cobros y servicios',state.loading?'<p>Sincronizando contabilidad…</p>':'<p>Consultando movimientos protegidos…</p>');void fetchMore(context,()=>{if($('ma1611content')&&current?.sessionId===context.sessionId&&$('ma1611layer')?.querySelector('.ma1611-nav button[data-area="finanzas"].active'))window.ma1612Enhance?.('finanzas',$('ma1611content'));});return true;}
  target.innerHTML=finance(context);const currency=$('ma388currency');if(currency)currency.onchange=e=>{viewCurrency=e.target.value;enhance('finanzas',target,context);};return true;
 }
-function dialog(title,body){$('ma3dialog')?.remove();const d=document.createElement('div');d.className='ma1612-dialog ma3-dialog';d.id='ma3dialog';d.innerHTML='<section role="dialog" aria-modal="true"><header><h3>'+esc(title)+'</h3><button type="button" data-ma3-action="dismiss">✕</button></header>'+body+'<p id="ma3-dialog-status" role="status"></p></section>';document.body.append(d);}
+function dialog(title,body){$('ma3dialog')?.remove();const d=document.createElement('div');d.className='ma1612-dialog ma3-dialog';d.id='ma3dialog';d.innerHTML='<section role="dialog" aria-modal="true"><header><h3>'+esc(title)+'</h3><button type="button" data-ma3-action="dismiss" aria-label="Cerrar ventana">✕</button></header>'+body+'<p id="ma3-dialog-status" role="status"></p></section>';document.body.append(d);}
 const inp=(label,name,more='')=>'<label>'+label+'<input name="'+name+'" required '+more+'></label>';
+function monthlyServices(lease){
+ if(lease.mode!=='MONTH'){leaseDialog('meter',lease.id);return;}
+ const tail=state.meters.filter(row=>row.lease_id===lease.id&&row.service==='LUZ');
+ const last=tail.filter(row=>row.billing_cycle!=null).sort((a,b)=>b.billing_cycle-a.billing_cycle)[0];
+ const old=last?null:tail[0];
+ const date=cycle=>window.ma426ContractDate(lease.start_on,cycle);
+ const periods=Math.min(120,Number(lease.periods)||1);
+ const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'});
+ const possible=Array.from({length:periods+1},(_,cycle)=>cycle).filter(cycle=>date(cycle)<=today);
+ const available=last?[Number(last.billing_cycle)+1].filter(cycle=>possible.includes(cycle)):old?possible.filter(cycle=>date(cycle)>=old.reading_on):possible.slice(0,1);
+ const options=cycles=>cycles.map((cycle,index)=>'<option value="'+cycle+'" '+(index===cycles.length-1?'selected':'')+'>'+esc(date(cycle))+'</option>').join('');
+ const cycleField=cycles=>'<label>Fecha del período<select name="cycle" required>'+options(cycles)+'</select></label>';
+ const form=(service,content)=>'<form data-ma3-form="monthly" data-lease="'+esc(lease.id)+'" data-service="'+service+'">'+content+'<output class="ma426-preview" aria-live="polite"></output><button type="submit">Guardar '+(service==='LUZ'?'lectura':'cobro')+'</button></form>';
+ const currency=lease.currency||'PEN';
+ const light=available.length?form('LUZ',
+  '<p>'+ (last?'Lectura anterior: <b>'+esc(last.reading)+' kWh</b> · '+esc(last.reading_on):old?'Configura una lectura base para empezar los cierres mensuales.':'Registra la lectura de ingreso. El cierre del mes pasa a ser la lectura inicial del siguiente.')+'</p>'+
+  cycleField(available)+inp(last?'Lectura final (kWh)':'Lectura inicial (kWh)','reading','type="number" min="'+esc(last?.reading??old?.reading??0)+'" max="999999999" step="0.001"')+
+  inp('Tarifa por kWh ('+esc(currency)+')','price','type="number" min="0" max="10000" step="0.0001" '+(last||old||currency==='PEN'?'value="'+esc(last?.price_per_unit??old?.price_per_unit??1)+'"':''))
+ ):'<p>Próxima lectura: '+esc(date(Number(last?.billing_cycle??0)+1))+'. Si ya venció el contrato, amplíalo antes de cerrar el período siguiente.</p>';
+ const waterCycles=possible.filter(cycle=>cycle>0&&!state.ledger.some(row=>row.lease_id===lease.id&&row.kind==='FIXED'&&['AGUA','AGUA POR ADULTO'].includes(row.service)&&row.period_month===date(cycle).slice(0,7)+'-01'));
+ const water=currency!=='PEN'?'<p>La tarifa de agua por adulto está configurada en soles.</p>':waterCycles.length?form('AGUA',
+  cycleField(waterCycles)+inp('Adultos que viven en el cuarto','adults','type="number" min="1" max="100" step="1"')+
+  '<p>S/ 5.00 por adulto al mes.</p>'
+ ):'<p>No hay períodos de agua pendientes de registro.</p>';
+ dialog('Luz y agua','<p>'+esc(leaseName(lease,current))+'</p><div class="ma426-service-tabs">'+
+  '<details open><summary>⚡ Luz mensual</summary>'+light+'</details><details><summary>💧 Agua mensual</summary>'+water+'</details></div>');
+ for(const node of $('ma3dialog').querySelectorAll('form')){
+  const preview=()=>{
+   const fields=node.elements;
+   let amount=0,caption='Lectura base · Sin cobro';
+   if(node.dataset.service==='AGUA'){
+    amount=Number(fields.adults.value)*5;caption=(fields.adults.value||0)+' adultos × S/ 5.00';
+   }else if(last){
+    const delta=fields.reading.value?Number(fields.reading.value)-Number(last.reading):0;
+    if(delta<0){node.querySelector('output').textContent='La lectura final es menor que la inicial.';return;}
+    amount=delta*Number(fields.price.value);caption=Number(delta.toFixed(3))+' kWh consumidos';
+   }
+   node.querySelector('output').textContent=caption+' · '+cash(amount,currency);
+  };
+  node.addEventListener('input',preview);preview();
+ }
+}
 function leaseDialog(act,id){const lease=current?.leases.find(x=>x.id===id),pname=lease?leaseName(lease,current):'';if(!lease)return;
  const currency=lease.currency||window.CC_BUSINESS_CURRENCY||'PEN';let form='';
  if(act==='payment')form='<form data-ma3-form="payment" data-lease="'+id+'"><p>'+esc(pname)+' · Saldo contratado '+cash(Math.max(0,balance(id)),currency)+'</p>'+inp('Abono recibido ('+esc(currency)+')','amount','type="number" min="0.01" step="0.01"')+'<label>Medio<select name="method"><option>EFECTIVO</option><option>YAPE</option><option>PLIN</option><option>TRANSFERENCIA</option></select></label><button type="submit">Registrar abono</button></form>';
  if(act==='fixed')form='<form data-ma3-form="fixed" data-lease="'+id+'"><p>Se registra solo una tarifa por servicio y mes.</p>'+inp('Servicio (agua, internet, etc.)','service','maxlength="50"')+inp('Importe ('+esc(currency)+')','amount','type="number" step="0.01" min="0.01"')+'<button type="submit">Agregar tarifa del mes</button></form>';
- if(act==='meter')form='<form data-ma3-form="meter" data-lease="'+id+'"><p>La primera lectura es base y no genera cobro. Después se calcula diferencia × precio.</p><label>Medidor<select name="service"><option value="LUZ">Luz</option><option value="AGUA">Agua</option><option value="GAS">Gas</option></select></label>'+inp('Lectura actual','reading','type="number" min="0" step="0.001"')+inp('Precio por unidad ('+esc(currency)+')','price','type="number" min="0" step="0.0001"')+'<button type="submit">Guardar lectura</button></form>';
+ if(act==='meter')form='<form data-ma3-form="meter" data-lease="'+id+'"><p>La primera lectura es base y no genera cobro. Después se calcula diferencia × precio.</p><label>Medidor<select name="service">'+(lease.mode==='MONTH'?'':'<option value="LUZ">Luz</option>')+'<option value="AGUA">Agua</option><option value="GAS">Gas</option></select></label>'+inp('Lectura actual','reading','type="number" min="0" step="0.001"')+inp('Precio por unidad ('+esc(currency)+')','price','type="number" min="0" step="0.0001"')+'<button type="submit">Guardar lectura</button></form>';
  if(act==='guarantee')form='<form data-ma3-form="guarantee" data-lease="'+id+'"><p>Garantía en custodia: <b>'+cash(held(id),currency)+'</b>. Nunca se suma como renta.</p><label>Movimiento<select name="action"><option value="RECEIVED">Recibir garantía</option><option value="REFUNDED">Devolver garantía</option><option value="APPLIED">Aplicar a deuda</option><option value="RETAINED">Retener (motivo obligatorio)</option></select></label>'+inp('Importe ('+esc(currency)+')','amount','type="number" min="0.01" step="0.01"')+'<label>Motivo<input name="reason" maxlength="300" placeholder="Motivo de la operación"></label><button type="submit">Registrar garantía</button></form>';
  if(act==='history'){
   const gs=state.guarantees.filter(x=>x.lease_id===id),readings=state.meters.filter(x=>x.lease_id===id);
@@ -119,6 +161,7 @@ async function onClick(e){const b=e.target.closest('[data-ma3-action]');if(!b)re
  if(act==='prev-page'||act==='next-page'){financePage=Math.max(0,financePage+(act==='next-page'?1:-1));enhance('finanzas',$('ma1611content'),current);return;}
  if(act==='dismiss'){$('ma3dialog')?.remove();return;}
  if(['payment','fixed','meter','guarantee','history'].includes(act)){if(act==='payment'&&balance(b.dataset.lease)<=0){message('Este contrato no tiene saldo pendiente.');return;}leaseDialog(act,b.dataset.lease);return;}
+ if(act==='services'){const lease=current?.leases.find(x=>x.id===b.dataset.lease);if(lease)monthlyServices(lease);return;}
  if(act==='expense'){dialog('Registrar gasto','<form data-ma3-form="expense"><label>Unidad (opcional)<select name="unit"><option value="">Gasto general</option>'+current.units.map(u=>'<option value="'+u.id+'">'+esc(u.code)+' · '+esc(u.alias)+'</option>').join('')+'</select></label>'+inp('Categoría','category','maxlength="80"')+inp('Descripción','description','maxlength="250"')+inp('Gasto en moneda de operación','amount','type="number" step="0.01" min="0.01"')+'<label>Medio de pago<select name="method"><option>EFECTIVO</option><option>TRANSFERENCIA</option><option>YAPE</option><option>PLIN</option></select></label><button type="submit">Guardar gasto</button></form>');return;}
  if(busy)return;busy=true;b.disabled=true;
  try{
@@ -139,6 +182,8 @@ async function onSubmit(e){const f=e.target.closest('[data-ma3-form]');if(!f)ret
  const v=k=>String(f.elements.namedItem(k)?.value||'').trim();const num=k=>Number(v(k));const request=f.dataset.request||(f.dataset.request=uuid());
  const actor=ss()?.userId,jwt=ss()?.jwt;const id=f.dataset.lease,kind=f.dataset.ma3Form;
  try{
+  if(kind==='monthly')await rpc('ma_services_v426',{p_lease:id,p_service:f.dataset.service,p_cycle:num('cycle'),
+   p_request:request,...(f.dataset.service==='LUZ'?{p_reading:num('reading'),p_price:num('price')}:{p_adults:num('adults')})});
   if(kind==='payment')await rpc('ma_record_payment',{p_lease:id,p_amount:num('amount'),p_method:v('method'),p_request:request});
   if(kind==='fixed')await rpc('ma_charge_fixed',{p_lease:id,p_service:v('service'),p_amount:num('amount'),p_request:request});
   if(kind==='meter')await rpc('ma_record_meter',{p_lease:id,p_service:v('service'),p_reading:num('reading'),p_unit_price:num('price'),p_request:request});
@@ -151,6 +196,19 @@ async function onSubmit(e){const f=e.target.closest('[data-ma3-form]');if(!f)ret
  finally{busy=false;if(button)button.disabled=false;}
 }
 function init(){document.addEventListener('cc192-session-ended',()=>{version++;reset();});document.addEventListener('ma388-search',e=>{financePage=0;searchQuery=String(e.detail?.query||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(current&&document.querySelector('.ma1611-nav [data-area=finanzas].active'))enhance('finanzas',$('ma1611content'),current);});document.addEventListener('click',onClick);document.addEventListener('submit',onSubmit);document.addEventListener('click',e=>{if(e.target.closest('#cc54logout'))reset();},true);}
+window.ma1613OpenServices=async(id,context)=>{
+ if(!context.account?.active||context.sessionId!==ss()?.userId)return;
+ if(state.userId!==context.sessionId)reset();
+ current=context;
+ const lease=context.leases.find(row=>row.id===id);
+ if(!lease)return;
+ dialog('Luz y agua','<p>Consultando el contrato…</p>');
+ const pending=$('ma3dialog');
+ await fetchMore(context);
+ if(!pending.isConnected||context.sessionId!==ss()?.userId)return;
+ if(state.loaded)monthlyServices(lease);
+ else message(state.error||'Intenta nuevamente cuando termine la consulta.',true);
+};
 window.ma1613Enhance=enhance;window.ma1613Invalidate=invalidate;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

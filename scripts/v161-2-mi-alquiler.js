@@ -29,7 +29,7 @@ const tenancy=id=>tenants.find(t=>t.id===id)||{};
 const unit=id=>units.find(u=>Number(u.id)===Number(id))||{};
 const prop=id=>properties.find(p=>Number(p.id)===Number(id))||{};
 const currentLease=id=>leases.find(l=>Number(l.unit_id)===Number(id)&&l.state==='ACTIVE');
-const tenantText=t=>[t?.full_name,t?.document_number,t?.whatsapp,String(t?.whatsapp||'').replace(/\D/g,'')].join(' ');
+const tenantText=t=>[t?.full_name,t?.document_number,t?.vehicle_plate,t?.whatsapp,String(t?.whatsapp||'').replace(/\D/g,'')].join(' ');
 const unitText=u=>[ucode(u),u.alias,u.floor,prop(u.property_id).name,prop(u.property_id).address,tenantText(tenancy(currentLease(u.id)?.tenant_id))].join(' ');
 function note(msg,error){const el=$('ma1612dialogstatus')||$('ma1612notice');if(el){el.textContent=String(msg);el.classList.toggle('error',!!error);}else if(error)console.warn('MI ALQUILER: '+msg);}
 function section(title,summary,content){return '<div class="ma1612-top"><div><small>MI ALQUILER</small><h3>'+title+'</h3><p>'+summary+'</p></div><button type="button" class="cc-ui-icon-label" data-ma-action="reload">'+(window.CCIcons?.svg('refresh')||'↻')+' Actualizar</button></div><p id="ma1612notice" role="status"></p>'+content;}
@@ -104,14 +104,14 @@ function renderProperties(){
 function renderTenants(){
  const shown=tenants.filter(t=>matches([tenantText(t),...leases.filter(l=>l.tenant_id===t.id).map(l=>unitText(unit(l.unit_id)))].join(' ')));
  const content='<div class="ma1612-actions">'+actionButton('new-tenant','＋ Registrar inquilino')+'</div>'+
- pages(shown)+(shown.length?'<div class="ma1612-list">'+pageItems(shown).map(t=>'<div class="ma1612-line"><div><strong>'+esc(t.full_name)+'</strong><small>'+esc(t.document_type)+' · '+esc(t.document_number)+'</small><small>WhatsApp: '+esc(t.whatsapp||'No registrado')+' · Avisos: '+(t.consent_whatsapp?'Autorizados':'No autorizados')+'</small></div>'+actionButton('edit-tenant','Editar','data-tenant="'+t.id+'"')+'</div>').join('')+'</div>':'<p>No hay inquilinos registrados todavía.</p>');
+ pages(shown)+(shown.length?'<div class="ma1612-list">'+pageItems(shown).map(t=>'<div class="ma1612-line"><div><strong>'+esc(t.full_name)+'</strong><small>'+esc(t.document_type)+' · '+esc(t.document_number)+'</small><small>WhatsApp: '+esc(t.whatsapp||'No registrado')+' · Avisos: '+(t.consent_whatsapp?'Autorizados':'No autorizados')+'</small>'+(t.vehicle_plate?'<small>'+esc(vehicles[t.vehicle_type]||'Vehículo')+' · '+esc(t.vehicle_plate)+'</small>':'')+'</div>'+actionButton('edit-tenant','Editar','data-tenant="'+t.id+'"')+'</div>').join('')+'</div>':'<p>No hay inquilinos registrados todavía.</p>');
  return section('Inquilinos','DNI primero, contacto de WhatsApp y consentimiento individual para avisos de alquiler.',content);
 }
 function renderLeases(){
  const shown=leases.filter(l=>{const u=unit(l.unit_id),t=tenancy(l.tenant_id);return matches([unitText(u),tenantText(t),l.id,l.state,l.next_due_on].join(' '));});
  const rows=pageItems(shown).map(l=>{const u=unit(l.unit_id),t=tenancy(l.tenant_id);
   return '<article class="ma1612-box"><header><div><h4>'+esc(ucode(u))+' · '+esc(t.full_name||'Inquilino')+'</h4><small>'+esc(l.mode==='DAY'?'Diario':'Mensual')+' · '+money(l.rate,l.currency)+' / '+(l.mode==='DAY'?'día':'mes')+'</small><small>Ingreso: '+esc(l.start_on)+' · Vence: '+esc(l.next_due_on)+'</small><small>Estado: '+esc(l.state==='ACTIVE'?'Activo':'Finalizado')+' · Periodos: '+l.periods+'</small></div>'+
- (l.state==='ACTIVE'?'<div class="ma1612-actions">'+actionButton('extend','Ampliar','data-lease="'+l.id+'"')+actionButton('end','Se retira','data-lease="'+l.id+'"')+'</div>':'')+'</header></article>';
+ (l.state==='ACTIVE'?'<div class="ma1612-actions">'+actionButton('services','Luz y agua','data-lease="'+l.id+'"')+actionButton('extend','Ampliar','data-lease="'+l.id+'"')+actionButton('end','Se retira','data-lease="'+l.id+'"')+'</div>':'')+'</header></article>';
  }).join('');
  const recent=events.length?'<details class="ma1612-box"><summary>Historial de contratos ('+events.length+' movimientos)</summary><div class="ma1612-list">'+events.slice(0,100).map(e=>'<div class="ma1612-line"><span>'+esc(e.kind)+' · '+esc(e.created_at?.slice(0,10))+'</span><small>Periodos: '+Number(e.periods_delta||0)+' · Vence '+esc(e.due_after||'—')+'</small></div>').join('')+'</div></details>':'';
  return section('Contratos y vencimientos','Se registran contratos diarios o mensuales; los cobros y medidores se consultan en «Cobros y servicios».',
@@ -144,15 +144,24 @@ function load(){
 function dialog(title,form){
  $('ma1612dialog')?.remove();
  const d=document.createElement('div');d.className='ma1612-dialog';d.id='ma1612dialog';
- d.innerHTML='<section role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><header><h3>'+esc(title)+'</h3><button type="button" data-ma-action="close">✕</button></header>'+form+'<p id="ma1612dialogstatus" role="status"></p></section>';
+ d.innerHTML='<section role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><header><h3>'+esc(title)+'</h3><button type="button" data-ma-action="close" aria-label="Cerrar ventana">✕</button></header>'+form+'<p id="ma1612dialogstatus" role="status"></p></section>';
  document.body.append(d);
 }
 const input=(label,name,type='text',extra='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" '+extra+' required></label>';
 function newProperty(){dialog('Registrar inmueble','<form data-ma-form="property">'+input('Nombre del edificio / inmueble','name','text','maxlength="120"')+input('Dirección / referencia','address','text','maxlength="250"')+'<button type="submit">Guardar inmueble</button></form>');}
 function newUnit(property){if(!properties.length){note('Primero registra un inmueble.',true);return;}
  dialog('Registrar habitación o local','<form data-ma-form="unit"><label>Edificio<select name="property" required>'+properties.map(p=>'<option value="'+p.id+'" '+(String(property)===String(p.id)?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label><label>Tipo<select name="kind"><option value="HABITACION">Habitación</option><option value="LOCAL">Local</option></select></label>'+input('Nombre o alias','alias','text','maxlength="120"')+'<label>Piso / ubicación<input name="floor" maxlength="40"></label><label>Tarifa por día ('+(window.CC_BUSINESS_CURRENCY||'PEN')+')<input type="number" name="daily" value="0" min="0" max="100000" step="0.01" required></label><label>Tarifa mensual ('+(window.CC_BUSINESS_CURRENCY||'PEN')+')<input type="number" name="monthly" value="0" min="0" max="100000" step="0.01" required></label><p>Al menos una tarifa debe ser mayor que cero.</p><button type="submit">Guardar habitación / local</button></form>');}
+const vehicles={MOTO:'Moto lineal',MOTOCAR:'Motocar / mototaxi',AUTO:'Auto',CAMIONETA:'Camioneta',OTRO:'Otro'};
+function contractDate(start,period,mode='MONTH'){
+ const [y,m,d]=String(start).split('-').map(Number);
+ if(!y||!m||!d||!Number.isSafeInteger(period)||period<0)return '';
+ const date=mode==='DAY'?new Date(Date.UTC(y,m-1,d+period)):new Date(Date.UTC(y,m-1+period,1));
+ if(mode!=='DAY')date.setUTCDate(Math.min(d,new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate()));
+ return date.toISOString().slice(0,10);
+}
+window.ma426ContractDate=contractDate;
 function tenantForm(id){const t=tenants.find(x=>x.id===id)||{};
- dialog(t.id?'Editar inquilino':'Registrar inquilino','<p>Primero ingresa el DNI y pulsa Buscar. Se reutilizan los datos guardados antes de consultar API Perú.</p><form data-ma-form="tenant" data-id="'+esc(id||'')+'">'+input('Número de documento (DNI primero)','document','text','maxlength="40" value="'+esc(t.document_number||'')+'" '+(t.id?'readonly':''))+'<button type="button" data-ma4-dni>Buscar DNI</button>'+'<label>Tipo de documento<select name="kind">'+['DNI','CE','PASSPORT','CEDULA','OTHER'].map(k=>'<option value="'+k+'" '+(t.document_type===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label><small id="ma4-dni-status" role="status">Primero se busca en tu cartera; si no existe, se consulta API Perú según autorización y cupo.</small>'+input('Nombres y apellidos','name','text','maxlength="160" value="'+esc(t.full_name||'')+'"')+'<label>WhatsApp del inquilino (con código de país)<input name="whatsapp" type="tel" maxlength="20" value="'+esc(t.whatsapp||'')+'" placeholder="+51987654321"></label><label class="ma1612-checkbox"><input type="checkbox" name="consent" '+(t.consent_whatsapp?'checked':'')+'> Autoriza recibir recordatorios del alquiler por WhatsApp.</label><p>La consulta de DNI desde servidor permite completar el nombre. Si no hay cupo o autorización, registra manualmente. El WhatsApp lo proporciona el RESELLER.</p><button type="submit">Guardar inquilino</button></form>');}
+ dialog(t.id?'Editar inquilino':'Registrar inquilino','<p>Primero ingresa el DNI y pulsa Buscar. Se reutilizan los datos guardados antes de consultar API Perú.</p><form data-ma-form="tenant" data-id="'+esc(id||'')+'">'+input('Número de documento (DNI primero)','document','text','maxlength="40" value="'+esc(t.document_number||'')+'" '+(t.id?'readonly':''))+'<button type="button" data-ma4-dni>Buscar DNI</button>'+'<label>Tipo de documento<select name="kind">'+['DNI','CE','PASSPORT','CEDULA','OTHER'].map(k=>'<option value="'+k+'" '+(t.document_type===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label><small id="ma4-dni-status" role="status">Primero se busca en tu cartera; si no existe, se consulta API Perú según autorización y cupo.</small>'+input('Nombres y apellidos','name','text','maxlength="160" value="'+esc(t.full_name||'')+'"')+'<label>WhatsApp del inquilino (con código de país)<input name="whatsapp" type="tel" maxlength="20" value="'+esc(t.whatsapp||'')+'" placeholder="+51987654321"></label><label class="ma1612-checkbox"><input type="checkbox" name="consent" '+(t.consent_whatsapp?'checked':'')+'> Autoriza recibir recordatorios del alquiler por WhatsApp.</label><p>La consulta de DNI desde servidor permite completar el nombre. Si no hay cupo o autorización, registra manualmente. El WhatsApp lo proporciona el RESELLER.</p><details class="ma426-vehicle" '+(t.vehicle_plate?'open':'')+'><summary>Vehículo (opcional)</summary><label>Tipo<select name="vehicle_type"><option value="">Sin vehículo</option>'+Object.entries(vehicles).map(([k,label])=>'<option value="'+k+'" '+(t.vehicle_type===k?'selected':'')+'>'+label+'</option>').join('')+'</select></label><label>Placa<input name="vehicle_plate" maxlength="12" value="'+esc(t.vehicle_plate||'')+'"></label></details><button type="submit">Guardar inquilino</button></form>');}
 function leaseForm(){const free=units.filter(u=>u.state==='READY'&&!currentLease(u.id)),options=free.map(u=>'<option value="'+u.id+'">'+esc(ucode(u))+' · '+esc(u.alias)+' · Día '+money(u.daily_rate,u.currency)+' / Mes '+money(u.monthly_rate,u.currency)+'</option>').join('');
  if(!free.length||!tenants.length){note('Necesitas una habitación/local disponible y al menos un inquilino.',true);return;}
  dialog('Nuevo contrato de alquiler','<form data-ma-form="lease"><label>Habitación o local<select name="unit" required>'+options+'</select></label><label>Inquilino<select name="tenant" required>'+tenants.map(t=>'<option value="'+t.id+'">'+esc(t.full_name)+' · '+esc(t.document_number)+'</option>').join('')+'</select></label><label>Modalidad<select name="mode"><option value="MONTH">Mensual</option><option value="DAY">Por día</option></select></label><label>Fecha de ingreso<input type="date" name="start" max="'+isoToday()+'" value="'+isoToday()+'" required></label><p>La tarifa se toma de la habitación o local al crear el contrato. Abonos y garantías se registran aparte en «Cobros y servicios».</p><button type="submit">Registrar contrato</button></form>');}
@@ -166,13 +175,17 @@ async function onClick(e){const b=e.target.closest('[data-ma-action]');if(!b)ret
  if(act==='new-tenant'){tenantForm(null);return;}
  if(act==='edit-tenant'){tenantForm(b.dataset.tenant);return;}
  if(act==='new-lease'){leaseForm();return;}
+ if(act==='services'){window.ma1613OpenServices?.(b.dataset.lease,{account,leases,units,tenants,properties,sessionId:uid});return;}
  if(busy)return;
  try{
   busy=true;b.disabled=true;
   if(act==='reload'){await load();return;}
   if(act==='extend'){
    const lease=leases.find(l=>l.id===b.dataset.lease);if(!lease)throw Error('Contrato no disponible.');
-   dialog('Ampliar contrato','<form data-ma-form="extend" data-lease="'+esc(lease.id)+'"><p>'+esc(ucode(unit(lease.unit_id)))+' · '+esc(tenancy(lease.tenant_id).full_name)+'<br>Vencimiento actual: '+esc(lease.next_due_on)+'</p>'+input(lease.mode==='DAY'?'Días adicionales':'Meses adicionales','periods','number','min="1" max="365" step="1" value="1"')+'<p>Se conservará el historial. El servidor calculará el nuevo vencimiento con las reglas del contrato.</p><button type="submit">Confirmar ampliación</button></form>');return;
+   dialog('Ampliar contrato','<form data-ma-form="extend" data-lease="'+esc(lease.id)+'"><p>'+esc(ucode(unit(lease.unit_id)))+' · '+esc(tenancy(lease.tenant_id).full_name)+'<br>Vencimiento actual: '+esc(lease.next_due_on)+'</p>'+input(lease.mode==='DAY'?'Días adicionales':'Meses adicionales','periods','number','min="1" max="365" step="1" value="1"')+'<output class="ma426-preview" data-ma426-due></output><button type="submit">Confirmar ampliación</button></form>');const form=$('ma1612dialog').querySelector('form');
+   const preview=()=>{const count=Number(form.elements.periods.value);
+    form.querySelector('[data-ma426-due]').textContent=count>0&&count<=365&&Number.isInteger(count)?'Nuevo vencimiento: '+contractDate(lease.start_on,Number(lease.periods)+count,lease.mode):'Indica los períodos adicionales.';};
+   form.addEventListener('input',preview);preview();return;
   }
   if(act==='end'){
    if(!window.confirm('¿Confirmar retiro? La habitación/local pasará a limpieza. El historial no se eliminará.'))return;
@@ -192,17 +205,24 @@ async function onSubmit(e){const form=e.target.closest('[data-ma-form]');if(!for
  if(ds){ds.classList.remove('error');ds.textContent='Guardando…';}
  try{
   const kind=form.dataset.maForm;
+  let newLease=null;
   if(kind==='extend'){const count=Number(v('periods'));if(!Number.isInteger(count)||count<1||count>365)throw Error('Indica un número entero entre 1 y 365.');await rpc('ma_extend_lease',{p_lease:form.dataset.lease,p_more:count});}
   if(kind==='property') await rpc('ma_add_property',{p_name:v('name'),p_address:v('address')});
   if(kind==='unit') await rpc('ma_add_unit',{p_property:Number(v('property')),p_kind:v('kind'),p_alias:v('alias'),p_floor:v('floor'),p_daily:Number(v('daily')),p_monthly:Number(v('monthly'))});
   if(kind==='tenant'){
    if(v('kind')==='DNI' && !/^\d{8}$/.test(v('document')))throw Error('El DNI debe tener exactamente 8 dígitos.');
    let phone=v('whatsapp').replace(/\s|\(|\)|-/g,'');if(/^9[0-9]{8}$/.test(phone))phone='+51'+phone;
-   await rpc('ma_save_tenant',{p_id:form.dataset.id||null,p_kind:v('kind'),p_number:v('document'),p_name:v('name'),p_whatsapp:phone,p_consent:!!form.elements.namedItem('consent').checked});
+   const plate=v('vehicle_plate').toUpperCase().replace(/ +/g,'');
+   const vehicle=v('vehicle_type');
+   if(vehicle?!/^[A-Z0-9-]{3,12}$/.test(plate):!!plate)throw Error('Indica el tipo de vehículo y una placa válida.');
+   await rpc('ma_save_tenant_v426',{p_vehicle_type:vehicle||null,p_vehicle_plate:plate||null,p_id:form.dataset.id||null,p_kind:v('kind'),p_number:v('document'),p_name:v('name'),p_whatsapp:phone,p_consent:!!form.elements.namedItem('consent').checked});
   }
-  if(kind==='lease') await rpc('ma_start_lease',{p_unit:Number(v('unit')),p_tenant:v('tenant'),p_mode:v('mode'),p_start:v('start')});
+  if(kind==='lease')newLease=await rpc('ma_start_lease',{p_unit:Number(v('unit')),p_tenant:v('tenant'),p_mode:v('mode'),p_start:v('start')});
   if(session()?.userId!==actor||session()?.jwt!==jwt)return;
   window.ma1613Invalidate?.();window.ma1614Invalidate?.();form.closest('#ma1612dialog')?.remove();await load();note('Guardado correctamente.');
+  if(newLease&&v('mode')==='MONTH'&&session()?.userId===actor&&session()?.jwt===jwt){
+   void window.ma1613OpenServices?.(newLease,{account,leases,units,tenants,properties,sessionId:uid});
+  }
  }catch(err){if(session()?.userId!==actor||session()?.jwt!==jwt)return;if(ds){ds.classList.add('error');ds.textContent='No se pudo confirmar el guardado: '+String(err.message||err);} }
  finally{busy=false;form.removeAttribute('aria-busy');if(btn){btn.disabled=false;btn.textContent=label;}}
 }

@@ -12,7 +12,7 @@ results=[]
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
  for width in [1366,390,320]:
-  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844},device_scale_factor=1);errors=[];writes=[];lost=[True]
+  c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844},device_scale_factor=1);errors=[];writes=[];lost=[True];meters=[]
   properties=[{'id':1,'name':'Residencial Central','address':'Referencia de prueba'}]
   units=[{'id':1,'property_id':1,'kind':'HABITACION','code':'H-001','alias':'Habitación Norte','state':'READY','currency':'PEN','daily_rate':25,'monthly_rate':400,'floor':'1'},{'id':2,'property_id':1,'kind':'LOCAL','code':'L-001','alias':'Local Central','state':'READY','currency':'USD','daily_rate':10,'monthly_rate':100,'floor':'1'},{'id':3,'property_id':1,'kind':'HABITACION','code':'H-002','alias':'Habitación Libre','state':'READY','currency':'PEN','daily_rate':30,'monthly_rate':450,'floor':'2'}]
   tenants=[{'id':'tenant-1','full_name':'Juan Rodríguez Pérez','document_type':'DNI','document_number':'12345678','whatsapp':'+51987654321','consent_whatsapp':True},{'id':'tenant-2','full_name':'Ana Torres','document_type':'DNI','document_number':'87654321','whatsapp':'+51911223344','consent_whatsapp':False}]
@@ -25,12 +25,16 @@ with sync_playwright() as p:
    if n=='rpc/cc_finance_wallet':r.fulfill(json={'available_pen':17});return
    tables={'ma_properties':properties,'ma_units':units,'ma_tenants':tenants,'ma_leases':leases}
    if n in tables:r.fulfill(json=tables[n] if parse_qs(urlparse(req.url).query).get('reseller_id',['eq.'+OWNER])[0]=='eq.'+OWNER else []);return
+   if n=='ma_meter_readings':r.fulfill(json=meters);return
    if n=='ma_ledger':
     params=parse_qs(urlparse(req.url).query);lease=params.get('lease_id',[''])[0].removeprefix('eq.')
     if lease in [PEN,USD]:
      offset=max(0,int(params.get('offset',['0'])[0]));rows=json.loads(sql("begin;set local role authenticated;set local request.jwt.claim.sub='"+OWNER+"';select coalesce(jsonb_agg(x),'[]'::jsonb) from (select id,kind as label,due_on,amount_pen,currency from public.ma_ledger where lease_id='"+lease+"' order by id desc limit 21 offset "+str(offset)+") x;commit;"));r.fulfill(json=rows);return
    if n.startswith('rpc/ma_'):
     writes.append({'name':n,'body':data})
+    if n=='rpc/ma_services_v426' and data['p_service']=='LUZ':
+     meters.insert(0,{'lease_id':data['p_lease'],'service':'LUZ','reading':data['p_reading'],'billing_cycle':data['p_cycle'],
+                      'price_per_unit':data['p_price'],'reading_on':'2026-10-01' if data['p_cycle']==0 else '2026-11-01'})
     if n=='rpc/ma_set_unit_state':next(u for u in units if u['id']==data['p_unit'])['state']=data['p_state']
     if n=='rpc/ma_record_payment' and lost[0]:lost[0]=False;r.fulfill(status=503,json={'message':'Respuesta perdida de prueba'});return
     r.fulfill(json='00000000-0000-4000-8000-000000000777');return
@@ -52,9 +56,37 @@ with sync_playwright() as p:
   page.locator('[data-ma-action=new-unit]').click();page.locator('[data-ma-form=unit] [name=alias]').fill('Unidad de prueba');page.locator('[name=daily]').fill('20');page.locator('[data-ma-form=unit] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_add_unit'
   page.locator('[data-ma-action=disable]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_set_unit_state';page.locator('[data-ma-action=ready]').click();page.wait_for_timeout(100);assert writes[-1]['body']['p_state']=='READY'
   nav('inquilinos');page.locator('#ma388search').fill('Perez Juan');page.wait_for_timeout(50);assert 'Juan Rodríguez' in page.locator('#ma1611content').inner_text();assert 'Ana Torres' not in page.locator('#ma1611content').inner_text();page.locator('#ma388search').fill('')
-  page.locator('[data-ma-action=new-tenant]').click();assert page.locator('[data-ma-form=tenant] input').first.get_attribute('name')=='document';page.locator('[name=document]').fill('11112222');page.locator('[data-ma4-dni]').click();page.wait_for_timeout(100);assert page.locator('[data-ma-form=tenant] [name=name]').input_value()=='Cliente Verificado';page.locator('[data-ma-form=tenant] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_save_tenant'
-  nav('contratos');page.locator('[data-ma-action=extend][data-lease="'+PEN+'"]').click();page.locator('[data-ma-form=extend] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_extend_lease';page.locator('[data-ma-action=end][data-lease="'+PEN+'"]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_end_lease';page.locator('[data-ma-action=new-lease]').click();page.locator('[data-ma-form=lease] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_start_lease'
+  page.locator('[data-ma-action=new-tenant]').click();assert page.locator('[data-ma-form=tenant] input').first.get_attribute('name')=='document';page.locator('[name=document]').fill('11112222');page.locator('[data-ma4-dni]').click();page.wait_for_timeout(100);assert page.locator('[data-ma-form=tenant] [name=name]').input_value()=='Cliente Verificado';page.locator('.ma426-vehicle summary').click();page.locator('[name=vehicle_type]').select_option('MOTO');page.locator('[name=vehicle_plate]').fill('A12-345');page.locator('[data-ma-form=tenant] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_save_tenant_v426';assert writes[-1]['body']['p_vehicle_plate']=='A12-345'
+  nav('contratos');page.locator('[data-ma-action=extend][data-lease="'+PEN+'"]').click();assert '2026-12-01' in page.locator('[data-ma426-due]').inner_text();page.locator('[data-ma-form=extend] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_extend_lease';page.locator('[data-ma-action=end][data-lease="'+PEN+'"]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_end_lease';page.locator('[data-ma-action=new-lease]').click();page.locator('[data-ma-form=lease] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_start_lease'
   nav('finanzas');page.locator('#ma388currency').wait_for();assert '2,501.00' in page.locator('.ma3-stats').inner_text();page.locator('#ma388currency').select_option('USD');assert '$15.00' in page.locator('.ma3-stats').inner_text();assert '2,501' not in page.locator('.ma3-stats').inner_text()
+  services=page.locator('[data-ma3-action=services][data-lease="'+PEN+'"]')
+  light=page.locator('#ma3dialog [data-service=LUZ]')
+  services.click()
+  light.locator('[name=reading]').fill('120')
+  assert 'Sin cobro' in light.locator('output').inner_text()
+  light.locator('[type=submit]').click()
+  page.locator('#ma3dialog').wait_for(state='detached')
+  assert writes[-1]['body']['p_cycle']==0 and writes[-1]['body']['p_service']=='LUZ'
+  page.locator('#ma388currency').wait_for()
+  services.click()
+  light.locator('[name=reading]').fill('145')
+  light.locator('[name=price]').fill('1.25')
+  assert '31.25' in light.locator('output').inner_text()
+  page.screenshot(path=str(OUT/('luz-v426-'+str(width)+'.png')))
+  light.locator('[type=submit]').click()
+  page.locator('#ma3dialog').wait_for(state='detached')
+  assert writes[-1]['body']['p_cycle']==1 and writes[-1]['body']['p_price']==1.25
+  page.locator('#ma388currency').wait_for()
+  services.click()
+  page.locator('#ma3dialog summary',has_text='Agua mensual').click()
+  water=page.locator('#ma3dialog [data-service=AGUA]')
+  water.locator('[name=adults]').fill('2')
+  assert '10.00' in water.locator('output').inner_text()
+  page.screenshot(path=str(OUT/('agua-v426-'+str(width)+'.png')))
+  water.locator('[type=submit]').click()
+  page.locator('#ma3dialog').wait_for(state='detached')
+  assert writes[-1]['body']['p_adults']==2 and writes[-1]['body']['p_service']=='AGUA'
+  page.locator('#ma388currency').wait_for()
   page.locator('[data-ma388-wallet]').click();assert page.locator('#ma1611layer').is_hidden();assert page.evaluate('__walletTab')=='summary';page.evaluate('__walletBack()');page.locator('#ma388currency').wait_for();assert page.locator('.ma1611-nav [data-area=finanzas]').get_attribute('aria-current')=='page'
   page.locator('[data-ma388-profile]').click();assert page.locator('#ma1611layer').is_hidden();page.evaluate('__profileBack()');page.locator('#ma388currency').wait_for();assert page.evaluate('CC_V53_SESSION.userId')==OWNER
   page.locator('[data-ma3-action=payment][data-lease="'+USD+'"]').click();assert 'USD' in page.locator('#ma3dialog').inner_text();page.locator('#ma3dialog [name=amount]').fill('1');page.locator('#ma3dialog [type=submit]').click();page.wait_for_timeout(80);assert 'Respuesta perdida' in page.locator('#ma3-dialog-status').inner_text();req=writes[-1]['body']['p_request'];page.locator('#ma3dialog [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['body']['p_request']==req

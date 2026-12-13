@@ -26,3 +26,21 @@
 #ma1611layer .ma3-card input,#ma1611layer .ma3-card select{width:100%;background:#0d1824;border:1px solid #506782;padding:9px;border-radius:7px;color:#fff}
 #ma1611layer .ma3-card label{display:block;margin:9px 0;font-size:12px}
 @media(max-width:540px){#ma1611layer .ma3-stats{grid-template-columns:1fr 1fr}#ma1611layer .ma3-stats b{font-size:15px}#ma1611layer .ma3-header{display:block}}
+/* V426 · Servicios y ampliaciones con las tarjetas de acción de MI ALQUILER. */
+.ma426-service-tabs { display:grid; gap:12px; }
+.ma426-service-tabs details,.ma426-vehicle {
+ border:1px solid var(--ui-line,#496477); border-radius:12px;
+ padding:10px 14px; min-width:0; background:var(--ui-surface,#182a39);
+}
+.ma426-service-tabs summary,.ma426-vehicle summary {
+ padding:9px 0; cursor:pointer; font-weight:700; color:var(--ui-text,#e8f0f4);
+}
+.ma426-preview {
+ display:block; padding:12px; border-radius:10px; font-weight:700;
+ color:var(--ui-text,#e8f0f4);
+ background:color-mix(in srgb,#0d9488 17%,var(--ui-surface,#182a39));
+}
+#ma1611layer [data-ma-action="services"],#ma1611layer [data-ma3-action="services"] {
+ color:var(--ui-text,#e8f0f4); border-color:var(--ui-good,#49bdab);
+ background:color-mix(in srgb,#0d9488 20%,var(--ui-surface,#182a39));
+}
