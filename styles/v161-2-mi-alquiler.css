@@ -41,3 +41,22 @@
  padding:10px; border:1px solid var(--ui-line,#435669); border-radius:10px;
 }
 #ma1612dialog .ma427-room .ma1612-line small { display:block; margin-top:3px; }
+
+#ma1611layer .ma428-unit { border-inline-start:4px solid var(--ma428-color,#19864a); }
+#ma1611layer .ma428-unit[data-state="free"] { --ma428-color:#199e56; }
+#ma1611layer .ma428-unit[data-state="occupied"] { --ma428-color:#b87115; }
+#ma1611layer .ma428-unit[data-state="disabled"] { --ma428-color:#ce5362; }
+#ma1611layer .ma428-unit[data-state="cleaning"] { --ma428-color:#416fc0; }
+#ma1611layer .ma428-state {
+ display:inline-block; padding:3px 9px; border-radius:12px; font-size:12px; font-weight:700;
+ color:var(--ui-text,#e8f0f4); border:1px solid var(--ma428-color);
+ background:color-mix(in srgb,var(--ma428-color) 17%,var(--ui-surface,#182a39));
+}
+#ma1612dialog .ma428-occupants { display:grid; gap:10px; margin-top:12px; }
+#ma1612dialog .ma428-occupant {
+ display:grid; gap:5px; padding:12px; border-radius:12px; border:1px solid var(--ui-line,#435669);
+ background:color-mix(in srgb,#149d9b 12%,var(--ui-surface,#182a39)); overflow-wrap:anywhere;
+}
+#ma1612dialog .ma428-occupant button { justify-self:start; }
+#ma1612dialog .ma428-observations { white-space:pre-wrap; overflow-wrap:anywhere; }
+#ma1612dialog .ma428-occupant small { white-space:pre-wrap; }

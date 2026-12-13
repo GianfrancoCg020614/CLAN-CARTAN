@@ -45,3 +45,11 @@ create table public.ma_units (
 create function public.ma_add_property(p_name text,p_address text) returns bigint language sql as $$
  insert into public.ma_properties(reseller_id,name,address) values(public.ma_guard(),p_name,p_address) returning id
 $$;
+alter table public.ma_leases add column unit_id bigint,add unique(id,reseller_id);
+alter table public.ma_units add column kind text default 'HABITACION',add column serial integer default 1,
+ add column state text default 'READY', add unique(id,reseller_id),add unique(reseller_id,kind,serial);
+create function public.ma_add_unit(p_property bigint,p_kind text,p_alias text,p_floor text,p_daily numeric,p_monthly numeric)
+returns bigint language sql as $$
+ insert into public.ma_units(reseller_id,property_id,kind,alias,floor,daily_rate,monthly_rate)
+ values(public.ma_guard(),p_property,p_kind,p_alias,p_floor,p_daily,p_monthly) returning id
+$$;

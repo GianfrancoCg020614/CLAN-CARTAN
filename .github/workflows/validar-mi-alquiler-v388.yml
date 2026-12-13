@@ -40,6 +40,8 @@ jobs:
           psql -d ma388test -v ON_ERROR_STOP=1 -f scripts/check-ma426-services.sql
           psql -d ma388test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213094000_mi_alquiler_fichas_v427.sql
           psql -d ma388test -v ON_ERROR_STOP=1 -f scripts/check-ma427-room.sql
+          psql -d ma388test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213103000_mi_alquiler_ocupantes_v428.sql
+          psql -d ma388test -v ON_ERROR_STOP=1 -f scripts/check-ma428-occupants.sql
       - run: |
           pip install playwright==1.62.0
           python -m http.server 8000 > /tmp/ma388-http.log 2>&1 &
