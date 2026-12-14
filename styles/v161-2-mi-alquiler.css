@@ -67,7 +67,7 @@
  border:1px solid var(--ui-line,#678195); background:var(--ui-surface,#182a39);
  color:var(--ui-text,#e8f0f4); font-size:16px;
 }
-#ma1611layer.ma388-layer .ma429-overview { grid-template-columns:1fr; }
+#ma1611layer.ma388-layer .ma429-overview > article { grid-column:1/-1; }
 #ma1611layer .ma429-overview p { margin:0; }
 #ma1611layer .ma429-stats button[data-state="free"] { --ma429-state:#199e56; }
 #ma1611layer .ma429-stats button[data-state="occupied"] { --ma429-state:#b87115; }

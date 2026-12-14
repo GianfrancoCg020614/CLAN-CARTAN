@@ -21,7 +21,7 @@ let generation=0,searchQuery='',listPage=0,propertyScope='',statusScope='';
 const clean=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const matches=v=>clean(searchQuery).split(' ').filter(Boolean).every(x=>clean(v).includes(x));
 const pageItems=items=>items.slice(listPage*8,listPage*8+8);
-function pages(items){return '<div class="ma388-pages"><span>'+items.length+' resultados</span>'+(items.length>8?'<button type="button" data-ma-action="prev-page" '+(!listPage?'disabled':'')+'>Anterior</button><span>Página '+(listPage+1)+'</span><button type="button" data-ma-action="next-page" '+((listPage+1)*8>=items.length?'disabled':'')+'>Siguiente</button>':'')+'</div>';}
+function pages(items){return '<div class="ma388-pages"><span>'+items.length+(items.length===1?' resultado':' resultados')+'</span>'+(items.length>8?'<button type="button" data-ma-action="prev-page" '+(!listPage?'disabled':'')+'>Anterior</button><span>Página '+(listPage+1)+'</span><button type="button" data-ma-action="next-page" '+((listPage+1)*8>=items.length?'disabled':'')+'>Siguiente</button>':'')+'</div>';}
 let account=null,properties=[],units=[],tenants=[],leases=[],events=[],area='inmuebles',loading=false,busy=false,uid=null;
 function reset(){generation++;pendingLoad=null;searchQuery='';listPage=0;propertyScope='';statusScope='';account=null;properties=[];units=[];tenants=[];leases=[];events=[];uid=null;}
 const ucode=u=>u?.code||((u?.kind==='LOCAL'?'L-':'H-')+String(u?.serial||0).padStart(3,'0'));
