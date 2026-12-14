@@ -60,3 +60,21 @@
 #ma1612dialog .ma428-occupant button { justify-self:start; }
 #ma1612dialog .ma428-observations { white-space:pre-wrap; overflow-wrap:anywhere; }
 #ma1612dialog .ma428-occupant small { white-space:pre-wrap; }
+
+#ma1611layer .ma429-property-picker { display:grid; gap:6px; max-width:420px; font-weight:700; }
+#ma1611layer #ma429-property {
+ min-height:44px; min-width:0; width:100%; padding:8px 12px; border-radius:10px;
+ border:1px solid var(--ui-line,#678195); background:var(--ui-surface,#182a39);
+ color:var(--ui-text,#e8f0f4); font-size:16px;
+}
+#ma1611layer.ma388-layer .ma429-overview { grid-template-columns:1fr; }
+#ma1611layer .ma429-overview p { margin:0; }
+#ma1611layer .ma429-stats button[data-state="free"] { --ma429-state:#199e56; }
+#ma1611layer .ma429-stats button[data-state="occupied"] { --ma429-state:#b87115; }
+#ma1611layer .ma429-stats button[data-state="disabled"] { --ma429-state:#ce5362; }
+#ma1611layer .ma429-stats button[data-state="cleaning"] { --ma429-state:#416fc0; }
+html[data-cc-theme] #ma1611layer.ma388-layer .ma429-stats button[data-state] {
+ background:linear-gradient(145deg,color-mix(in srgb,var(--ma429-state) 22%,var(--ui-surface)),var(--ui-surface))!important;
+}
+#ma1611layer .ma429-stats button[aria-pressed="true"] { outline:2px solid var(--ma429-state); outline-offset:-2px; }
+#ma1611layer .ma429-stats button:focus-visible { outline:3px solid var(--ui-text,#e8f0f4); }

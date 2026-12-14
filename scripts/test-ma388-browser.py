@@ -13,8 +13,9 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),args=['--no-sandbox'])
  for width in [1366,390,320]:
   c=b.new_context(viewport={'width':width,'height':900 if width>850 else 844},device_scale_factor=1);errors=[];writes=[];lost=[True];meters=[];occupants=[]
-  properties=[{'id':1,'name':'Residencial Central','address':'Referencia de prueba'}]
+  properties=[{'id':1,'name':'Residencial Central','address':'Referencia de prueba'},{'id':2,'name':'Edificio Sur','address':'Otra dirección','room_count':2}]
   units=[{'id':1,'property_id':1,'kind':'HABITACION','code':'H-001','alias':'Habitación Norte','state':'READY','currency':'PEN','daily_rate':25,'monthly_rate':400,'floor':'1'},{'id':2,'property_id':1,'kind':'LOCAL','code':'L-001','alias':'Local Central','state':'READY','currency':'USD','daily_rate':10,'monthly_rate':100,'floor':'1'},{'id':3,'property_id':1,'kind':'HABITACION','code':'H-002','alias':'Habitación Libre','state':'READY','currency':'PEN','daily_rate':30,'monthly_rate':450,'floor':'2'}]
+  units.append({'id':4,'property_id':2,'kind':'HABITACION','code':'H-003','alias':'Habitación Sur','state':'DISABLED','currency':'PEN','daily_rate':0,'monthly_rate':320,'floor':'1'})
   tenants=[{'id':'tenant-1','full_name':'Juan Rodríguez Pérez','document_type':'DNI','document_number':'12345678','whatsapp':'+51987654321','consent_whatsapp':True},{'id':'tenant-2','full_name':'Ana Torres','document_type':'DNI','document_number':'87654321','whatsapp':'+51911223344','consent_whatsapp':False}]
   leases=[{'id':PEN,'unit_id':1,'tenant_id':'tenant-1','mode':'MONTH','rate':400,'start_on':'2026-10-01','next_due_on':'2026-11-01','state':'ACTIVE','periods':1,'currency':'PEN'},{'id':USD,'unit_id':2,'tenant_id':'tenant-2','mode':'MONTH','rate':100,'start_on':'2026-10-01','next_due_on':'2026-11-01','state':'ACTIVE','periods':1,'currency':'USD'}]
   def route(r):
@@ -57,10 +58,35 @@ with sync_playwright() as p:
   assert page.locator('#cc177-return-panel').count()==0;assert page.locator('.ma1611-head').count()==1;assert page.locator('.ma1611-brand-logo').evaluate('(i)=>i.complete&&i.naturalWidth>0')
   assert page.locator('#ma1611close').is_visible();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
   page.screenshot(path=str(OUT/('pc.png' if width>850 else 'celular-'+str(width)+'.png')))
+  scope=page.locator('#ma429-property')
+  total=page.locator('[data-ma429-total]')
+  cards=page.locator('.ma428-unit')
+  assert total.inner_text()=='4' and cards.count()==4
+  scope.select_option('2')
+  assert total.inner_text()=='1' and cards.count()==1 and 'Habitación Sur' in cards.first.inner_text()
+  assert page.locator('[data-ma-action=filter-status][data-state=disabled] b').inner_text()=='1'
+  page.locator('[data-ma-action=edit-property][data-property="2"]').click()
+  assert page.locator('#ma1612dialog [name=name]').input_value()=='Edificio Sur'
+  assert page.locator('#ma1612dialog [name=rooms]').input_value()=='2'
+  page.locator('#ma1612dialog [data-ma-action=close]').click()
+  scope.select_option('1')
+  assert total.inner_text()=='3' and cards.count()==3
+  occupied=page.locator('[data-ma-action=filter-status][data-state=occupied]')
+  occupied.click()
+  assert occupied.get_attribute('aria-pressed')=='true' and cards.count()==2 and total.inner_text()=='3'
+  page.locator('#ma388search').fill('Norte')
+  assert cards.count()==1
+  page.locator('#ma388search').fill('')
+  occupied.click()
+  page.locator('[data-ma-action=edit-unit][data-unit="3"]').click()
+  assert page.locator('#ma1612dialog [name=alias]').input_value()=='Habitación Libre'
+  page.locator('#ma1612dialog [data-ma-action=close]').click()
+  page.screenshot(path=str(OUT/('inmueble-v429-'+str(width)+'.png')))
+  scope.select_option('')
   page.locator('[data-ma-action=new-property]').click();page.locator('[data-ma-form=property] [name=name]').fill('Inmueble de prueba');page.locator('[data-ma-form=property] [name=address]').fill('Referencia controlada');page.locator('[data-ma-form=property] [name=rooms]').fill('3');page.locator('[data-ma-form=property] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_save_property_v427' and writes[-1]['body']['p_rooms']==3
-  page.locator('[data-ma-action=new-unit]').click();page.locator('[data-ma-form=unit] [name=alias]').fill('Unidad de prueba');page.locator('[name=daily]').fill('20');page.locator('[data-ma-form=unit] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_add_unit_v428'
-  page.locator('[data-ma-action=disable]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_set_unit_state';page.locator('[data-ma-action=ready]').click();page.wait_for_timeout(100);assert writes[-1]['body']['p_state']=='READY'
-  page.get_by_text('Disponibilidad de cuartos',exact=True).wait_for()
+  page.locator('[data-ma-action=new-unit][data-property="1"]').click();page.locator('[data-ma-form=unit] [name=alias]').fill('Unidad de prueba');page.locator('[name=daily]').fill('20');page.locator('[data-ma-form=unit] [type=submit]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_add_unit_v428'
+  page.locator('[data-ma-action=disable]').click();page.wait_for_timeout(100);assert writes[-1]['name']=='rpc/ma_set_unit_state';page.locator('[data-ma-action=ready][data-unit="3"]').click();page.wait_for_timeout(100);assert writes[-1]['body']['p_state']=='READY'
+  page.get_by_text('Total de habitaciones y locales',exact=True).wait_for()
   page.locator('[data-ma-action=room][data-unit="1"]').click()
   room=page.locator('#ma1612dialog')
   assert 'Historial del cuarto' in room.inner_text() and 'Juan Rodríguez' in room.inner_text()
