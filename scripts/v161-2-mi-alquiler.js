@@ -17,18 +17,21 @@ function withDeadline(promise,label,ms=15000){
   new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' tardó demasiado. Comprueba la conexión y pulsa Reintentar.')),ms);})
  ]).finally(()=>clearTimeout(timer));
 }
-let generation=0,searchQuery='',listPage=0;
+let generation=0,searchQuery='',listPage=0,propertyScope='',statusScope='';
 const clean=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const matches=v=>clean(searchQuery).split(' ').filter(Boolean).every(x=>clean(v).includes(x));
 const pageItems=items=>items.slice(listPage*8,listPage*8+8);
-function pages(items){return '<div class="ma388-pages"><span>'+items.length+' resultados</span>'+(items.length>8?'<button type="button" data-ma-action="prev-page" '+(!listPage?'disabled':'')+'>Anterior</button><span>Página '+(listPage+1)+'</span><button type="button" data-ma-action="next-page" '+((listPage+1)*8>=items.length?'disabled':'')+'>Siguiente</button>':'')+'</div>';}
+function pages(items){return '<div class="ma388-pages"><span>'+items.length+(items.length===1?' resultado':' resultados')+'</span>'+(items.length>8?'<button type="button" data-ma-action="prev-page" '+(!listPage?'disabled':'')+'>Anterior</button><span>Página '+(listPage+1)+'</span><button type="button" data-ma-action="next-page" '+((listPage+1)*8>=items.length?'disabled':'')+'>Siguiente</button>':'')+'</div>';}
 let account=null,properties=[],units=[],tenants=[],leases=[],events=[],area='inmuebles',loading=false,busy=false,uid=null;
-function reset(){generation++;pendingLoad=null;searchQuery='';listPage=0;account=null;properties=[];units=[];tenants=[];leases=[];events=[];uid=null;}
+function reset(){generation++;pendingLoad=null;searchQuery='';listPage=0;propertyScope='';statusScope='';account=null;properties=[];units=[];tenants=[];leases=[];events=[];uid=null;}
 const ucode=u=>u?.code||((u?.kind==='LOCAL'?'L-':'H-')+String(u?.serial||0).padStart(3,'0'));
 const tenancy=id=>tenants.find(t=>t.id===id)||{};
 const unit=id=>units.find(u=>Number(u.id)===Number(id))||{};
 const prop=id=>properties.find(p=>Number(p.id)===Number(id))||{};
 const currentLease=id=>leases.find(l=>Number(l.unit_id)===Number(id)&&l.state==='ACTIVE');
+const inPropertyScope=u=>!propertyScope||String(u.property_id)===propertyScope;
+const unitStatus=(u,l)=>l?'occupied':u.state==='DISABLED'?'disabled':u.state==='CLEANING'?'cleaning':'free';
+const stateOptions=[['free','Libres','✓'],['occupied','Ocupadas','🔑'],['disabled','Inhabilitadas','⛔'],['cleaning','Por habilitar','○']];
 const tenantText=t=>[t?.full_name,t?.document_number,t?.vehicle_plate,t?.whatsapp,String(t?.whatsapp||'').replace(/\D/g,'')].join(' ');
 const unitText=u=>[ucode(u),u.alias,u.floor,prop(u.property_id).name,prop(u.property_id).address,tenantText(tenancy(currentLease(u.id)?.tenant_id))].join(' ');
 function note(msg,error){const el=$('ma1612dialogstatus')||$('ma1612notice');if(el){el.textContent=String(msg);el.classList.toggle('error',!!error);}else if(error)console.warn('MI ALQUILER: '+msg);}
@@ -69,43 +72,51 @@ function actionButton(name,label,extra=''){
  return '<button type="button" data-ma-action="'+name+'" '+(icon?'class="cc-ui-icon-label" ':'')+extra+'>'+content+'</button>';
 }
 function renderProperties(){
- const displayed=properties.filter(p=>matches([p.name,p.address,...units.filter(u=>Number(u.property_id)===Number(p.id)).map(unitText)].join(' ')));
- const rooms=units.filter(u=>u.kind==='HABITACION');
- const availableRooms=rooms.filter(u=>u.state==='READY'&&!currentLease(u.id)).length;
- const available=units.filter(u=>u.state==='READY'&&!currentLease(u.id)).length;
- const percent=rooms.length?Math.round(availableRooms/rooms.length*100):0;
- const indicatorIcon=name=>{
-  const icon=window.CCIcons?.svg(name);
-  return icon?'<span class="cc408-indicator-icon" aria-hidden="true">'+icon+'</span>':'';
- };
- const overview='<section class="ma398-overview" aria-label="Disponibilidad">'+
-  '<article><small class="ma398-metric-label">'+indicatorIcon('key')+'Disponibilidad de cuartos</small><strong>'+availableRooms+' <span>de '+rooms.length+' registrados</span></strong><progress max="100" value="'+percent+'" aria-label="'+percent+' por ciento disponibles"></progress><small>'+percent+'% listos para alquilar</small></article>'+
-  '<article><small class="ma398-metric-label">'+indicatorIcon('building')+'Locales disponibles</small><strong>'+(available-availableRooms)+'</strong><p>Listos y sin contrato activo.</p></article></section>';
- const counters=[
-  ['Inmuebles',properties.length,'inmuebles','building'],
-  ['Habitaciones y locales',units.length,'inmuebles','key'],
-  ['Inquilinos',tenants.length,'inquilinos','people'],
-  ['Contratos activos',leases.filter(l=>l.state==='ACTIVE').length,'contratos','document']
- ];
- const stats='<div class="ma1612-stats ma398-stats">'+counters.map(([label,value,view,icon])=>
-  '<button type="button" data-ma-action="go-area" data-target-area="'+view+'">'+indicatorIcon(icon)+'<b>'+value+'</b><span>'+label+'</span></button>'
- ).join('')+'</div>';
- const quick='<div class="ma398-quick" aria-label="Acciones principales">'+actionButton('new-property','＋ Registrar inmueble')+actionButton('new-tenant','＋ Registrar inquilino')+actionButton('new-lease','Crear contrato',available?'':'disabled title="Registra una unidad disponible primero"')+'</div>';
+ if(propertyScope&&!properties.some(p=>String(p.id)===propertyScope))propertyScope='';
+ const scoped=units.filter(inPropertyScope);
+ const rooms=scoped.filter(u=>u.kind==='HABITACION').length;
+ const counts={free:0,occupied:0,disabled:0,cleaning:0};
+ const matchingByProperty=new Map();
+ for(const u of scoped){
+  const status=unitStatus(u,currentLease(u.id));
+  counts[status]++;
+  if(statusScope&&status!==statusScope||!matches(unitText(u)))continue;
+  const id=String(u.property_id);
+  if(!matchingByProperty.has(id))matchingByProperty.set(id,[]);
+  matchingByProperty.get(id).push(u);
+ }
+ const displayed=properties.filter(p=>{
+  const id=String(p.id);
+  if(propertyScope&&id!==propertyScope)return false;
+  return matchingByProperty.has(id)||!statusScope&&matches(p.name+' '+p.address);
+ });
+ listPage=Math.min(listPage,Math.max(0,Math.ceil(displayed.length/8)-1));
+ const picker='<label class="ma429-property-picker" for="ma429-property">Inmueble<select id="ma429-property">'+
+  '<option value="">Todos los inmuebles</option>'+properties.map(p=>'<option value="'+esc(p.id)+'" '+
+   (String(p.id)===propertyScope?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>';
+ const overview='<section class="ma398-overview ma429-overview" aria-label="Resumen de habitaciones y locales">'+
+  '<article><small class="ma398-metric-label">Total de habitaciones y locales</small><strong data-ma429-total>'+scoped.length+
+  '</strong><p>'+rooms+' '+(rooms===1?'habitación':'habitaciones')+' · '+(scoped.length-rooms)+' '+(scoped.length-rooms===1?'local':'locales')+'</p></article></section>';
+ const stats='<div class="ma1612-stats ma398-stats ma429-stats" role="group" aria-label="Filtrar por estado">'+stateOptions.map(([key,label,icon])=>
+  '<button type="button" data-ma-action="filter-status" data-state="'+key+'" aria-pressed="'+String(key===statusScope)+'" aria-controls="ma429-property-list">'+
+  '<span aria-hidden="true">'+icon+'</span><b>'+counts[key]+'</b><span>'+label+'</span></button>').join('')+'</div>';
+ const quick='<div class="ma398-quick" aria-label="Acciones principales">'+actionButton('new-property','＋ Registrar inmueble')+actionButton('new-tenant','＋ Registrar inquilino')+actionButton('new-lease','Crear contrato',counts.free?'':'disabled title="Registra una unidad disponible primero"')+'</div>';
  const blocks=pageItems(displayed).map(p=>{
   const within=units.filter(u=>Number(u.property_id)===Number(p.id));
+  const matchesProperty=matchingByProperty.get(String(p.id))||[];
   const registered=within.filter(u=>u.kind==='HABITACION').length;
-  const counts=registered+' cuartos registrados'+(p.room_count!=null?' de '+p.room_count+' declarados':'');
-  return '<article class="ma1612-box"><header><div><h4>'+esc(p.name)+'</h4><small>'+esc(p.address||'Sin dirección')+'</small><small>'+esc(counts)+'</small></div><div class="ma1612-actions">'+actionButton('edit-property','Editar inmueble','data-property="'+p.id+'"')+actionButton('new-unit','＋ Cuarto/local','data-property="'+p.id+'"')+'</div></header>'+
-  (within.length?'<div class="ma1612-list">'+within.filter(u=>!searchQuery||matches(unitText(u))).map(u=>{
+  const countLabel=registered+' cuartos registrados'+(p.room_count!=null?' de '+p.room_count+' declarados':'');
+  return '<article class="ma1612-box"><header><div><h4>'+esc(p.name)+'</h4><small>'+esc(p.address||'Sin dirección')+'</small><small>'+esc(countLabel)+'</small></div><div class="ma1612-actions">'+actionButton('edit-property','Editar inmueble','data-property="'+p.id+'"')+actionButton('new-unit','＋ Cuarto/local','data-property="'+p.id+'"')+'</div></header>'+
+  (matchesProperty.length?'<div class="ma1612-list">'+matchesProperty.map(u=>{
    const l=currentLease(u.id),t=l?tenancy(l.tenant_id):{};
    const local=u.kind==='LOCAL';
-   const tone=l?'occupied':u.state==='DISABLED'?'disabled':u.state==='CLEANING'?'cleaning':'free';
+   const tone=unitStatus(u,l);
    const label=l?(local?'Ocupado':'Ocupada'):u.state==='CLEANING'?'Por habilitar':u.state==='DISABLED'?(local?'Inhabilitado':'Inhabilitada'):'Libre';
    const state='<span class="ma428-state" data-state="'+tone+'">'+({occupied:'🔑',disabled:'⛔',cleaning:'○',free:'✓'})[tone]+' '+label+'</span>';
-   return '<div class="ma1612-line ma428-unit" data-state="'+tone+'"><div><strong>'+esc(ucode(u))+' · '+esc(u.alias)+'</strong><small>'+esc(local?'Local':'Habitación')+' · Piso '+esc(u.floor||'—')+'</small>'+state+'<small>Día '+money(u.daily_rate,u.currency)+' · Mes '+money(u.monthly_rate,u.currency)+'</small>'+(l?'<small>Inquilino: '+esc(t.full_name||'')+'</small>':'')+'</div><div class="ma1612-actions">'+actionButton('room','Ver ficha','data-unit="'+u.id+'"')+(!l&&u.state!=='READY'?actionButton('ready','Marcar como libre','data-unit="'+u.id+'"'):'')+(!l&&u.state!=='DISABLED'?actionButton('disable','Inhabilitar','data-unit="'+u.id+'"'):'')+'</div></div>';
-  }).join('')+'</div>':'<p>Aún no hay habitaciones ni locales registrados.</p>')+'</article>';
+   return '<div class="ma1612-line ma428-unit" data-state="'+tone+'"><div><strong>'+esc(ucode(u))+' · '+esc(u.alias)+'</strong><small>'+esc(local?'Local':'Habitación')+' · Piso '+esc(u.floor||'—')+'</small>'+state+'<small>Día '+money(u.daily_rate,u.currency)+' · Mes '+money(u.monthly_rate,u.currency)+'</small>'+(l?'<small>Inquilino: '+esc(t.full_name||'')+'</small>':'')+'</div><div class="ma1612-actions">'+actionButton('room','Ver ficha','data-unit="'+u.id+'"')+actionButton('edit-unit','Editar ficha','data-unit="'+u.id+'"')+(!l&&u.state!=='READY'?actionButton('ready','Marcar como libre','data-unit="'+u.id+'"'):'')+(!l&&u.state!=='DISABLED'?actionButton('disable','Inhabilitar','data-unit="'+u.id+'"'):'')+'</div></div>';
+  }).join('')+'</div>':within.length?'<p>No hay habitaciones ni locales que coincidan con la búsqueda.</p>':'<p>Aún no hay habitaciones ni locales registrados.</p>')+'</article>';
  }).join('');
- return section('Habitaciones y locales','Disponibilidad, tarifas y ocupación de tus unidades.',overview+stats+quick+'<section class="ma398-property-list" aria-label="Tus inmuebles">'+pages(displayed)+(blocks||(properties.length?'<div class="ma398-empty"><h4>Sin coincidencias</h4><p>Prueba otro nombre, documento o código en el buscador.</p></div>':'<div class="ma398-empty"><h4>Comienza con tu primer inmueble</h4><p>Después podrás añadir habitaciones o locales, registrar inquilinos y crear contratos.</p></div>'))+'</section>');
+ return section('Habitaciones y locales','Consulta el total, los estados y las tarifas por inmueble.',picker+overview+stats+quick+'<section id="ma429-property-list" class="ma398-property-list" aria-label="Tus inmuebles">'+pages(displayed)+(blocks||(properties.length?'<div class="ma398-empty"><h4>Sin coincidencias</h4><p>Cambia el inmueble, el estado o la búsqueda.</p></div>':'<div class="ma398-empty"><h4>Comienza con tu primer inmueble</h4><p>Después podrás añadir habitaciones o locales, registrar inquilinos y crear contratos.</p></div>'))+'</section>');
 }
 function renderTenants(){
  const shown=tenants.filter(t=>matches([tenantText(t),...leases.filter(l=>l.tenant_id===t.id).map(l=>unitText(unit(l.unit_id)))].join(' ')));
@@ -142,7 +153,7 @@ let pendingLoad=null;
 function load(){
  const actor=session()?.userId,jwt=session()?.jwt;
  if(pendingLoad&&pendingLoad.actor===actor&&pendingLoad.jwt===jwt)return pendingLoad.promise;
- if(uid!==actor){account=null;properties=[];units=[];tenants=[];leases=[];events=[];}
+ if(uid!==actor){propertyScope='';statusScope='';account=null;properties=[];units=[];tenants=[];leases=[];events=[];}
  const seq=++generation,current=()=>generation===seq&&session()?.userId===actor&&session()?.jwt===jwt;
  const task=(async()=>{loading=true;rerender();try{await refresh(seq);}catch(e){if(!current())return;account=null;const el=$('ma1611content');if(el)el.innerHTML=section('No se pudieron cargar los datos','Tus registros permanecen guardados.','<p class="ma1612-error">'+esc(e.message||e)+'</p>');}finally{if(current()){loading=false;if(account)rerender();}}})();
  const record={actor,jwt,promise:task};pendingLoad=record;return task.finally(()=>{if(pendingLoad===record)pendingLoad=null;});
@@ -280,7 +291,7 @@ function contractDate(start,period,mode='MONTH'){
 window.ma426ContractDate=contractDate;
 function tenantForm(id){const t=tenants.find(x=>x.id===id)||{};
  dialog(t.id?'Editar inquilino':'Registrar inquilino','<p>Primero ingresa el DNI y pulsa Buscar. Se reutilizan los datos guardados antes de consultar API Perú.</p><form data-ma-form="tenant" data-id="'+esc(id||'')+'">'+input('Número de documento (DNI primero)','document','text','maxlength="40" value="'+esc(t.document_number||'')+'" '+(t.id?'readonly':''))+'<button type="button" data-ma4-dni>Buscar DNI</button>'+'<label>Tipo de documento<select name="kind">'+['DNI','CE','PASSPORT','CEDULA','OTHER'].map(k=>'<option value="'+k+'" '+(t.document_type===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label><small id="ma4-dni-status" role="status">Primero se busca en tu cartera; si no existe, se consulta API Perú según autorización y cupo.</small>'+input('Nombres y apellidos','name','text','maxlength="160" value="'+esc(t.full_name||'')+'"')+'<label>WhatsApp del inquilino (con código de país)<input name="whatsapp" type="tel" maxlength="20" value="'+esc(t.whatsapp||'')+'" placeholder="+51987654321"></label><label class="ma1612-checkbox"><input type="checkbox" name="consent" '+(t.consent_whatsapp?'checked':'')+'> Autoriza recibir recordatorios del alquiler por WhatsApp.</label><p>La consulta de DNI desde servidor permite completar el nombre. Si no hay cupo o autorización, registra manualmente. El WhatsApp lo proporciona el RESELLER.</p><details class="ma426-vehicle" '+(t.vehicle_plate?'open':'')+'><summary>Vehículo (opcional)</summary><label>Tipo<select name="vehicle_type"><option value="">Sin vehículo</option>'+Object.entries(vehicles).map(([k,label])=>'<option value="'+k+'" '+(t.vehicle_type===k?'selected':'')+'>'+label+'</option>').join('')+'</select></label><label>Placa<input name="vehicle_plate" maxlength="12" value="'+esc(t.vehicle_plate||'')+'"></label></details><button type="submit">Guardar inquilino</button></form>');}
-function leaseForm(){const free=units.filter(u=>u.state==='READY'&&!currentLease(u.id)),options=free.map(u=>'<option value="'+u.id+'">'+esc(ucode(u))+' · '+esc(u.alias)+' · Día '+money(u.daily_rate,u.currency)+' / Mes '+money(u.monthly_rate,u.currency)+'</option>').join('');
+function leaseForm(){const free=units.filter(u=>(area!=='inmuebles'||inPropertyScope(u))&&u.state==='READY'&&!currentLease(u.id)),options=free.map(u=>'<option value="'+u.id+'">'+esc(ucode(u))+' · '+esc(u.alias)+' · Día '+money(u.daily_rate,u.currency)+' / Mes '+money(u.monthly_rate,u.currency)+'</option>').join('');
  if(!free.length||!tenants.length){note('Necesitas una habitación/local disponible y al menos un inquilino.',true);return;}
  dialog('Nuevo contrato de alquiler','<form data-ma-form="lease"><label>Habitación o local<select name="unit" required>'+options+'</select></label><label>Inquilino<select name="tenant" required>'+tenants.map(t=>'<option value="'+t.id+'">'+esc(t.full_name)+' · '+esc(t.document_number)+'</option>').join('')+'</select></label><label>Modalidad<select name="mode"><option value="MONTH">Mensual</option><option value="DAY">Por día</option></select></label><label>Fecha de ingreso<input type="date" name="start" max="'+isoToday()+'" value="'+isoToday()+'" required></label><p>La tarifa se toma de la habitación o local al crear el contrato. Abonos y garantías se registran aparte en «Cobros y servicios».</p><button type="submit">Registrar contrato</button></form>');}
 async function onClick(e){const b=e.target.closest('[data-ma-action]');if(!b)return;e.preventDefault();const act=b.dataset.maAction;
@@ -288,6 +299,12 @@ async function onClick(e){const b=e.target.closest('[data-ma-action]');if(!b)ret
  if(act!=='close'&&act!=='reload'&&(!account?.active||uid!==session()?.userId)){note('Renueva tu acceso antes de continuar.',true);return;}
  if(act==='close'){$('ma1612dialog')?.remove();return;}
  if(act==='go-area'){const next=b.dataset.targetArea;if(!['inmuebles','inquilinos','contratos'].includes(next))return;document.querySelector('.ma1611-nav [data-area="'+next+'"]')?.click();if(next==='inmuebles')document.querySelector('.ma398-property-list')?.scrollIntoView({block:'start',behavior:'auto'});return;}
+ if(act==='filter-status'){
+  const state=b.dataset.state;
+  statusScope=statusScope===state?'':state;listPage=0;rerender();
+  $('ma1611content')?.querySelector('[data-ma-action="filter-status"][data-state="'+state+'"]')?.focus({preventScroll:true});
+  return;
+ }
  if(act==='new-property'||act==='edit-property'){propertyForm(b.dataset.property);return;}
  if(act==='new-unit'||act==='edit-unit'){unitForm(b.dataset.property,b.dataset.unit);return;}
  if(act==='room'){roomCard(b.dataset.unit);return;}
@@ -374,6 +391,11 @@ function init(){
  document.addEventListener('cc192-session-ended',()=>{reset();window.ma1613Invalidate?.();window.ma1614Invalidate?.();const el=$('ma1611content');if(el)el.textContent='Inicia sesión para continuar.';});
  document.addEventListener('click',onClick);
  document.addEventListener('submit',onSubmit);
+ document.addEventListener('change',e=>{
+  if(e.target.id!=='ma429-property')return;
+  propertyScope=e.target.value;listPage=0;rerender();
+  $('ma429-property')?.focus({preventScroll:true});
+ });
  const layer=$('ma1611layer');if(layer&&!layer.hidden)void load();
  document.addEventListener('click',e=>{if(e.target.closest('#cc54logout'))reset();},true);
 }
