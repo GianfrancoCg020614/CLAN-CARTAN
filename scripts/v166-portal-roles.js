@@ -2799,36 +2799,33 @@ function externalControl(page,target=null){
   body.append(editor);
   const list=make('div','cc430-list');
   for(const row of rows.slice(0,20)){
-   const item=make('article','cc166-card cc431-account');
+   const item=make('details','cc166-card cc431-account cc436-account');
+   const summary=make('summary','cc436-account-summary');
+   const detail=make('div','cc436-account-details');
+   item.append(summary,detail);
    const profiles=row.profiles||[];
    const days=Math.round((Date.parse(row.expires_on)-Date.parse(today))/86400000);
-   item.append(make('strong','',row.service+' · '+row.client),
-    showRemaining(make('span','cc430-expiry'+(days<0?' cc430-overdue':days<=7?' cc431-soon':'')),row.expires_on,row.starts_on),
-    make('p','cc166-note',[row.starts_on?'Desde '+displayDate(row.starts_on):'','Hasta '+displayDate(row.expires_on)+' 23:59:59 (Perú)'].filter(Boolean).join(' · ')));
-   if(row.account_email)item.append(make('p','cc166-note',row.account_email));
-   if(row.description)item.append(make('p','cc436-description',row.description));
+   summary.append(make('strong','cc436-account-name',row.service+' · '+row.client),
+    showRemaining(make('span','cc430-expiry'+(days<0?' cc430-overdue':days<=7?' cc431-soon':'')),row.expires_on,row.starts_on));
+   detail.append(make('p','cc166-note',[row.starts_on?'Desde '+displayDate(row.starts_on):'','Hasta '+displayDate(row.expires_on)+' 23:59:59 (Perú)'].filter(Boolean).join(' · ')));
+   if(row.account_email)detail.append(make('p','cc166-note',row.account_email));
+   if(row.description)detail.append(make('p','cc436-description',row.description));
    const futureAccount=row.starts_on&&row.starts_on>today;
    const usable=days>=0&&!futureAccount;
    const soon=usable?profiles.filter(profile=>profileState(profile)[1]==='amber'):[];
    const {reserved,free}=availability(profiles,row.capacity);
    const badges=make('div','cc433-badges');
-   const detail=make('details','cc431-details');
-   const summary=make('summary','','Ver perfiles ('+profiles.length+')');
-   detail.append(summary);
    function badge(label,tone){
     const chip=make('span','cc433-badge',label);
     chip.dataset.tone=tone;
     return chip;
    }
-   if(usable)badges.append(badge(free==null?'Cupos ilimitados':'Libres: '+free,free===0?'amber':'green'),
-    badge('Ocupados: '+reserved,'blue'));
+   if(usable)badges.append(badge(free==null?'Cupos ilimitados':free+(free===1?' libre':' libres'),free===0?'amber':'green'),
+    badge(row.capacity==null?reserved+' ocupados':reserved+'/'+row.capacity+' ocupados','blue'));
    else badges.append(badge(futureAccount?'Cuenta por iniciar':'Cuenta vencida',futureAccount?'blue':'red'));
-   if(soon.length){
-    const alert=button(soon.length+(soon.length===1?' perfil por vencer':' perfiles por vencer'),()=>{
-     detail.open=true;detail.querySelector('[data-tone="amber"]')?.scrollIntoView({block:'nearest'});
-    },'cc433-badge');
-    alert.dataset.tone='amber';badges.append(alert);
-   }
+   if(soon.length)badges.append(badge(soon.length+(soon.length===1?' perfil por vencer':' perfiles por vencer'),'amber'));
+   summary.append(badges);
+   if(profiles.length)detail.append(make('h3','','Perfiles ('+profiles.length+')'));
    const ordered=[...soon,...profiles.filter(profile=>!soon.includes(profile))];
    for(const profile of ordered){
     const [label,tone]=profileState(profile);
@@ -2880,8 +2877,7 @@ function externalControl(page,target=null){
     detail.append(line);
    }
    if(!profiles.length)detail.append(make('p','cc166-note','Aún no hay perfiles registrados.'));
-   item.append(badges,detail);
-   if(accountStatus==='profiles-soon')detail.open=true;
+   if(accountStatus==='profiles-soon')item.open=true;
    if(row.has_password){
     const secret=make('p','cc166-note');secret.hidden=true;
     let timeout;
@@ -2897,10 +2893,10 @@ function externalControl(page,target=null){
       }
      }catch(e){report(e);}finally{reveal.disabled=false;}
     },'cc166-secondary');
-    eye(reveal);item.append(reveal,secret);
+    eye(reveal);detail.append(reveal,secret);
    }
    if(access.active){
-    const modify=button('Modificar cuenta',()=>edit(row,modify),'cc166-secondary');item.append(modify);
+    const modify=button('Modificar cuenta',()=>edit(row,modify),'cc166-secondary');detail.append(modify);
    }
    list.append(item);
   }
