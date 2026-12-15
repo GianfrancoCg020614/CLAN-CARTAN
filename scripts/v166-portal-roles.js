@@ -2523,7 +2523,8 @@ function externalControl(page,target=null){
   ['profiles-today','Vencen hoy','due_today','red'],
   ['profiles-next-7','Próximos 7 días','due_soon','amber'],
   ['profiles-unpaid','Pagos pendientes','unpaid','violet'],
-  ['profiles-incomplete','Faltan datos','incomplete','blue']
+  ['profiles-incomplete','Faltan datos','incomplete','blue'],
+  ['profiles-date-conflicts','Perfiles que vencen después de su cuenta','date_conflicts','amber']
  ];
  function pickStatus(value){
   accountStatus=value;filter.value=value;offset=0;void refresh(null,true);
@@ -2541,6 +2542,7 @@ function externalControl(page,target=null){
   for(const [value,label,key,tone] of signals){
    const tile=button('',()=>pickStatus(accountStatus===value?'all':value),'cc443-tile');
    tile.dataset.key=key;tile.dataset.state=value;tile.dataset.tone=tone;
+   tile.hidden=key==='date_conflicts';
    tile.append(make('strong','','0'),make('span','',label));attention.append(tile);
   }
   filter.addEventListener('change',()=>pickStatus(filter.value));
@@ -2554,6 +2556,7 @@ function externalControl(page,target=null){
   for(const tile of attention.children){
    tile.firstChild.textContent=data?String(summary?.[tile.dataset.key]??0):'—';
    tile.setAttribute('aria-pressed',String(tile.dataset.state===accountStatus));
+   if(tile.dataset.key==='date_conflicts')tile.hidden=!summary?.date_conflicts&&accountStatus!==tile.dataset.state;
   }
  }
  const field=(form,label,type,options={})=>{
@@ -2857,6 +2860,14 @@ function externalControl(page,target=null){
    }else{
     const {group,name}=makeProfile(profile||{},available,row.service);
     form.append(group);
+    const dateWarning=make('p','cc444-date-warning');dateWarning.setAttribute('role','status');
+    const checkDates=()=>{
+     const end=profileFields(group).end;
+     const difference=end?(Date.parse(end)-Date.parse(row.expires_on))/dayMs:0;
+     dateWarning.hidden=difference<=0;
+     dateWarning.textContent=difference>0?'La cuenta vence '+difference+(difference===1?' día':' días')+' antes que este perfil.':'';
+    };
+    group.addEventListener('input',checkDates);checkDates();form.append(dateWarning);
     fields=()=>profileFields(group);focus=name;
    }
    const save=make('button','cc166-primary','Guardar');save.type='submit';
@@ -2876,6 +2887,51 @@ function externalControl(page,target=null){
      if(current()){modal.close();await refresh(row.id);}
     }catch(e){if(current())status.textContent=String(e.message||e);}
     finally{save.disabled=false;cancel.disabled=false;}
+   });
+  }
+  function transferProfile(row,profile,trigger){
+   const modal=make('dialog','cc441-profile-dialog');modal.setAttribute('aria-label','Trasladar perfil');
+   const form=make('form','cc166-form cc431-editor');
+   form.append(make('h3','','Trasladar '+profile.name));
+   const label=make('label','','Cuenta de destino');
+   const target=make('select','');target.required=true;
+   label.append(target);form.append(label);
+   const option=make('option','','Elige una cuenta');option.value='';target.append(option);
+   form.append(make('p','cc166-note','Se conservan las fechas y el pago. Puedes configurar el PIN de destino después del traslado.'));
+   const feedback=make('p','cc166-note','Buscando cuentas con cupo…');feedback.setAttribute('role','status');
+   const actions=make('div','cc441-dialog-actions');
+   const save=make('button','cc166-primary','Confirmar traslado');save.type='submit';save.disabled=true;
+   const cancel=button('Cancelar',()=>modal.close(),'cc166-secondary');
+   actions.append(cancel,save);form.append(feedback,actions);modal.append(form);body.append(modal);
+   let saving=false;
+   modal.addEventListener('close',()=>{modal.remove();trigger.focus();});
+   modal.addEventListener('cancel',e=>{if(saving)e.preventDefault();});
+   modal.showModal();target.focus();
+   const index=row.profiles.indexOf(profile),request=crypto.randomUUID();
+   api('rpc/cc444_external_transfer_targets','POST',{p_account:row.id,p_index:index}).then(targets=>{
+    if(!current()||!modal.open)return;
+    for(const entry of targets){
+     const choice=make('option','',entry.client+' · perfil '+entry.slot+' · hasta '+displayDate(entry.expires_on));
+     choice.value=entry.id;target.append(choice);
+    }
+    feedback.textContent=targets.length?'':'No hay otra cuenta de este servicio con cupo y vigencia suficientes.';
+    save.disabled=!target.value;
+   }).catch(e=>{if(modal.open)feedback.textContent=String(e.message||e);});
+   target.addEventListener('change',()=>{save.disabled=!target.value;});
+   form.addEventListener('submit',async e=>{
+    e.preventDefault();if(!current()||saving||!target.value)return;
+    saving=true;save.disabled=true;cancel.disabled=true;target.disabled=true;
+    try{
+     const id=await api('rpc/cc444_external_transfer','POST',{p_request:request,p_account:row.id,p_index:index,
+      p_target:target.value,p_expected:profile});
+     if(current()){
+      modal.close();accountStatus='all';filter.value='all';query='';offset=0;
+      const search=container.querySelector('input[type=search]');if(search)search.value='';
+      await refresh(id);
+      if(current())status.textContent='Perfil trasladado. Puedes consultar el movimiento en el historial.';
+     }
+    }catch(e){if(modal.open)feedback.textContent=String(e.message||e);}
+    finally{saving=false;save.disabled=!target.value;cancel.disabled=false;target.disabled=false;}
    });
   }
   function changeProfile(row,profile,trigger,action){
@@ -2950,17 +3006,24 @@ function externalControl(page,target=null){
    summary.append(badges);
    if(profiles.length)detail.append(make('h3','','Perfiles ('+profiles.length+')'));
    const missing=profile=>!profile.start||!profile.end||!profile.phone;
+   const focusStatus=['profiles-soon',...signals.map(([value])=>value)].includes(accountStatus);
+   const dateConflict=profile=>profile.end&&profile.end>=today&&profile.end>row.expires_on;
    const relevant=profiles.filter(profile=>{
     if(accountStatus==='profiles-today')return profile.end===today;
     if(accountStatus==='profiles-next-7')return soon.includes(profile)&&profile.end!==today;
     if(accountStatus==='profiles-unpaid')return profile.amount_pen!=null&&!profile.paid;
+    if(accountStatus==='profiles-date-conflicts')return dateConflict(profile);
     if(accountStatus==='profiles-incomplete')return (!profile.end||profile.end>=today)&&missing(profile);
     return soon.includes(profile);
    });
-   const ordered=[...relevant,...profiles.filter(profile=>!relevant.includes(profile))];
+   const matching=new Set(relevant);
+   const ordered=[...relevant,...profiles.filter(profile=>!matching.has(profile))];
+   const otherProfiles=make('details','cc444-other-profiles');
+   if(focusStatus&&profiles.length>matching.size)
+    otherProfiles.append(make('summary','','Otros perfiles ('+(profiles.length-matching.size)+')'));
    for(const profile of ordered){
     const [label,tone]=profileState(profile);
-    const line=make('div','cc433-profile-line');
+    const line=make('div','cc433-profile-line'+(focusStatus&&matching.has(profile)?' cc444-focused-profile':''));
     const slot=profile.slot??profiles.indexOf(profile)+1;
     const heading=make('div','cc436-profile-heading');
     heading.append(badge('Perfil '+slot,'blue'),make('strong','',profile.name),badge(label,tone),
@@ -2981,6 +3044,10 @@ function externalControl(page,target=null){
     }
     if(profile.amount_pen!=null)dates.append(make('span','cc166-note','Importe: '+price(profile.amount_pen)));
     line.append(dates);
+    if(dateConflict(profile)){
+     const lead=(Date.parse(profile.end)-Date.parse(row.expires_on))/dayMs;
+     line.append(make('p','cc444-date-warning','La cuenta vence '+lead+(lead===1?' día':' días')+' antes que este perfil.'));
+    }
     if(profile.phone){
      dates.append(make('span','cc166-note','Celular: '+profile.phone));
      const digits=profile.phone.replace(/[^0-9]/g,'');
@@ -3026,6 +3093,8 @@ function externalControl(page,target=null){
       const duration=profile.start&&profile.end?(Date.parse(profile.end)-Date.parse(profile.start))/dayMs+1:null;
       const linkTo=message=>'https://wa.me/'+number+'?text='+encodeURIComponent(message);
       const warn=make('a','cc166-secondary cc436-whatsapp','Notificar');
+      if(focusStatus&&matching.has(profile)&&['profiles-today','profiles-next-7','profiles-soon'].includes(accountStatus))
+       warn.classList.add('cc444-next-action');
       const updateNotice=()=>{warn.href=linkTo(notification());};
       updateNotice();warn.addEventListener('click',updateNotice);
       warn.target='_blank';warn.rel='noopener noreferrer';
@@ -3129,9 +3198,15 @@ function externalControl(page,target=null){
      const modify=button('Modificar',()=>profileDialog(row,modify,profile),'cc166-secondary');
      modify.setAttribute('aria-label','Modificar perfil: '+profile.name);
      line.append(modify);
+     if(dateConflict(profile)){
+      const transfer=button('Trasladar perfil',()=>transferProfile(row,profile,transfer),'cc166-secondary cc444-next-action');
+      transfer.setAttribute('aria-label','Trasladar perfil: '+profile.name);line.append(transfer);
+     }
      if(!profile.paid){
       const payment=button('Registrar pago',()=>profileDialog(row,payment,profile,true),'cc166-secondary');
-      payment.setAttribute('aria-label','Registrar pago: '+profile.name);line.append(payment);
+      payment.setAttribute('aria-label','Registrar pago: '+profile.name);
+      if(accountStatus==='profiles-unpaid'&&matching.has(profile))payment.classList.add('cc444-next-action');
+      line.append(payment);
      }
      if(days>=0){
       const renew=button('Renovar',()=>changeProfile(row,profile,renew,'renew'),'cc166-secondary');
@@ -3142,8 +3217,9 @@ function externalControl(page,target=null){
       archive.setAttribute('aria-label','Archivar perfil: '+profile.name);line.append(archive);
      }
     }
-    detail.append(line);
+    (focusStatus&&!matching.has(profile)?otherProfiles:detail).append(line);
    }
+   if(otherProfiles.childElementCount>1)detail.append(otherProfiles);
    if(!profiles.length)detail.append(make('p','cc166-note','Aún no hay perfiles registrados.'));
    if(usable&&access.active&&(free==null||free>0)){
     const add=button(free==null?'Agregar perfil':(free===1?'1 cupo libre':free+' cupos libres')+' · Agregar perfil',
@@ -3162,14 +3238,16 @@ function externalControl(page,target=null){
      if(!current()||!history.isConnected)return;
      entries.replaceChildren();
      for(const event of events.slice(0,20)){
-      const archived=event.action==='archive';
+      const archived=event.action==='archive',transferred=event.action.startsWith('transfer_');
       const entry=make('div','cc433-profile-line');
-      entry.append(make('strong','',event.previous.name),badge(archived?'Archivado':'Renovado',archived?'blue':'green'));
+      entry.append(make('strong','',event.previous.name),badge(transferred?'Trasladado':archived?'Archivado':'Renovado',
+       transferred||archived?'blue':'green'));
+      if(transferred)entry.append(make('span','cc166-note',event.previous.source+' → '+event.result.target+' · Perfil '+event.result.slot));
       const dateText=(from,to)=>[from,to].filter(Boolean).map(displayDate).join(' al ');
       const previousDates=dateText(event.previous.start,event.previous.end);
       if(previousDates)entry.append(make('span','cc166-note','Ciclo anterior: '+previousDates));
       if(event.previous.amount_pen!=null)entry.append(make('span','cc166-note','Pago anterior: '+price(event.previous.amount_pen)+' · '+(event.previous.paid?'Pagado':'Pendiente')));
-      if(!archived)entry.append(make('span','cc166-note','Nuevo ciclo: '+dateText(event.result.cycle_start,event.result.cycle_end)),
+      if(!archived&&!transferred)entry.append(make('span','cc166-note','Nuevo ciclo: '+dateText(event.result.cycle_start,event.result.cycle_end)),
        make('span','cc166-note','Importe: '+price(event.result.amount_pen)+' · '+(event.result.paid?'Pagado':'Pendiente')));
       entries.append(entry);
      }
@@ -3240,7 +3318,7 @@ function externalControl(page,target=null){
     api('rpc/cc430_external_status','POST',scope?{p_user:scope}:{}),
     admin?[]:api('rpc/cc432_external_options','POST',{}),
     admin?[]:api('rpc/cc441_external_services','POST',{}),
-    admin?[]:api('rpc/cc443_external_attention','POST',{}).catch(()=>null)
+    admin?[]:api('rpc/cc444_external_attention','POST',{}).catch(()=>null)
    ]);
    const [nextContext,rows]=await Promise.all([context,
     admin?[]:api('rpc/cc441_external_list','POST',{p_offset:offset,p_query:query,p_status:accountStatus,p_service:serviceFilter})

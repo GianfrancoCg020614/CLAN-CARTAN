@@ -337,3 +337,11 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 #cc166-content .cc430-external .cc443-tile strong {color:inherit!important;font-size:1.42rem;line-height:1}
 #cc166-content .cc430-external .cc443-tile span {color:inherit!important;line-height:1.2;overflow-wrap:anywhere}
 @media(max-width:640px){.cc430-external .cc443-attention {grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}}
+#cc166-content .cc430-external .cc443-tile[hidden],#cc166-content .cc430-external .cc444-date-warning[hidden] {display:none!important}
+#cc166-content .cc430-external .cc443-tile[data-key=date_conflicts] {grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;gap:.65rem;min-height:42px}
+.cc430-external .cc444-focused-profile {border-inline-start:3px solid #75a8f3}
+.cc430-external .cc444-next-action {order:-1}
+.cc430-external .cc444-focused-profile .cc436-profile-heading,.cc430-external .cc444-focused-profile .cc436-profile-meta {order:-2}
+#cc166-content .cc430-external .cc444-date-warning {flex:0 0 100%;margin:.25rem 0;padding:.55rem .65rem;border-radius:.5rem;background:#573912!important;color:#fff0cb!important;border:1px solid #e4b25d}
+.cc430-external .cc444-other-profiles {margin-block:.65rem}
+.cc430-external .cc444-other-profiles summary {cursor:pointer}
