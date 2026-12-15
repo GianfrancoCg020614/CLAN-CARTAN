@@ -2912,24 +2912,64 @@ function externalControl(page,target=null){
        '• No cambies la contraseña, PIN ni configuración de la cuenta.',
        '• No compartas los datos de acceso con terceros.','',
        '🍿 ¡Gracias por tu compra! Disfruta de '+row.service+'.'].join('\n');
-      const updateLink=()=>{share.href=linkTo(draft.value);};
+      let draftVersion=0,pinReady=!profile.has_pin,passwordIncluded=false;
+      const draftStatus=make('p','cc166-note');draftStatus.setAttribute('role','status');
+      const updateLink=()=>{
+       if(pinReady)share.href=linkTo(draft.value);
+       else share.removeAttribute('href');
+      };
+      const setDraftLine=(prefix,value)=>{
+       const lines=draft.value.split('\n');
+       const at=lines.findIndex(line=>line.startsWith(prefix));
+       if(at>=0)lines[at]=prefix+value;
+       else lines.splice(lines.findIndex(line=>line.startsWith('👤 Perfil: '))+1,0,prefix+value);
+       draft.value=lines.join('\n');updateLink();
+      };
       draft.value=delivery();draft.addEventListener('input',updateLink);updateLink();
       accessDraft.append(draft);
-      if(profile.has_pin){
-       const pinStatus=make('p','cc166-note');pinStatus.setAttribute('role','status');
-       const includePin=button('Incluir PIN en el mensaje',async()=>{
-        includePin.disabled=true;
-        try{
-         const pin=await api('rpc/cc436_external_pin','POST',{p_id:row.id,p_profile:profile.profile_id});
-         if(current()&&line.isConnected&&typeof pin==='string'){
-          draft.value=delivery(pin);updateLink();pinStatus.textContent='PIN añadido al borrador.';
-         }
-        }catch(e){pinStatus.textContent=String(e.message||e);}
-        finally{includePin.disabled=false;}
-       },'cc166-secondary');
-       accessDraft.append(includePin,pinStatus);
-       accessDraft.addEventListener('toggle',()=>{if(!accessDraft.open){draft.value=delivery();updateLink();pinStatus.textContent='';}});
+      const retry=button('Reintentar cargar PIN',()=>void loadPin(),'cc166-secondary');
+      retry.hidden=true;
+      async function loadPin(){
+       const version=draftVersion;
+       retry.hidden=true;pinReady=false;updateLink();
+       draftStatus.textContent='Cargando PIN…';
+       try{
+        const pin=await api('rpc/cc436_external_pin','POST',{p_id:row.id,p_profile:profile.profile_id});
+        if(version!==draftVersion||!current()||!accessDraft.open)return;
+        if(typeof pin!=='string'||!pin)throw Error('No se pudo cargar el PIN');
+        pinReady=true;setDraftLine('🔢 PIN: ',pin);draftStatus.textContent='';
+       }catch(e){
+        if(version===draftVersion){draftStatus.textContent=String(e.message||e);retry.hidden=false;}
+       }
       }
+      let passwordToggle;
+      if(row.has_password){
+       passwordToggle=button('Incluir contraseña',async()=>{
+        if(passwordIncluded){
+         passwordIncluded=false;setDraftLine('🔐 Contraseña: ','CÓDIGO DE ACTIVACIÓN');
+         passwordToggle.textContent='Incluir contraseña';eye(passwordToggle);return;
+        }
+        const version=draftVersion;
+        passwordToggle.disabled=true;
+        try{
+         const value=await api('rpc/cc431_external_reveal','POST',{p_id:row.id});
+         if(version!==draftVersion||!current()||!accessDraft.open)return;
+         if(typeof value!=='string'||!value)throw Error('No se pudo cargar la contraseña');
+         passwordIncluded=true;setDraftLine('🔐 Contraseña: ',value);
+         passwordToggle.textContent='Quitar contraseña';eye(passwordToggle,true);
+        }catch(e){if(version===draftVersion)draftStatus.textContent=String(e.message||e);}
+        finally{if(version===draftVersion)passwordToggle.disabled=false;}
+       },'cc166-secondary');
+       eye(passwordToggle);accessDraft.append(passwordToggle);
+      }
+      accessDraft.append(retry,draftStatus);
+      accessDraft.addEventListener('toggle',()=>{
+       if(accessDraft.open){if(profile.has_pin)void loadPin();return;}
+       draftVersion+=1;pinReady=!profile.has_pin;passwordIncluded=false;
+       draft.value=delivery();updateLink();draftStatus.textContent='';retry.hidden=true;
+       if(passwordToggle){passwordToggle.disabled=false;passwordToggle.textContent='Incluir contraseña';eye(passwordToggle);}
+      });
+      item.addEventListener('toggle',()=>{if(!item.open)accessDraft.open=false;});
       accessDraft.append(share);line.append(warn,accessDraft);
      }
     }
