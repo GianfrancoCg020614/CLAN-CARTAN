@@ -2643,7 +2643,10 @@ function externalControl(page,target=null){
   }
   const profileFields=group=>{
    const [name,slot,phone,pin,amount,paid,from,,end]=group.querySelectorAll('input');
+   const connectionDate=group.querySelector('.cc439-connection-date').value;
+   const connectionTime=group.querySelector('.cc439-connection-time').value;
    return {name:name.value.trim(),slot:Number(slot.value),phone:phone.value.trim()||null,pin:pin.value||null,
+    connected_at:connectionDate&&connectionTime?connectionDate+'T'+connectionTime:null,
     amount_pen:amount.value===""?null:amount.valueAsNumber,paid:paid.checked,
     profile_id:group.dataset.profileId,start:from.value||null,end:end.value||null};
   };
@@ -2741,6 +2744,12 @@ function externalControl(page,target=null){
     profileCount.textContent='Ocupados: '+reserved+' · '+(free==null?'Cupos ilimitados':'Libres: '+free);
     profileCount.dataset.tone=free===0?'amber':'green';
     capacity.setCustomValidity(limit!==null&&reserved>limit?'Hay más perfiles vigentes o reservados que cupos.':'');
+    for(const connection of profileList.querySelectorAll('.cc439-connection')){
+     const [date,time]=connection.querySelectorAll('input');
+     connection.hidden=service.value.trim().toLowerCase()!=='chatgpt';
+     date.disabled=connection.hidden;time.disabled=connection.hidden;
+     date.required=!!time.value;time.required=!!date.value;
+    }
    }
    function addProfile(profile={}){
     const group=make('fieldset','cc431-profile');
@@ -2761,6 +2770,12 @@ function externalControl(page,target=null){
     const paymentState=()=>{amount.required=paid.checked;};
     paid.addEventListener('change',paymentState);paymentState();
     dateFields(group,'del perfil',profile.start||'',profile.end||'',false);
+    const connection=make('div','cc439-connection');
+    const [connectionDate='',connectionTime='']=(profile.connected_at||'').split('T');
+    field(connection,'Fecha de conexión','date',{value:connectionDate,lang:'es-PE'}).classList.add('cc439-connection-date');
+    field(connection,'Hora de conexión (24 h, Perú)','text',{value:connectionTime,placeholder:'HH:MM',maxLength:5,
+     pattern:'(?:[01][0-9]|2[0-3]):[0-5][0-9]'}).classList.add('cc439-connection-time');
+    group.append(connection);
     group.append(button('Quitar perfil',()=>{group.remove();sync();},'cc166-secondary'));
     profileList.append(group);sync();
     return name;
@@ -2847,6 +2862,10 @@ function externalControl(page,target=null){
     if(profile.start)dates.append(make('span','cc166-note','Inicio: '+displayDate(profile.start)));
     if(profile.end)dates.append(showRemaining(make('span','cc166-note'),profile.end,profile.start),
      make('span','cc166-note','Hasta '+displayDate(profile.end)+' 23:59:59'));
+    if(row.service.trim().toLowerCase()==='chatgpt'&&profile.connected_at){
+     const [date,time]=profile.connected_at.split('T');
+     dates.append(make('span','cc166-note','Conexión: '+displayDate(date)+' · '+time+' (Perú)'));
+    }
     if(profile.amount_pen!=null)dates.append(make('span','cc166-note','Importe: '+price(profile.amount_pen)));
     line.append(dates);
     if(profile.phone){
