@@ -2899,10 +2899,14 @@ function externalControl(page,target=null){
       warn.target='_blank';warn.rel='noopener noreferrer';
       const accessDraft=make('details','cc437-message');
       accessDraft.append(make('summary','','Enviar datos de acceso'));
+      const fixedHeader=make('div','cc439-message-header');
+      fixedHeader.append(make('strong','','🐂🔥 STREAMBULL’S – CLAN CARTAN'),
+       make('span','','www.ClanCartan.com'));
+      accessDraft.append(fixedHeader);
       const draft=make('textarea','');draft.rows=8;draft.setAttribute('aria-label','Mensaje de entrega de acceso');
       const share=make('a','cc166-secondary cc436-whatsapp','Abrir en WhatsApp');
       share.target='_blank';share.rel='noopener noreferrer';
-      const delivery=pin=>[...header,
+      const delivery=pin=>[
        ...(row.account_email?['📧 Correo: '+row.account_email]:[]),'🔐 Contraseña: CÓDIGO DE ACTIVACIÓN','👤 Perfil: '+profile.name,
        ...(pin?['🔢 PIN: '+pin]:[]),'',...(profile.amount_pen!=null?['💰 Pago: '+price(profile.amount_pen)]:[]),
        '💳 Estado del pago: '+(profile.paid?'Pagado':'Pendiente'),
@@ -2915,7 +2919,7 @@ function externalControl(page,target=null){
       let draftVersion=0,pinReady=!profile.has_pin,passwordIncluded=false;
       const draftStatus=make('p','cc166-note');draftStatus.setAttribute('role','status');
       const updateLink=()=>{
-       if(pinReady)share.href=linkTo(draft.value);
+       if(pinReady)share.href=linkTo([...header,draft.value].join('\n'));
        else share.removeAttribute('href');
       };
       const setDraftLine=(prefix,value)=>{
