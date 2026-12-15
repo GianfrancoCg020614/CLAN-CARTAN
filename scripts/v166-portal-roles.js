@@ -185,7 +185,7 @@ function nav(to){
  }
  if(to==='shop'){openCatalog();return;}
  if(view!==to)navigationHistory.push({view,walletTab,stream:streamContext});
- if(['stream-operations','business:STREAM_BULLS'].includes(to))streamContext=true;else if(streamContext&&!['publish','supplier-onboarding','external','sales','orders','codes','delivery','mailboxes','delivery-requests','delivery-admin','wallet','profile','approvals'].includes(to))streamContext=false;
+ if(['stream-operations','business:STREAM_BULLS','external'].includes(to))streamContext=true;else if(streamContext&&!['publish','supplier-onboarding','external','sales','orders','codes','delivery','mailboxes','delivery-requests','delivery-admin','wallet','profile','approvals'].includes(to))streamContext=false;
  if(to==='wallet')walletTab='summary';
  view=to;render(true);
 }
@@ -281,6 +281,7 @@ function renderNav(){
      ['sales','◈','Supervisar pedidos'],['recharges','↥','Control de recargas'],['recharge-mail','✉','Correos de depósitos'],['finance','▤','Ventas y liquidaciones'],['delivery-admin','⌁','Entregas y códigos'],['bonuses','◇','Bonos']]:[]),
    ...(superRole?[['publish','▣','Mis publicaciones'],['sales','◈','Mis ventas'],['delivery','▦','Mis cuentas'],['mailboxes','✉','Mis correos'],['delivery-requests','◷','Solicitudes pendientes']]:[]),
    ...(!admin?[['codes','⌁','Obtener código'],['shop','▣','Catálogo'],['orders','◱','Mis compras']]:[]),
+   ['external','⌁','Cuentas externas'],
    ['wallet','▤','Billetera']]],
   ['MI CUENTA',[['referrals','◇','Mis referidos y ganancias'],['businesses','▦','Negocios'],['profile','♙','Mi perfil'],['support','✉','Soporte humano']]]
  ];
@@ -2157,13 +2158,13 @@ function adminAccountRow(person){
  const save=button('Guardar nombre',()=>void adminRenameAlias(person,input.value,save),'cc166-secondary cc171-small');
  tools.append(input,save);rename.append(tools);actions.append(rename);
  if(person.is_admin)actions.append(make('span','cc171-admin-protected','ADMIN protegido'));
- else if(person.user_id){
-  const external=make('details','cc171-inline-details');
-  external.append(make('summary','','Cuentas externas'));
-  external.addEventListener('toggle',()=>{if(external.open&&!external.querySelector('.cc166-card'))externalControl(external,person.user_id);});
-  actions.append(external);
- }
  else{
+  if(person.user_id){
+   const external=make('details','cc171-inline-details');
+   external.append(make('summary','','Cuentas externas'));
+   external.addEventListener('toggle',()=>{if(external.open&&!external.querySelector('.cc166-card'))externalControl(external,person.user_id);});
+   actions.append(external);
+  }
   const quick=make('div','cc181-user-actions');
   quick.append(button('Otorgar recarga',()=>openAdminGrantRecharge(person),'cc166-secondary cc171-small'));
   quick.append(button('Otorgar bono',()=>openAdminGrantBonus(person),'cc166-secondary cc171-small'));
