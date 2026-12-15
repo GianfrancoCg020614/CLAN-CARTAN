@@ -56,7 +56,7 @@
   refresh();
   for(const control of [country,prefix,local])control.addEventListener('input',sync);
  }
- window.CCContactPhone=Object.freeze({refresh:source=>fields.get(source)?.refresh()});
+ window.CCContactPhone=Object.freeze({mount,refresh:source=>fields.get(source)?.refresh()});
  const modules=[
   ['#cy53layer.cy371-layer .cy371-header','COBRA_YA'],
   ['#mc158layer.mc373-layer .mc158head','MI_COCHERA'],

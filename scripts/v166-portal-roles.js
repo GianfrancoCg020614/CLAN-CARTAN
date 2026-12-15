@@ -2664,7 +2664,7 @@ function externalControl(page,target=null){
    return days<=7?['Por vencer','amber']:['Activo','green'];
   }
   const profileFields=group=>{
-   const [name,slot,phone,pin,amount,paid,from,,end]=group.querySelectorAll('input');
+   const [name,slot,phone,pin,amount,paid,from,,end]=group.querySelectorAll('input:not(.cc420-phone input)');
    const connectionDate=group.querySelector('.cc439-connection-date').value;
    const connectionTime=group.querySelector('.cc439-connection-time').value;
    return {name:name.value.trim(),slot:Number(slot.value),phone:phone.value.trim()||null,pin:pin.value||null,
@@ -2704,7 +2704,7 @@ function externalControl(page,target=null){
    const slot=field(group,'Número de perfil','number',{value:profile.slot??available,min:1,max:10000,step:1,required:true});
    const updateLegend=()=>{legend.textContent='Perfil '+(slot.value||'');};
    slot.addEventListener('input',updateLegend);updateLegend();
-   field(group,'Celular del cliente','tel',{value:profile.phone||'',placeholder:'+51 999 999 999',maxLength:24,autocomplete:'tel'});
+   const phone=field(group,'Celular del cliente','tel',{value:profile.phone||'',placeholder:'+51 999 999 999',maxLength:24,autocomplete:'tel'});
    secretField(field(group,'PIN del perfil','password',{inputMode:'numeric',pattern:'[0-9]{4,8}',maxLength:8,autocomplete:'new-password',
     placeholder:profile.has_pin?'Ya guardado · escribe para cambiarlo':'Opcional · 4 a 8 dígitos'}),'PIN');
    const amount=field(group,'Importe del perfil (S/)','number',{value:profile.amount_pen??'',min:0,max:1000000,step:.01});
@@ -2724,6 +2724,7 @@ function externalControl(page,target=null){
    date.disabled=connection.hidden;time.disabled=connection.hidden;
    const syncConnection=()=>{date.required=!!time.value;time.required=!!date.value;};
    connection.addEventListener('input',syncConnection);syncConnection();
+   window.CCContactPhone?.mount(phone);
    return {group,name};
   }
   function edit(row,trigger){
