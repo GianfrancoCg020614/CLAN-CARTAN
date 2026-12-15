@@ -38,6 +38,13 @@ jobs:
       - name: Dos peticiones concurrentes no duplican cargo ni bono
         run: bash scripts/test-v320-concurrency.sh
 
+      - name: Control externo, cortesías y recompensa única · V430
+        run: |
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'alter table public.cc_cobra_referral_bonuses add column referred_user_id uuid;'
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261215120000_stream_external_control_v430.sql
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261215121000_referral_activation_once_v430.sql
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -f scripts/sql/v430-external-referral-regression.sql
+
       - name: REC, correo sin acreditación y tarifas autorizadas
         run: |
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'create database rec321;'

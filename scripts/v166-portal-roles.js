@@ -50,7 +50,7 @@ function restorePanelState(uid){
   const saved=JSON.parse(sessionStorage.getItem(PANEL_CONTEXT)||'null');
   if(saved?.uid!==uid)return null;
   const allowed=['home','attention','approvals','bonuses','wallet','businesses','movements',
-   'stream-operations','orders','publish','supplier-onboarding','sales','admin','profile','shop','codes','delivery','mailboxes','delivery-requests','delivery-admin','finance','referrals','recharges','recharge-mail','support'];
+   'stream-operations','orders','publish','supplier-onboarding','external','sales','admin','profile','shop','codes','delivery','mailboxes','delivery-requests','delivery-admin','finance','referrals','recharges','recharge-mail','support'];
   const tabs=['summary','manual','automatic','movements','recharges','audit'];
   const normalize=state=>{
    const v=String(state?.view||'');
@@ -185,7 +185,7 @@ function nav(to){
  }
  if(to==='shop'){openCatalog();return;}
  if(view!==to)navigationHistory.push({view,walletTab,stream:streamContext});
- if(['stream-operations','business:STREAM_BULLS'].includes(to))streamContext=true;else if(streamContext&&!['publish','supplier-onboarding','sales','orders','codes','delivery','mailboxes','delivery-requests','delivery-admin','wallet','profile','approvals'].includes(to))streamContext=false;
+ if(['stream-operations','business:STREAM_BULLS'].includes(to))streamContext=true;else if(streamContext&&!['publish','supplier-onboarding','external','sales','orders','codes','delivery','mailboxes','delivery-requests','delivery-admin','wallet','profile','approvals'].includes(to))streamContext=false;
  if(to==='wallet')walletTab='summary';
  view=to;render(true);
 }
@@ -252,7 +252,7 @@ function appendBusinessStatus(parent,rows){
  }parent.append(list);
 }
 const navIcons = {
- home:'home', 'stream-operations':'screen', shop:'store', orders:'bag', codes:'key',
+ external:'document', home:'home', 'stream-operations':'screen', shop:'store', orders:'bag', codes:'key',
  wallet:'wallet', profile:'profile', support:'chat', referrals:'gift', businesses:'grid',
  admin:'people', approvals:'shield', sales:'report', recharges:'recharge',
  'recharge-mail':'mail', finance:'pay', bonuses:'gift', publish:'upload', delivery:'box',
@@ -269,7 +269,7 @@ function renderNav(){
  app.classList.add('cc176-admin');
  const admin=!!data.admin,superRole=!admin&&!!data.super;
  const groups=streamContext?[
-  ['STREAM BULL’S',[['stream-operations','◫','Inicio STREAM']]],
+  ['STREAM BULL’S',[['stream-operations','◫','Inicio STREAM'],['external','⌁','Cuentas externas']]],
   ['OPERACIONES',verified&&admin?[['sales','◈','Supervisar pedidos'],['approvals','✓','Súper reseller'],['delivery-admin','⌁','Entregas y códigos']]:[
    ...(verified&&superRole?[['publish','▣','Mis publicaciones'],['sales','◈','Mis ventas'],['delivery','▦','Mis cuentas'],['mailboxes','✉','Mis correos'],['delivery-requests','◷','Solicitudes pendientes']]:[]),
    ...(!admin?[['shop','▣','Catálogo'],['orders','◱','Mis compras'],['codes','⌁','Obtener código']]:[])]],
@@ -281,6 +281,7 @@ function renderNav(){
      ['sales','◈','Supervisar pedidos'],['recharges','↥','Control de recargas'],['recharge-mail','✉','Correos de depósitos'],['finance','▤','Ventas y liquidaciones'],['delivery-admin','⌁','Entregas y códigos'],['bonuses','◇','Bonos']]:[]),
    ...(superRole?[['publish','▣','Mis publicaciones'],['sales','◈','Mis ventas'],['delivery','▦','Mis cuentas'],['mailboxes','✉','Mis correos'],['delivery-requests','◷','Solicitudes pendientes']]:[]),
    ...(!admin?[['codes','⌁','Obtener código'],['shop','▣','Catálogo'],['orders','◱','Mis compras']]:[]),
+   ['external','⌁','Cuentas externas'],
    ['wallet','▤','Billetera']]],
   ['MI CUENTA',[['referrals','◇','Mis referidos y ganancias'],['businesses','▦','Negocios'],['profile','♙','Mi perfil'],['support','✉','Soporte humano']]]
  ];
@@ -2158,6 +2159,12 @@ function adminAccountRow(person){
  tools.append(input,save);rename.append(tools);actions.append(rename);
  if(person.is_admin)actions.append(make('span','cc171-admin-protected','ADMIN protegido'));
  else{
+  if(person.user_id){
+   const external=make('details','cc171-inline-details');
+   external.append(make('summary','','Cuentas externas'));
+   external.addEventListener('toggle',()=>{if(external.open&&!external.querySelector('.cc166-card'))externalControl(external,person.user_id);});
+   actions.append(external);
+  }
   const quick=make('div','cc181-user-actions');
   quick.append(button('Otorgar recarga',()=>openAdminGrantRecharge(person),'cc166-secondary cc171-small'));
   quick.append(button('Otorgar bono',()=>openAdminGrantBonus(person),'cc166-secondary cc171-small'));
@@ -2491,11 +2498,138 @@ async function saveProfile(form,buttonEl){
  }finally{if(profileSaveRequest===request){profileSaveRequest=null;const form=el('cc169-profile-form'),submit=form?.querySelector('button[type=submit]');form?.setAttribute('aria-busy','false');if(submit){submit.disabled=false;submit.textContent='Guardar cambios';}}}
 }
 
+function externalControl(page,target=null){
+ const admin=!!data.admin;
+ const scope=target||null;
+ const container=card(admin?(scope?'Acceso del usuario':'Cortesía general'):'Control de cuentas externas',
+  admin?'Activa una cortesía por días o retírala cuando quieras.':'Organiza tus clientes y vencimientos de servicios externos.');
+ container.classList.add('cc430-external');
+ const status=make('p','cc166-note','Consultando…');
+ status.setAttribute('role','status');
+ const body=make('div','');
+ container.append(status,body);
+ page.append(container);
+ const uid=user,jwt=token;
+ const current=()=>container.isConnected&&session()?.userId===uid&&session()?.jwt===jwt;
+ let offset=0,requestVersion=0;
+ const field=(form,label,type,options={})=>{
+  const wrapper=make('label','',label);
+  const input=make('input','');
+  input.type=type;
+  Object.assign(input,options);
+  wrapper.append(input);form.append(wrapper);
+  return input;
+ };
+ const report=e=>{if(current())status.textContent=String(e.message||e);};
+ const future=value=>!!value&&Date.parse(value)>Date.now();
+ function adminTools(access){
+  const expiry=scope?access.courtesy_until:access.global_until;
+  const tiles=make('div','cc430-tiles');
+  if(scope)tiles.append(metric('Acceso pagado',access.paid_until?safeDate(access.paid_until):'Sin pagos','blue'));
+  tiles.append(metric(scope?'Cortesía individual':'Cortesía general',future(expiry)?safeDate(expiry):'Inactiva','green'));
+  body.append(tiles);
+  const form=make('form','cc166-form');
+  const days=field(form,'Días de cortesía','number',{required:true,min:'1',max:'365',value:'30'});
+  const reason=field(form,'Motivo','text',{required:true,minLength:3,maxLength:300});
+  const change=async count=>{
+   if(!current()||!reason.reportValidity())return;
+   if(!confirm(count?'¿Confirmas la cortesía por '+count+' días?':'¿Confirmas retirar esta cortesía?'))return;
+   form.querySelectorAll('button').forEach(control=>control.disabled=true);
+   try{
+    await api('rpc/cc430_external_grant','POST',{p_user:scope,p_days:count,p_reason:reason.value});
+    if(current())await refresh();
+   }catch(e){report(e);}
+   finally{form.querySelectorAll('button').forEach(control=>control.disabled=false);}
+  };
+  const grant=button('Activar cortesía',()=>{if(days.reportValidity())void change(Number(days.value));},'cc166-primary');
+  const revoke=button('Retirar cortesía',()=>void change(0),'cc166-secondary');
+  revoke.disabled=!future(expiry);
+  form.append(grant,revoke);
+  form.addEventListener('submit',e=>{e.preventDefault();grant.click();});
+  body.append(form);
+ }
+ function userTools(access,rows){
+  const paid=future(access.paid_until),courtesy=future(access.global_until)||future(access.courtesy_until);
+  const tiles=make('div','cc430-tiles');
+  tiles.append(metric('Vigencia',access.active_until?safeDate(access.active_until):'Sin activar',access.active?'green':'amber'),
+   metric('Tarifa mensual',price(access.amount_pen),'blue'));
+  body.append(tiles);
+  if(courtesy)body.append(make('p','cc166-note','Tienes una cortesía vigente.'));
+  else{
+   const label=paid?'Renovar':'Activar';
+   const pay=button(label,async()=>{
+    if(!current()||!confirm('¿Confirmas '+(paid?'renovar':'activar')+' Control de cuentas externas por '+price(access.amount_pen)+'? Se descontará del saldo real CLAN CARTAN.'))return;
+    pay.disabled=true;
+    try{
+     const key=storedKey('stream-external',String(access.paid_until||'initial')+':'+access.amount_pen);
+     await api('rpc/cc430_external_pay','POST',{p_request:key.key,p_expected_amount:access.amount_pen,p_expected_until:access.paid_until});
+     forgetKey(key.name);
+     if(current()){void window.cc326Wallet?.refresh?.(true);await refresh();}
+    }catch(e){report(e);}
+    finally{pay.disabled=false;}
+   },'cc166-primary');
+   body.append(pay);
+  }
+  const editor=make('div','');
+  function edit(row){
+   editor.replaceChildren();
+   const form=make('form','cc166-form');
+   const id=row?.id||crypto.randomUUID();
+   const client=field(form,'Cliente','text',{value:row?.client||'',required:true,minLength:2,maxLength:120});
+   const service=field(form,'Servicio','text',{value:row?.service||'',required:true,minLength:2,maxLength:100});
+   const due=field(form,'Vencimiento','date',{value:row?.expires_on||'',required:true});
+   const save=make('button','cc166-primary','Guardar');save.type='submit';
+   const cancel=button('Cancelar',()=>editor.replaceChildren(),'cc166-secondary');
+   form.append(save,cancel);editor.append(form);client.focus();
+   form.addEventListener('submit',async e=>{
+    e.preventDefault();if(!current()||save.disabled)return;
+    save.disabled=true;cancel.disabled=true;
+    try{
+     await api('rpc/cc430_external_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,p_new:!row});
+     if(current())await refresh();
+    }catch(e){report(e);}
+    finally{save.disabled=false;cancel.disabled=false;}
+   });
+  }
+  if(access.active)body.append(button('Registrar cuenta',()=>edit(null),'cc166-secondary'));
+  else body.append(make('p','cc166-note','Activa el módulo para añadir o editar tus cuentas.'));
+  body.append(editor);
+  const list=make('div','cc430-list');
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  for(const row of rows.slice(0,20)){
+   const item=make('article','cc166-card');
+   const expired=row.expires_on<today;
+   item.append(make('strong','',row.client),make('p','cc166-note',row.service),
+    make('span','cc430-expiry'+(expired?' cc430-overdue':''),(expired?'Venció el ':'Vence el ')+row.expires_on));
+   if(access.active)item.append(button('Editar',()=>edit(row),'cc166-secondary'));
+   list.append(item);
+  }
+  if(!rows.length)list.append(make('p','cc166-note','Aún no tienes cuentas registradas.'));
+  body.append(list);
+  if(offset)body.append(button('Anterior',()=>{offset-=20;void refresh();},'cc166-secondary'));
+  if(rows.length>20)body.append(button('Siguiente',()=>{offset+=20;void refresh();},'cc166-secondary'));
+ }
+ async function refresh(){
+  const seq=++requestVersion;
+  status.textContent='Consultando…';
+  try{
+   const [access,rows]=await Promise.all([
+    api('rpc/cc430_external_status','POST',scope?{p_user:scope}:{}),
+    admin?Promise.resolve([]):api('rpc/cc430_external_list','POST',{p_offset:offset})
+   ]);
+   if(!current()||seq!==requestVersion)return;
+   if(!access||!Array.isArray(rows))throw Error('No se pudo verificar el acceso');
+   body.replaceChildren();status.textContent='';
+   if(admin)adminTools(access);else userTools(access,rows);
+  }catch(e){if(seq===requestVersion)report(e);}
+ }
+ void refresh();
+}
+
 function other(page){
  const labels={
  orders:['Pedidos y renovaciones','Los detalles completos están disponibles dentro del negocio de origen.'],
  affiliate:['Afiliados CLAN','Tus códigos y referidos originales continúan disponibles en el portal.'],
- external:['Control externo','S/ 10 por un mes. Activación con débito auditado todavía no habilitada.'],
  profile:['Mi perfil','Los datos personales siguen en la cuenta original, sin duplicarlos aquí.']
  };
  const [heading,sub]=labels[view]||['Mi panel',''];title(page,heading,sub);
@@ -2617,6 +2751,7 @@ function render(startAtTop=false){
  if(view.startsWith('business:')){businessPage(page,view.slice('business:'.length));return;}
  switch(view){
  case 'stream-operations':streamOperations(page);break;
+ case 'external':if(verified)externalControl(page);else title(page,'Cuentas externas','Verificando tu acceso…');break;
  case 'home':overview(page);break;
  case 'attention':data.admin?adminAttention(page):overview(page);break;
  case 'approvals':data.admin?adminApprovals(page):overview(page);break;
