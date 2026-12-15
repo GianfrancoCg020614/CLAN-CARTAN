@@ -2520,7 +2520,7 @@ function externalControl(page,target=null){
   search.placeholder='Buscar por servicio, correo o perfil';search.setAttribute('aria-label',search.placeholder);
   const submit=make('button','cc166-secondary','Buscar');submit.type='submit';
   const filter=make('select','');filter.setAttribute('aria-label','Estado de la cuenta');
-  for(const [value,label] of [['all','Todas'],['active','Activas'],['soon','Por vencer'],['expired','Vencidas'],['planned','Por iniciar'],['profiles-soon','Perfiles por vencer']]){
+  for(const [value,label] of [['all','Todas'],['active','Activas'],['soon','Por vencer'],['expired','Vencidas'],['planned','Por iniciar'],['profiles-today','Perfiles que vencen hoy'],['profiles-soon','Perfiles por vencer'],['profiles-unpaid','Pagos pendientes'],['slots-free','Con cupos libres']]){
    const option=make('option','',label);option.value=value;filter.append(option);
   }
   filter.addEventListener('change',()=>{accountStatus=filter.value;offset=0;void refresh();});
@@ -2650,11 +2650,11 @@ function externalControl(page,target=null){
     amount_pen:amount.value===""?null:amount.valueAsNumber,paid:paid.checked,
     profile_id:group.dataset.profileId,start:from.value||null,end:end.value||null};
   };
-  function edit(row,trigger,selectedProfile=null,addNew=false,removedProfile=null){
+  function edit(row,trigger,selectedProfile=null,addNew=false,focusPayment=false){
    editor.replaceChildren();
    const form=make('form','cc166-form cc431-editor');
    const id=row?.id||crypto.randomUUID();
-   form.append(make('h3','',row?(selectedProfile?'Modificar perfil':'Modificar cuenta'):'Registrar cuenta'));
+   form.append(make('h3','',row?(focusPayment?'Registrar pago':selectedProfile?'Modificar perfil':'Modificar cuenta'):'Registrar cuenta'));
    const client=field(form,'Nombre o referencia de la cuenta','text',{value:row?.client||'',required:true,minLength:2,maxLength:120});
    const service=field(form,'Servicio','text',{value:row?.service||'',required:true,minLength:2,maxLength:100});
    const email=field(form,'Correo de la cuenta','email',{value:row?.account_email||'',maxLength:254,autocomplete:'off'});
@@ -2766,6 +2766,7 @@ function externalControl(page,target=null){
     secretField(field(group,'PIN del perfil','password',{inputMode:'numeric',pattern:'[0-9]{4,8}',maxLength:8,autocomplete:'new-password',
      placeholder:profile.has_pin?'Ya guardado · escribe para cambiarlo':'Opcional · 4 a 8 dígitos'}),'PIN');
     const amount=field(group,'Importe del perfil (S/)','number',{value:profile.amount_pen??'',min:0,max:1000000,step:.01});
+    amount.classList.add('cc440-amount');
     const paid=field(group,'Pago recibido','checkbox',{checked:!!profile.paid});
     const paymentState=()=>{amount.required=paid.checked;};
     paid.addEventListener('change',paymentState);paymentState();
@@ -2776,7 +2777,7 @@ function externalControl(page,target=null){
     field(connection,'Hora de conexión (24 h, Perú)','text',{value:connectionTime,placeholder:'HH:MM',maxLength:5,
      pattern:'(?:[01][0-9]|2[0-3]):[0-5][0-9]'}).classList.add('cc439-connection-time');
     group.append(connection);
-    group.append(button('Quitar perfil',()=>{group.remove();sync();},'cc166-secondary'));
+    if(!profile.name)group.append(button('Quitar perfil',()=>{group.remove();sync();},'cc166-secondary'));
     profileList.append(group);sync();
     return name;
    }
@@ -2792,18 +2793,16 @@ function externalControl(page,target=null){
     button('Agregar perfil',()=>addProfile().focus(),'cc166-secondary'));
    let target=client;
    for(const profile of row?.profiles||[]){
-    if(profile===removedProfile)continue;
     const input=addProfile(profile);
-    if(profile===selectedProfile)target=input;
+    if(profile===selectedProfile)target=focusPayment?input.closest('fieldset').querySelector('.cc440-amount'):input;
    }
    if(addNew)target=addProfile();
    sync();
    const save=make('button','cc166-primary','Guardar');save.type='submit';
    const cancel=button('Cancelar',()=>{editor.replaceChildren();trigger?.focus();},'cc166-secondary');
    const feedback=make('p','cc166-note');feedback.setAttribute('role','status');
-   if(removedProfile)form.append(make('p','cc166-note','Se quitará a '+removedProfile.name+' al guardar.'));
    form.append(save,cancel,feedback);editor.append(form);
-   (removedProfile?save:target).focus();
+   target.focus();
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
     const profiles=Array.from(profileList.children,profileFields);
@@ -2812,6 +2811,43 @@ function externalControl(page,target=null){
      await api('rpc/cc437_external_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
       p_new:!row,p_email:email.value.trim()||null,p_start:start.value||null,p_capacity:unlimited.checked?null:Number(capacity.value),
       p_profiles:profiles,p_description:description.value,p_yape:yape.value.trim()||null,p_password:password.value||null});
+     if(current())await refresh();
+    }catch(e){if(current())feedback.textContent=String(e.message||e);}
+    finally{save.disabled=false;cancel.disabled=false;}
+   });
+  }
+  function changeProfile(row,profile,trigger,action){
+   editor.replaceChildren();
+   const form=make('form','cc166-form cc431-editor');
+   const renewal=action==='renew';
+   const request=crypto.randomUUID();
+   const renewalStart=profile.end&&profile.end>=today?
+    new Date(Date.parse(profile.end)+dayMs).toISOString().slice(0,10):today;
+   form.append(make('h3','',(renewal?'Renovar ':'Archivar ')+profile.name));
+   let days,amount,paid;
+   if(renewal){
+    days=field(form,'Días de renovación','number',{value:30,min:1,max:36500,step:1,required:true});
+    amount=field(form,'Importe (S/)','number',{value:profile.amount_pen??'',min:0,max:1000000,step:.01,required:true});
+    paid=field(form,'Pago recibido','checkbox');
+    const preview=make('p','cc166-note');preview.setAttribute('role','status');
+    const updatePreview=()=>{
+     if(!days.validity.valid){preview.textContent='';return;}
+     const end=new Date(Date.parse(renewalStart)+(days.valueAsNumber-1)*dayMs).toISOString().slice(0,10);
+     preview.textContent='Nuevo ciclo: '+displayDate(renewalStart)+' al '+displayDate(end)+
+      (end>row.expires_on?' · El ciclo supera el vencimiento de la cuenta.':'');
+    };
+    days.addEventListener('input',updatePreview);updatePreview();form.append(preview);
+   }else form.append(make('p','cc166-note','Se retirará de la cuenta y sus fechas e importe quedarán en el historial.'));
+   const save=make('button','cc166-primary',renewal?'Confirmar renovación':'Confirmar archivo');save.type='submit';
+   const cancel=button('Cancelar',()=>{editor.replaceChildren();trigger.focus();},'cc166-secondary');
+   const feedback=make('p','cc166-note');feedback.setAttribute('role','status');
+   form.append(save,cancel,feedback);editor.append(form);(days||save).focus();
+   form.addEventListener('submit',async e=>{
+    e.preventDefault();if(!current()||save.disabled)return;
+    save.disabled=true;cancel.disabled=true;
+    try{
+     await api('rpc/cc440_external_profile_change','POST',{p_request:request,p_account:row.id,p_index:row.profiles.indexOf(profile),p_expected:profile,
+      p_action:action,p_days:days?.valueAsNumber??null,p_amount:amount?.valueAsNumber??null,p_paid:!!paid?.checked});
      if(current())await refresh();
     }catch(e){if(current())feedback.textContent=String(e.message||e);}
     finally{save.disabled=false;cancel.disabled=false;}
@@ -3019,9 +3055,17 @@ function externalControl(page,target=null){
      const modify=button('Modificar',()=>edit(row,modify,profile),'cc166-secondary');
      modify.setAttribute('aria-label','Modificar perfil: '+profile.name);
      line.append(modify);
+     if(!profile.paid){
+      const payment=button('Registrar pago',()=>edit(row,payment,profile,false,true),'cc166-secondary');
+      payment.setAttribute('aria-label','Registrar pago: '+profile.name);line.append(payment);
+     }
+     if(days>=0){
+      const renew=button('Renovar',()=>changeProfile(row,profile,renew,'renew'),'cc166-secondary');
+      renew.setAttribute('aria-label','Renovar perfil: '+profile.name);line.append(renew);
+     }
      if(tone==='red'){
-      const remove=button('Quitar de la cuenta',()=>edit(row,remove,null,false,profile),'cc166-secondary');
-      remove.setAttribute('aria-label','Quitar de la cuenta: '+profile.name);line.append(remove);
+      const archive=button('Archivar',()=>changeProfile(row,profile,archive,'archive'),'cc166-secondary');
+      archive.setAttribute('aria-label','Archivar perfil: '+profile.name);line.append(archive);
      }
     }
     detail.append(line);
@@ -3032,7 +3076,35 @@ function externalControl(page,target=null){
      ()=>edit(row,add,null,true),'cc166-secondary');
     detail.append(add);
    }
-   if(accountStatus==='profiles-soon')item.open=true;
+   if(['profiles-soon','profiles-today','profiles-unpaid'].includes(accountStatus))item.open=true;
+   const history=make('details','cc440-history');
+   history.append(make('summary','','Historial de perfiles'));
+   const entries=make('div','');history.append(entries);detail.append(history);
+   let historyOffset=0;
+   async function loadHistory(){
+    entries.textContent='Consultando…';
+    try{
+     const events=await api('rpc/cc440_external_profile_history','POST',{p_account:row.id,p_offset:historyOffset});
+     if(!current()||!history.isConnected)return;
+     entries.replaceChildren();
+     for(const event of events.slice(0,20)){
+      const archived=event.action==='archive';
+      const entry=make('div','cc433-profile-line');
+      entry.append(make('strong','',event.previous.name),badge(archived?'Archivado':'Renovado',archived?'blue':'green'));
+      const dateText=(from,to)=>[from,to].filter(Boolean).map(displayDate).join(' al ');
+      const previousDates=dateText(event.previous.start,event.previous.end);
+      if(previousDates)entry.append(make('span','cc166-note','Ciclo anterior: '+previousDates));
+      if(event.previous.amount_pen!=null)entry.append(make('span','cc166-note','Pago anterior: '+price(event.previous.amount_pen)+' · '+(event.previous.paid?'Pagado':'Pendiente')));
+      if(!archived)entry.append(make('span','cc166-note','Nuevo ciclo: '+dateText(event.result.cycle_start,event.result.cycle_end)),
+       make('span','cc166-note','Importe: '+price(event.result.amount_pen)+' · '+(event.result.paid?'Pagado':'Pendiente')));
+      entries.append(entry);
+     }
+     if(!events.length)entries.textContent='Aún no hay movimientos registrados.';
+     if(historyOffset)entries.append(button('Anterior',()=>{historyOffset-=20;void loadHistory();},'cc166-secondary'));
+     if(events.length>20)entries.append(button('Siguiente',()=>{historyOffset+=20;void loadHistory();},'cc166-secondary'));
+    }catch(e){entries.textContent=String(e.message||e);}
+   }
+   history.addEventListener('toggle',()=>{if(history.open)void loadHistory();});
    if(row.has_password){
     const secret=make('p','cc166-note');secret.hidden=true;
     let timeout;
