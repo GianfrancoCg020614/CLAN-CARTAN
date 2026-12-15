@@ -255,3 +255,15 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 #cc166-panel .cc430-list .cc166-card { margin:0; overflow-wrap:anywhere; }
 #cc166-panel .cc430-expiry { display:block; width:fit-content; padding:5px 9px; border-radius:8px; color:var(--ui-good,#87dcb8); }
 #cc166-panel .cc430-overdue { color:var(--ui-bad,#ffb2b2); }
+
+.cc430-external .cc431-editor {padding:1rem;border:1px solid #29a8b37a;border-radius:1rem;background:#1596a312}
+.cc430-external .cc431-search {display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem}
+.cc430-external .cc431-search input {flex:1;min-width:min(100%,15rem)}
+.cc430-external .cc431-editor label:has(input[type="checkbox"]) {display:flex;align-items:center;gap:.6rem}
+.cc430-external .cc431-editor input[type="checkbox"] {width:1.2rem;min-height:1.2rem;accent-color:#14988f}
+.cc430-external .cc431-profiles {display:grid;gap:.7rem}
+.cc430-external .cc431-profile {display:grid;gap:.65rem;min-width:0;border:1px solid #8265bd88;border-radius:.8rem;padding:.65rem;background:#8152bf14}
+.cc430-external .cc431-account {overflow-wrap:anywhere}
+.cc430-external .cc431-details {padding:.5rem 0}
+.cc430-external .cc431-details summary {cursor:pointer}
+.cc430-external .cc431-soon {color:inherit;background:#b57c002a;border:1px solid #aa760f}
