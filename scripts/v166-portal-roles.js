@@ -2536,6 +2536,32 @@ function externalControl(page,target=null){
   wrapper.append(input);form.append(wrapper);
   return input;
  };
+ function eye(control,visible=false){
+  let icon=control.querySelector('.cc436-eye-icon');
+  if(!icon){
+   const ns='http://www.w3.org/2000/svg';
+   icon=document.createElementNS(ns,'svg');
+   icon.classList.add('cc436-eye-icon');
+   icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+   for(const d of ['M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z','M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z','M3 3l18 18']){
+    const path=document.createElementNS(ns,'path');path.setAttribute('d',d);icon.append(path);
+   }
+   control.prepend(icon);
+  }
+  icon.classList.toggle('cc436-eye-open',visible);
+ }
+ function secretField(input,label){
+  const group=make('div','cc436-secret-field'),wrapper=input.closest('label');
+  wrapper.before(group);group.append(wrapper);
+  const toggle=button('Mostrar '+label,()=>{
+   const visible=input.type==='password';
+   input.type=visible?'text':'password';
+   toggle.textContent=(visible?'Ocultar ':'Mostrar ')+label;
+   eye(toggle,visible);
+  },'cc166-secondary cc436-eye-button');
+  eye(toggle);group.append(toggle);
+  return input;
+ }
  const report=e=>{if(current())status.textContent=String(e.message||e);};
  const future=value=>!!value&&Date.parse(value)>Date.now();
  function adminTools(access){
@@ -2671,8 +2697,8 @@ function externalControl(page,target=null){
    }
    picker('service',service,services,'Servicio');
    picker('email',email,[],'Correo');
-   const password=field(form,row?.has_password?'Cambiar contraseña del correo':'Contraseña del correo','password',{
-    maxLength:512,autocomplete:'new-password',placeholder:row?.has_password?'Deja vacío para conservarla':'Opcional'});
+   const password=secretField(field(form,row?.has_password?'Cambiar contraseña del correo':'Contraseña del correo','password',{
+    maxLength:512,autocomplete:'new-password',placeholder:row?.has_password?'Deja vacío para conservarla':'Opcional'}),'contraseña');
    function dateFields(parent,kind,from,to,required){
     const start=field(parent,'Inicio '+kind,'date',{value:from,required,lang:'es-PE'});
     const duration=field(parent,'Duración en días '+kind,'number',{min:1,max:36500,step:1});
@@ -2726,8 +2752,8 @@ function externalControl(page,target=null){
     const updateLegend=()=>{legend.textContent='Perfil '+(slot.value||'');};
     slot.addEventListener('input',updateLegend);updateLegend();
     field(group,'Celular del cliente','tel',{value:profile.phone||'',placeholder:'+51 999 999 999',maxLength:24,autocomplete:'tel'});
-    field(group,'PIN del perfil','password',{inputMode:'numeric',pattern:'[0-9]{4,8}',maxLength:8,autocomplete:'new-password',
-     placeholder:profile.has_pin?'Ya guardado · escribe para cambiarlo':'Opcional · 4 a 8 dígitos'});
+    secretField(field(group,'PIN del perfil','password',{inputMode:'numeric',pattern:'[0-9]{4,8}',maxLength:8,autocomplete:'new-password',
+     placeholder:profile.has_pin?'Ya guardado · escribe para cambiarlo':'Opcional · 4 a 8 dígitos'}),'PIN');
     dateFields(group,'del perfil',profile.start||'',profile.end||'',false);
     group.append(button('Quitar perfil',()=>{group.remove();sync();},'cc166-secondary'));
     profileList.append(group);sync();
@@ -2833,18 +2859,18 @@ function externalControl(page,target=null){
     if(profile.has_pin){
      const value=make('span','cc166-note');value.hidden=true;
      let hideTimer;
-     const hide=()=>{value.textContent='';value.hidden=true;reveal.textContent='Ver PIN';};
+     const hide=()=>{value.textContent='';value.hidden=true;reveal.textContent='Ver PIN';eye(reveal);};
      const reveal=button('Ver PIN',async()=>{
       if(!value.hidden){clearTimeout(hideTimer);hide();return;}
       reveal.disabled=true;
       try{
        const pin=await api('rpc/cc436_external_pin','POST',{p_id:row.id,p_profile:profile.profile_id});
        if(current()&&line.isConnected&&typeof pin==='string'){
-        value.textContent=pin;value.hidden=false;reveal.textContent='Ocultar PIN';hideTimer=setTimeout(hide,15000);
+        value.textContent=pin;value.hidden=false;reveal.textContent='Ocultar PIN';eye(reveal,true);hideTimer=setTimeout(hide,15000);
        }
       }catch(e){report(e);}finally{reveal.disabled=false;}
      },'cc166-secondary');
-     line.append(reveal,value);
+     eye(reveal);line.append(reveal,value);
     }
     if(access.active){
      const modify=button('Modificar',()=>edit(row,modify,profile),'cc166-secondary');
@@ -2859,19 +2885,19 @@ function externalControl(page,target=null){
    if(row.has_password){
     const secret=make('p','cc166-note');secret.hidden=true;
     let timeout;
-    const hide=()=>{secret.textContent='';secret.hidden=true;reveal.textContent='Ver contraseña';};
+    const hide=()=>{secret.textContent='';secret.hidden=true;reveal.textContent='Ver contraseña';eye(reveal);};
     const reveal=button('Ver contraseña',async()=>{
      if(!secret.hidden){clearTimeout(timeout);hide();return;}
      reveal.disabled=true;
      try{
       const value=await api('rpc/cc431_external_reveal','POST',{p_id:row.id});
       if(current()&&item.isConnected&&typeof value==='string'){
-       secret.textContent=value;secret.hidden=false;reveal.textContent='Ocultar contraseña';
+       secret.textContent=value;secret.hidden=false;reveal.textContent='Ocultar contraseña';eye(reveal,true);
        timeout=setTimeout(hide,15000);
       }
      }catch(e){report(e);}finally{reveal.disabled=false;}
     },'cc166-secondary');
-    item.append(reveal,secret);
+    eye(reveal);item.append(reveal,secret);
    }
    if(access.active){
     const modify=button('Modificar cuenta',()=>edit(row,modify),'cc166-secondary');item.append(modify);
