@@ -63,3 +63,44 @@ $$;
 
 revoke all on function public.cc441_external_account_save(uuid,text,text,date,boolean,text,date,integer,text,text,text),public.cc441_external_profile_save(uuid,integer,jsonb,jsonb,boolean) from public,anon,authenticated;
 grant execute on function public.cc441_external_account_save(uuid,text,text,date,boolean,text,date,integer,text,text,text),public.cc441_external_profile_save(uuid,integer,jsonb,jsonb,boolean) to authenticated;
+
+create function public.cc441_external_services()
+returns table(service text) language sql stable security definer set search_path='' as $$
+ select min(r.service) from cc_internal.stream_external_records r where r.user_id=auth.uid()
+ group by lower(r.service) order by lower(r.service)
+$$;
+
+create function public.cc441_external_list(p_offset integer default 0,p_query text default '',
+ p_status text default 'all',p_service text default '')
+returns table(id uuid,client text,service text,expires_on date,account_email text,starts_on date,
+ capacity integer,profiles jsonb,has_password boolean,description text,renewal_yape text)
+language sql stable security definer set search_path='' as $$
+ select r.id,r.client,r.service,r.expires_on,r.account_email,r.starts_on,r.capacity,
+ coalesce((select jsonb_agg(p.value||coalesce(r.profile_metadata->((p.ordinality-1)::integer),'{}') order by p.ordinality)
+  from jsonb_array_elements(r.profiles) with ordinality p),'[]'),r.email_secret_id is not null,r.account_description,r.renewal_yape
+ from cc_internal.stream_external_records r
+ cross join (select (now() at time zone 'America/Lima')::date as today) d
+ where r.user_id=auth.uid() and (coalesce(p_service,'')='' or lower(r.service)=lower(p_service))
+ and case p_status
+  when 'all' then true
+  when 'active' then r.expires_on>d.today+7 and (r.starts_on is null or r.starts_on<=d.today)
+  when 'soon' then r.expires_on between d.today and d.today+7 and (r.starts_on is null or r.starts_on<=d.today)
+  when 'expired' then r.expires_on<d.today
+  when 'planned' then r.starts_on>d.today
+  when 'profiles-soon' then r.expires_on>=d.today and (r.starts_on is null or r.starts_on<=d.today)
+   and exists(select from jsonb_array_elements(r.profiles) p
+    where nullif(p->>'end','')::date between d.today and d.today+7
+     and (nullif(p->>'start','')::date is null or nullif(p->>'start','')::date<=d.today))
+  when 'profiles-today' then exists(select from jsonb_array_elements(r.profiles) p where nullif(p->>'end','')::date=d.today)
+  when 'profiles-unpaid' then exists(select from jsonb_array_elements(r.profile_metadata) m
+   where m->>'amount_pen' is not null and not coalesce((m->>'paid')::boolean,false))
+  when 'slots-free' then r.expires_on>=d.today and (r.starts_on is null or r.starts_on<=d.today)
+   and (r.capacity is null or r.capacity>(select count(*) from jsonb_array_elements(r.profiles) p
+    where nullif(p->>'end','') is null or (p->>'end')::date>=d.today))
+  else false end
+ and (coalesce(p_query,'')='' or strpos(lower(concat_ws(' ',r.client,r.service,r.account_email,
+   (select string_agg(p->>'name',' ') from jsonb_array_elements(r.profiles) p))),lower(left(p_query,120)))>0)
+ order by r.expires_on,r.id limit 21 offset greatest(0,coalesce(p_offset,0))
+$$;
+revoke all on function public.cc441_external_services(),public.cc441_external_list(integer,text,text,text) from public,anon,authenticated;
+grant execute on function public.cc441_external_services(),public.cc441_external_list(integer,text,text,text) to authenticated;

@@ -2511,10 +2511,13 @@ function externalControl(page,target=null){
  page.append(container);
  const uid=user,jwt=token;
  const current=()=>container.isConnected&&session()?.userId===uid&&session()?.jwt===jwt;
- let offset=0,requestVersion=0,query='',accountStatus='all',midnightTimer,countdownTimer;
+ let offset=0,requestVersion=0,query='',accountStatus='all',serviceFilter='',midnightTimer,countdownTimer;
  const dayMs=86400000;
  const limaDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'});
+ const serviceTabs=make('div','cc441-service-tabs');
+ serviceTabs.setAttribute('role','group');serviceTabs.setAttribute('aria-label','Filtrar por servicio');
  if(!admin){
+  container.insertBefore(serviceTabs,body);
   const searchForm=make('form','cc166-form cc431-search');
   const search=make('input','');search.type='search';search.maxLength=120;
   search.placeholder='Buscar por servicio, correo o perfil';search.setAttribute('aria-label',search.placeholder);
@@ -2589,6 +2592,25 @@ function externalControl(page,target=null){
   form.append(grant,revoke);
   form.addEventListener('submit',e=>{e.preventDefault();grant.click();});
   body.append(form);
+ }
+ function renderServiceTabs(services){
+  const tabs=[['','Todas'],...services.map(row=>[row.service,row.service])];
+  const currentTabs=Array.from(serviceTabs.children);
+  if(tabs.length===currentTabs.length&&tabs.every(([value],i)=>value===currentTabs[i].dataset.service)){
+   for(const control of currentTabs)control.setAttribute('aria-pressed',String(serviceFilter===control.dataset.service));
+   return;
+  }
+  serviceTabs.replaceChildren();
+  for(const [value,label] of tabs){
+   const tab=button(label,()=>{
+    if(serviceFilter===value)return;
+    serviceFilter=value;offset=0;
+    for(const control of serviceTabs.querySelectorAll('button'))control.setAttribute('aria-pressed',String(control===tab));
+    void refresh();
+   },'cc166-secondary');
+   tab.dataset.service=value;tab.setAttribute('aria-pressed',String(serviceFilter===value));
+   serviceTabs.append(tab);
+  }
  }
  function userTools(access,rows,options,reopenId){
   const paid=future(access.paid_until),courtesy=future(access.global_until)||future(access.courtesy_until);
@@ -2788,7 +2810,7 @@ function externalControl(page,target=null){
      await api('rpc/cc441_external_account_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
       p_new:!row,p_email:email.value.trim()||null,p_start:start.value||null,p_capacity:unlimited.checked?null:Number(capacity.value),
       p_description:description.value,p_yape:yape.value.trim()||null,p_password:password.value||null});
-     if(current())await refresh(id);
+     if(current()){if(serviceFilter)serviceFilter=service.value.trim();offset=0;await refresh(id);}
     }catch(e){if(current())feedback.textContent=String(e.message||e);}
     finally{save.disabled=false;cancel.disabled=false;}
    });
@@ -3141,7 +3163,7 @@ function externalControl(page,target=null){
    }
    list.append(item);
   }
-  if(!rows.length)list.append(make('p','cc166-note',query||accountStatus!=='all'?'No se encontraron cuentas.':'Aún no tienes cuentas registradas.'));
+  if(!rows.length)list.append(make('p','cc166-note',query||serviceFilter||accountStatus!=='all'?'No se encontraron cuentas.':'Aún no tienes cuentas registradas.'));
   body.append(list);
   if(offset)body.append(button('Anterior',()=>{offset-=20;void refresh();},'cc166-secondary'));
   if(rows.length>20)body.append(button('Siguiente',()=>{offset+=20;void refresh();},'cc166-secondary'));
@@ -3176,15 +3198,16 @@ function externalControl(page,target=null){
   const seq=++requestVersion;
   status.textContent='Consultando…';
   try{
-   const [access,rows,options]=await Promise.all([
+   const [access,rows,options,services]=await Promise.all([
     api('rpc/cc430_external_status','POST',scope?{p_user:scope}:{}),
-    admin?[]:api('rpc/cc437_external_list','POST',{p_offset:offset,p_query:query,p_status:accountStatus}),
-    admin?[]:api('rpc/cc432_external_options','POST',{})
+    admin?[]:api('rpc/cc441_external_list','POST',{p_offset:offset,p_query:query,p_status:accountStatus,p_service:serviceFilter}),
+    admin?[]:api('rpc/cc432_external_options','POST',{}),
+    admin?[]:api('rpc/cc441_external_services','POST',{})
    ]);
    if(!current()||seq!==requestVersion)return;
    if(!access||!Array.isArray(rows))throw Error('No se pudo verificar el acceso');
    body.replaceChildren();status.textContent='';
-   if(admin)adminTools(access);else {userTools(access,rows,Array.isArray(options)?options:[],reopenId);tickCountdown();refreshAtMidnight();}
+   if(admin)adminTools(access);else {renderServiceTabs(Array.isArray(services)?services:[]);userTools(access,rows,Array.isArray(options)?options:[],reopenId);tickCountdown();refreshAtMidnight();}
   }catch(e){if(seq===requestVersion)report(e);}
  }
  void refresh();
