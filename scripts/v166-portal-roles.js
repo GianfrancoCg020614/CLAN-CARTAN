@@ -2590,7 +2590,7 @@ function externalControl(page,target=null){
   form.addEventListener('submit',e=>{e.preventDefault();grant.click();});
   body.append(form);
  }
- function userTools(access,rows,options){
+ function userTools(access,rows,options,reopenId){
   const paid=future(access.paid_until),courtesy=future(access.global_until)||future(access.courtesy_until);
   const tiles=make('div','cc430-tiles');
   tiles.append(metric('Vigencia',access.active_until?safeDate(access.active_until):'Sin activar',access.active?'green':'amber'),
@@ -2650,11 +2650,65 @@ function externalControl(page,target=null){
     amount_pen:amount.value===""?null:amount.valueAsNumber,paid:paid.checked,
     profile_id:group.dataset.profileId,start:from.value||null,end:end.value||null};
   };
-  function edit(row,trigger,selectedProfile=null,addNew=false,focusPayment=false){
+  function dateFields(parent,kind,from,to,required){
+   const start=field(parent,'Inicio '+kind,'date',{value:from,required,lang:'es-PE'});
+   const duration=field(parent,'Duración en días '+kind,'number',{min:1,max:36500,step:1});
+   const end=field(parent,'Fin '+kind,'date',{value:to,min:from,required,lang:'es-PE'});
+   end.title='Último día vigente, hasta las 23:59:59 (hora de Perú)';
+   const inferDays=()=>{
+    const days=start.value&&end.value?(Date.parse(end.value)-Date.parse(start.value))/dayMs+1:NaN;
+    duration.value=days>0?String(days):'';
+   };
+   const calculateEnd=()=>{
+    end.min=start.value;
+    start.required=required||!!duration.value;
+    const days=duration.valueAsNumber;
+    if(!start.value||!Number.isInteger(days)||days<1||days>36500)return;
+    const date=new Date(Date.parse(start.value)+(days-1)*dayMs);
+    end.value=date.toISOString().slice(0,10);
+   };
+   start.addEventListener('input',calculateEnd);
+   duration.addEventListener('input',calculateEnd);
+   end.addEventListener('input',()=>{inferDays();start.required=required||!!duration.value;});
+   inferDays();
+   return {start,end};
+  }
+  function makeProfile(profile,available,service){
+   const group=make('fieldset','cc431-profile');
+   group.dataset.profileId=profile.profile_id||crypto.randomUUID();
+   const legend=make('legend','','');
+   group.append(legend);
+   const name=field(group,'Cliente o nombre del perfil','text',{value:profile.name||'',required:true,maxLength:120});
+   const slot=field(group,'Número de perfil','number',{value:profile.slot??available,min:1,max:10000,step:1,required:true});
+   const updateLegend=()=>{legend.textContent='Perfil '+(slot.value||'');};
+   slot.addEventListener('input',updateLegend);updateLegend();
+   field(group,'Celular del cliente','tel',{value:profile.phone||'',placeholder:'+51 999 999 999',maxLength:24,autocomplete:'tel'});
+   secretField(field(group,'PIN del perfil','password',{inputMode:'numeric',pattern:'[0-9]{4,8}',maxLength:8,autocomplete:'new-password',
+    placeholder:profile.has_pin?'Ya guardado · escribe para cambiarlo':'Opcional · 4 a 8 dígitos'}),'PIN');
+   const amount=field(group,'Importe del perfil (S/)','number',{value:profile.amount_pen??'',min:0,max:1000000,step:.01});
+   amount.classList.add('cc440-amount');
+   const paid=field(group,'Pago recibido','checkbox',{checked:!!profile.paid});
+   const paymentState=()=>{amount.required=paid.checked;};
+   paid.addEventListener('change',paymentState);paymentState();
+   dateFields(group,'del perfil',profile.start||'',profile.end||'',false);
+   const connection=make('div','cc439-connection');
+   const [connectionDate='',connectionTime='']=(profile.connected_at||'').split('T');
+   field(connection,'Fecha de conexión','date',{value:connectionDate,lang:'es-PE'}).classList.add('cc439-connection-date');
+   field(connection,'Hora de conexión (24 h, Perú)','text',{value:connectionTime,placeholder:'HH:MM',maxLength:5,
+    pattern:'(?:[01][0-9]|2[0-3]):[0-5][0-9]'}).classList.add('cc439-connection-time');
+   group.append(connection);
+   connection.hidden=service.trim().toLowerCase()!=='chatgpt';
+   const [date,time]=connection.querySelectorAll('input');
+   date.disabled=connection.hidden;time.disabled=connection.hidden;
+   const syncConnection=()=>{date.required=!!time.value;time.required=!!date.value;};
+   connection.addEventListener('input',syncConnection);syncConnection();
+   return {group,name};
+  }
+  function edit(row,trigger){
    editor.replaceChildren();
    const form=make('form','cc166-form cc431-editor');
    const id=row?.id||crypto.randomUUID();
-   form.append(make('h3','',row?(focusPayment?'Registrar pago':selectedProfile?'Modificar perfil':'Modificar cuenta'):'Registrar cuenta'));
+   form.append(make('h3','',row?'Modificar cuenta':'Registrar cuenta'));
    const client=field(form,'Nombre o referencia de la cuenta','text',{value:row?.client||'',required:true,minLength:2,maxLength:120});
    const service=field(form,'Servicio','text',{value:row?.service||'',required:true,minLength:2,maxLength:100});
    const email=field(form,'Correo de la cuenta','email',{value:row?.account_email||'',maxLength:254,autocomplete:'off'});
@@ -2704,115 +2758,74 @@ function externalControl(page,target=null){
    picker('email',email,[],'Correo');
    const password=secretField(field(form,row?.has_password?'Cambiar contraseña del correo':'Contraseña del correo','password',{
     maxLength:512,autocomplete:'new-password',placeholder:row?.has_password?'Deja vacío para conservarla':'Opcional'}),'contraseña');
-   function dateFields(parent,kind,from,to,required){
-    const start=field(parent,'Inicio '+kind,'date',{value:from,required,lang:'es-PE'});
-    const duration=field(parent,'Duración en días '+kind,'number',{min:1,max:36500,step:1});
-    const end=field(parent,'Fin '+kind,'date',{value:to,min:from,required,lang:'es-PE'});
-    end.title='Último día vigente, hasta las 23:59:59 (hora de Perú)';
-    const inferDays=()=>{
-     const days=start.value&&end.value?(Date.parse(end.value)-Date.parse(start.value))/dayMs+1:NaN;
-     duration.value=days>0?String(days):'';
-    };
-    const calculateEnd=()=>{
-     end.min=start.value;
-     start.required=required||!!duration.value;
-     const days=duration.valueAsNumber;
-     if(!start.value||!Number.isInteger(days)||days<1||days>36500)return;
-     const date=new Date(Date.parse(start.value)+(days-1)*dayMs);
-     end.value=date.toISOString().slice(0,10);
-    };
-    start.addEventListener('input',calculateEnd);
-    duration.addEventListener('input',calculateEnd);
-    end.addEventListener('input',()=>{inferDays();start.required=required||!!duration.value;});
-    inferDays();
-    return {start,end};
-   }
    const {start,end:due}=dateFields(form,'de la cuenta',row?.starts_on||(!row?today:''),row?.expires_on||'',!row);
    due.required=true;
    const unlimited=field(form,'Cupos ilimitados','checkbox',{checked:row?row.capacity==null:false});
    const capacity=field(form,'Cupos de la cuenta','number',{value:row?.capacity??1,min:1,max:10000,required:true});
-   const expiry=make('p','cc166-note'),profileCount=make('p','cc433-badge');
-   profileCount.setAttribute('role','status');
-   const profileList=make('div','cc431-profiles');
+   const expiry=make('p','cc166-note');
    function sync(){
     capacity.disabled=unlimited.checked;
-    due.min=start.value;
     showRemaining(expiry,due.value,start.value);
-    const profiles=Array.from(profileList.children,profileFields);
-    const limit=unlimited.checked?null:Number(capacity.value);
-    const {reserved,free}=availability(profiles,limit);
-    profileCount.textContent='Ocupados: '+reserved+' · '+(free==null?'Cupos ilimitados':'Libres: '+free);
-    profileCount.dataset.tone=free===0?'amber':'green';
-    capacity.setCustomValidity(limit!==null&&reserved>limit?'Hay más perfiles vigentes o reservados que cupos.':'');
-    for(const connection of profileList.querySelectorAll('.cc439-connection')){
-     const [date,time]=connection.querySelectorAll('input');
-     connection.hidden=service.value.trim().toLowerCase()!=='chatgpt';
-     date.disabled=connection.hidden;time.disabled=connection.hidden;
-     date.required=!!time.value;time.required=!!date.value;
-    }
-   }
-   function addProfile(profile={}){
-    const group=make('fieldset','cc431-profile');
-    group.dataset.profileId=profile.profile_id||crypto.randomUUID();
-    const used=new Set(Array.from(profileList.children,entry=>profileFields(entry).slot));
-    let available=1;while(used.has(available))available+=1;
-    const legend=make('legend','','');
-    group.append(legend);
-    const name=field(group,'Cliente o nombre del perfil','text',{value:profile.name||'',required:true,maxLength:120});
-    const slot=field(group,'Número de perfil','number',{value:profile.slot??available,min:1,max:10000,step:1,required:true});
-    const updateLegend=()=>{legend.textContent='Perfil '+(slot.value||'');};
-    slot.addEventListener('input',updateLegend);updateLegend();
-    field(group,'Celular del cliente','tel',{value:profile.phone||'',placeholder:'+51 999 999 999',maxLength:24,autocomplete:'tel'});
-    secretField(field(group,'PIN del perfil','password',{inputMode:'numeric',pattern:'[0-9]{4,8}',maxLength:8,autocomplete:'new-password',
-     placeholder:profile.has_pin?'Ya guardado · escribe para cambiarlo':'Opcional · 4 a 8 dígitos'}),'PIN');
-    const amount=field(group,'Importe del perfil (S/)','number',{value:profile.amount_pen??'',min:0,max:1000000,step:.01});
-    amount.classList.add('cc440-amount');
-    const paid=field(group,'Pago recibido','checkbox',{checked:!!profile.paid});
-    const paymentState=()=>{amount.required=paid.checked;};
-    paid.addEventListener('change',paymentState);paymentState();
-    dateFields(group,'del perfil',profile.start||'',profile.end||'',false);
-    const connection=make('div','cc439-connection');
-    const [connectionDate='',connectionTime='']=(profile.connected_at||'').split('T');
-    field(connection,'Fecha de conexión','date',{value:connectionDate,lang:'es-PE'}).classList.add('cc439-connection-date');
-    field(connection,'Hora de conexión (24 h, Perú)','text',{value:connectionTime,placeholder:'HH:MM',maxLength:5,
-     pattern:'(?:[01][0-9]|2[0-3]):[0-5][0-9]'}).classList.add('cc439-connection-time');
-    group.append(connection);
-    if(!profile.name)group.append(button('Quitar perfil',()=>{group.remove();sync();},'cc166-secondary'));
-    profileList.append(group);sync();
-    return name;
    }
    service.addEventListener('change',()=>{
+    if(row)return;
     const selected=service.value.trim().toLowerCase();
     if(selected==='netflix'){unlimited.checked=false;capacity.value=5;}
     if(selected==='chatgpt')unlimited.checked=true;
     sync();
    });
    form.addEventListener('input',sync);
-   form.append(make('p','cc166-note','Hora de Perú. El inicio cuenta desde las 00:00:00 y el último día termina a las 23:59:59.'),
-    expiry,make('h3','','Perfiles y cupos'),profileCount,profileList,
-    button('Agregar perfil',()=>addProfile().focus(),'cc166-secondary'));
-   let target=client;
-   for(const profile of row?.profiles||[]){
-    const input=addProfile(profile);
-    if(profile===selectedProfile)target=focusPayment?input.closest('fieldset').querySelector('.cc440-amount'):input;
-   }
-   if(addNew)target=addProfile();
-   sync();
+   form.append(expiry);sync();
    const save=make('button','cc166-primary','Guardar');save.type='submit';
    const cancel=button('Cancelar',()=>{editor.replaceChildren();trigger?.focus();},'cc166-secondary');
    const feedback=make('p','cc166-note');feedback.setAttribute('role','status');
    form.append(save,cancel,feedback);editor.append(form);
-   target.focus();
+   client.focus();
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
-    const profiles=Array.from(profileList.children,profileFields);
     save.disabled=true;cancel.disabled=true;
     try{
-     await api('rpc/cc437_external_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
+     await api('rpc/cc441_external_account_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
       p_new:!row,p_email:email.value.trim()||null,p_start:start.value||null,p_capacity:unlimited.checked?null:Number(capacity.value),
-      p_profiles:profiles,p_description:description.value,p_yape:yape.value.trim()||null,p_password:password.value||null});
-     if(current())await refresh();
+      p_description:description.value,p_yape:yape.value.trim()||null,p_password:password.value||null});
+     if(current())await refresh(id);
     }catch(e){if(current())feedback.textContent=String(e.message||e);}
+    finally{save.disabled=false;cancel.disabled=false;}
+   });
+  }
+  function profileDialog(row,trigger,profile=null,paymentOnly=false){
+   const modal=make('dialog','cc441-profile-dialog');
+   modal.setAttribute('aria-label',paymentOnly?'Registrar pago':profile?'Modificar perfil':'Agregar perfil');
+   const form=make('form','cc166-form cc431-editor');
+   form.append(make('h3','',modal.getAttribute('aria-label')));
+   const slots=new Set(row.profiles.map((entry,index)=>entry.slot??index+1));
+   let available=1;while(slots.has(available))available+=1;
+   let fields,focus;
+   if(paymentOnly){
+    form.append(make('p','cc166-note',profile.name));
+    const amount=field(form,'Importe del perfil (S/)','number',{value:profile.amount_pen??'',min:0,max:1000000,step:.01,required:true});
+    const paid=field(form,'Pago recibido','checkbox',{checked:true});
+    fields=()=>({amount_pen:amount.valueAsNumber,paid:paid.checked});focus=amount;
+   }else{
+    const {group,name}=makeProfile(profile||{},available,row.service);
+    form.append(group);
+    fields=()=>profileFields(group);focus=name;
+   }
+   const save=make('button','cc166-primary','Guardar');save.type='submit';
+   const cancel=button('Cancelar',()=>modal.close(),'cc166-secondary');
+   const status=make('p','cc166-note');status.setAttribute('role','status');
+   form.append(save,cancel,status);modal.append(form);body.append(modal);
+   modal.addEventListener('close',()=>{modal.remove();trigger.focus();});
+   modal.addEventListener('cancel',e=>{if(save.disabled)e.preventDefault();});
+   modal.showModal();focus.focus();
+   form.addEventListener('submit',async e=>{
+    e.preventDefault();if(!current()||save.disabled)return;
+    save.disabled=true;cancel.disabled=true;
+    try{
+     await api('rpc/cc441_external_profile_save','POST',{p_account:row.id,p_index:profile?row.profiles.indexOf(profile):null,
+      p_expected:profile,p_profile:fields(),p_payment_only:paymentOnly});
+     if(current()){modal.close();await refresh(row.id);}
+    }catch(e){if(current())status.textContent=String(e.message||e);}
     finally{save.disabled=false;cancel.disabled=false;}
    });
   }
@@ -3052,11 +3065,11 @@ function externalControl(page,target=null){
      eye(reveal);line.append(reveal,value);
     }
     if(access.active){
-     const modify=button('Modificar',()=>edit(row,modify,profile),'cc166-secondary');
+     const modify=button('Modificar',()=>profileDialog(row,modify,profile),'cc166-secondary');
      modify.setAttribute('aria-label','Modificar perfil: '+profile.name);
      line.append(modify);
      if(!profile.paid){
-      const payment=button('Registrar pago',()=>edit(row,payment,profile,false,true),'cc166-secondary');
+      const payment=button('Registrar pago',()=>profileDialog(row,payment,profile,true),'cc166-secondary');
       payment.setAttribute('aria-label','Registrar pago: '+profile.name);line.append(payment);
      }
      if(days>=0){
@@ -3073,10 +3086,10 @@ function externalControl(page,target=null){
    if(!profiles.length)detail.append(make('p','cc166-note','Aún no hay perfiles registrados.'));
    if(usable&&access.active&&(free==null||free>0)){
     const add=button(free==null?'Agregar perfil':(free===1?'1 cupo libre':free+' cupos libres')+' · Agregar perfil',
-     ()=>edit(row,add,null,true),'cc166-secondary');
+     ()=>profileDialog(row,add),'cc166-secondary');
     detail.append(add);
    }
-   if(['profiles-soon','profiles-today','profiles-unpaid'].includes(accountStatus))item.open=true;
+   if(row.id===reopenId||['profiles-soon','profiles-today','profiles-unpaid'].includes(accountStatus))item.open=true;
    const history=make('details','cc440-history');
    history.append(make('summary','','Historial de perfiles'));
    const entries=make('div','');history.append(entries);detail.append(history);
@@ -3157,7 +3170,7 @@ function externalControl(page,target=null){
   };
   midnightTimer=setTimeout(rollover,Math.max(1,midnight-Date.now()));
  }
- async function refresh(){
+ async function refresh(reopenId){
   clearTimeout(midnightTimer);clearTimeout(countdownTimer);
   const seq=++requestVersion;
   status.textContent='Consultando…';
@@ -3170,7 +3183,7 @@ function externalControl(page,target=null){
    if(!current()||seq!==requestVersion)return;
    if(!access||!Array.isArray(rows))throw Error('No se pudo verificar el acceso');
    body.replaceChildren();status.textContent='';
-   if(admin)adminTools(access);else {userTools(access,rows,Array.isArray(options)?options:[]);tickCountdown();refreshAtMidnight();}
+   if(admin)adminTools(access);else {userTools(access,rows,Array.isArray(options)?options:[],reopenId);tickCountdown();refreshAtMidnight();}
   }catch(e){if(seq===requestVersion)report(e);}
  }
  void refresh();

@@ -306,3 +306,6 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 .cc430-external .cc439-connection:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem}
 .cc430-external .cc440-history {margin-block:.75rem}
 .cc430-external .cc440-history summary {cursor:pointer;font-weight:700}
+#cc166-content .cc441-profile-dialog {box-sizing:border-box;width:min(36rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);padding:0;overflow:auto;background:var(--cc-bg,#172235);color:var(--cc-text,#eff5ff);border:1px solid #668cc7;border-radius:1rem}
+#cc166-content .cc441-profile-dialog::backdrop {background:#030a1bc2}
+#cc166-content .cc441-profile-dialog .cc431-editor {margin:0;border:0;border-radius:0;padding:1rem}
