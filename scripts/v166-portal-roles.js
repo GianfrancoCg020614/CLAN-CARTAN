@@ -2511,7 +2511,9 @@ function externalControl(page,target=null){
  page.append(container);
  const uid=user,jwt=token;
  const current=()=>container.isConnected&&session()?.userId===uid&&session()?.jwt===jwt;
- let offset=0,requestVersion=0,query='',accountStatus='all';
+ let offset=0,requestVersion=0,query='',accountStatus='all',midnightTimer,countdownTimer;
+ const dayMs=86400000;
+ const limaDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'});
  if(!admin){
   const searchForm=make('form','cc166-form cc431-search');
   const search=make('input','');search.type='search';search.maxLength=120;
@@ -2586,13 +2588,21 @@ function externalControl(page,target=null){
   }
   const editor=make('div','');
   const services=['YouTube','ChatGPT','Netflix','Disney+','Prime Video','HBO Max','Spotify','Google One','Canva','Crunchyroll','CapCut'];
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  const dayLabel=date=>{
+  const today=limaDate.format(new Date());
+  const dayLabel=(date,start)=>{
    if(!date)return 'Sin fecha de fin';
-   const days=Math.round((Date.parse(date)-Date.parse(today))/86400000);
-   if(!days)return 'Vence hoy';
-   return days<0?'Venció hace '+Math.abs(days)+' días':days+' días restantes';
+   if(start&&start>today)return 'Por iniciar';
+   const days=(Date.parse(date)-Date.parse(today))/dayMs;
+   if(days<0)return 'Vencido · 0 días restantes';
+   if(days===0)return countdownLabel(date);
+   return (days+1)+' días restantes';
   };
+  function showRemaining(node,date,start){
+   node.textContent=dayLabel(date,start);
+   if(date===today&&(!start||start<=today))node.dataset.cc435Countdown=date;
+   else delete node.dataset.cc435Countdown;
+   return node;
+  }
   function availability(profiles,capacity){
    const reserved=profiles.filter(profile=>!profile.end||profile.end>=today).length;
    return {reserved,free:capacity==null?null:Math.max(0,capacity-reserved)};
@@ -2662,8 +2672,9 @@ function externalControl(page,target=null){
     const start=field(parent,'Inicio '+kind,'date',{value:from,required});
     const duration=field(parent,'Duración en días '+kind,'number',{min:1,max:36500,step:1});
     const end=field(parent,'Fin '+kind,'date',{value:to,min:from,required});
+    end.title='Último día vigente, hasta las 23:59:59 (hora de Perú)';
     const inferDays=()=>{
-     const days=(Date.parse(end.value)-Date.parse(start.value))/86400000;
+     const days=start.value&&end.value?(Date.parse(end.value)-Date.parse(start.value))/dayMs+1:NaN;
      duration.value=days>0?String(days):'';
     };
     const calculateEnd=()=>{
@@ -2671,7 +2682,7 @@ function externalControl(page,target=null){
      start.required=required||!!duration.value;
      const days=duration.valueAsNumber;
      if(!start.value||!Number.isInteger(days)||days<1||days>36500)return;
-     const date=new Date(Date.parse(start.value)+days*86400000);
+     const date=new Date(Date.parse(start.value)+(days-1)*dayMs);
      end.value=date.toISOString().slice(0,10);
     };
     start.addEventListener('input',calculateEnd);
@@ -2690,7 +2701,7 @@ function externalControl(page,target=null){
    function sync(){
     capacity.disabled=unlimited.checked;
     due.min=start.value;
-    expiry.textContent=dayLabel(due.value);
+    showRemaining(expiry,due.value,start.value);
     const profiles=Array.from(profileList.children,profileFields);
     const limit=unlimited.checked?null:Number(capacity.value);
     const {reserved,free}=availability(profiles,limit);
@@ -2714,7 +2725,8 @@ function externalControl(page,target=null){
     sync();
    });
    form.addEventListener('input',sync);
-   form.append(expiry,make('h3','','Perfiles y cupos'),profileCount,profileList,
+   form.append(make('p','cc166-note','Hora de Perú. El inicio cuenta desde las 00:00:00 y el último día termina a las 23:59:59.'),
+    expiry,make('h3','','Perfiles y cupos'),profileCount,profileList,
     button('Agregar perfil',()=>addProfile().focus(),'cc166-secondary'));
    let target=client;
    for(const profile of row?.profiles||[]){
@@ -2750,8 +2762,8 @@ function externalControl(page,target=null){
    const profiles=row.profiles||[];
    const days=Math.round((Date.parse(row.expires_on)-Date.parse(today))/86400000);
    item.append(make('strong','',row.service+' · '+row.client),
-    make('span','cc430-expiry'+(days<0?' cc430-overdue':days<=7?' cc431-soon':''),dayLabel(row.expires_on)),
-    make('p','cc166-note',[row.starts_on?'Desde '+row.starts_on:'','Hasta '+row.expires_on].filter(Boolean).join(' · ')));
+    showRemaining(make('span','cc430-expiry'+(days<0?' cc430-overdue':days<=7?' cc431-soon':'')),row.expires_on,row.starts_on),
+    make('p','cc166-note',[row.starts_on?'Desde '+row.starts_on:'','Hasta '+row.expires_on+' 23:59:59 (Perú)'].filter(Boolean).join(' · ')));
    if(row.account_email)item.append(make('p','cc166-note',row.account_email));
    const futureAccount=row.starts_on&&row.starts_on>today;
    const usable=days>=0&&!futureAccount;
@@ -2780,7 +2792,8 @@ function externalControl(page,target=null){
     const [label,tone]=profileState(profile);
     const line=make('div','cc433-profile-line');
     line.append(make('strong','',profile.name),badge(label,tone));
-    if(profile.end)line.append(make('span','cc166-note',dayLabel(profile.end)+' · '+profile.end));
+    if(profile.end)line.append(showRemaining(make('span','cc166-note'),profile.end,profile.start),
+     make('span','cc166-note','Hasta '+profile.end+' 23:59:59'));
     if(access.active){
      const modify=button('Modificar',()=>edit(row,modify,profile),'cc166-secondary');
      modify.setAttribute('aria-label','Modificar perfil: '+profile.name);
@@ -2818,7 +2831,33 @@ function externalControl(page,target=null){
   if(offset)body.append(button('Anterior',()=>{offset-=20;void refresh();},'cc166-secondary'));
   if(rows.length>20)body.append(button('Siguiente',()=>{offset+=20;void refresh();},'cc166-secondary'));
  }
+ function countdownLabel(lastDay){
+  const cutoff=Date.parse(lastDay+'T00:00:00-05:00')+dayMs;
+  const seconds=Math.max(0,Math.ceil((cutoff-Date.now())/1000));
+  if(!seconds)return 'Vencido · 0 días restantes';
+  const units=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
+  return 'Vence en '+units.map(value=>String(value).padStart(2,'0')).join(':');
+ }
+ function tickCountdown(){
+  if(!current()||!container.getClientRects().length)return;
+  for(const node of body.querySelectorAll('[data-cc435-countdown]')){
+   node.textContent=countdownLabel(node.dataset.cc435Countdown);
+  }
+  countdownTimer=setTimeout(tickCountdown,1000-Date.now()%1000);
+ }
+ function refreshAtMidnight(){
+  const midnight=Date.parse(limaDate.format(new Date())+'T00:00:00-05:00')+dayMs;
+  const rollover=()=>{
+   if(!current())return;
+   if(body.querySelector('.cc431-editor')||!container.getClientRects().length){
+    midnightTimer=setTimeout(rollover,60000);return;
+   }
+   void refresh();
+  };
+  midnightTimer=setTimeout(rollover,Math.max(1,midnight-Date.now()));
+ }
  async function refresh(){
+  clearTimeout(midnightTimer);clearTimeout(countdownTimer);
   const seq=++requestVersion;
   status.textContent='Consultando…';
   try{
@@ -2830,7 +2869,7 @@ function externalControl(page,target=null){
    if(!current()||seq!==requestVersion)return;
    if(!access||!Array.isArray(rows))throw Error('No se pudo verificar el acceso');
    body.replaceChildren();status.textContent='';
-   if(admin)adminTools(access);else userTools(access,rows,Array.isArray(options)?options:[]);
+   if(admin)adminTools(access);else {userTools(access,rows,Array.isArray(options)?options:[]);tickCountdown();refreshAtMidnight();}
   }catch(e){if(seq===requestVersion)report(e);}
  }
  void refresh();
