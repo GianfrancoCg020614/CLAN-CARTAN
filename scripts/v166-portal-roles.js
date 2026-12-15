@@ -1655,9 +1655,16 @@ function orders(page){
   summary.append(make('strong','',o.title));
   summary.append(make('small','','Pedido: '+(o.order_code||o.id)+' · '+orderStatusName(o.status)));
   row.append(summary,make('strong','',price(o.price_pen)));
-  if(o.order_code)row.append(addPanelIcon(button('Ver acceso',()=>window.cc318OpenCode(o.order_code),'cc166-primary'),'key'));
-  row.append(addPanelIcon(button('Soporte',()=>window.cc398Support?.open(o.id),'cc166-secondary'),'chat'));
-  row.append(button('Notificar vendedor',()=>notifySeller({...o,order_id:o.id}),'cc166-secondary'));
+  const access=o.order_code?addPanelIcon(button('Ver acceso',()=>window.cc318OpenCode(o.order_code),'cc166-secondary'),'key'):null;
+  const support=addPanelIcon(button('Soporte',()=>window.cc398Support?.open(o.id),'cc166-secondary'),'chat');
+  const notify=button('Notificar vendedor',()=>notifySeller({...o,order_id:o.id}),'cc166-secondary');
+  const primary=o.status==='PAID_AWAITING_DELIVERY'?notify:o.status==='FULFILLED'&&access?access:support;
+  primary.classList.remove('cc166-secondary');primary.classList.add('cc166-primary');
+  row.append(primary);
+  const more=make('details','cc446-disclosure cc446-order-more');
+  const options=make('div','cc446-actions');
+  options.append(...[access,support,notify].filter(action=>action&&action!==primary));
+  more.append(make('summary','','Más acciones'),options);row.append(more);
   page.append(row);
  }
 }
@@ -2165,10 +2172,12 @@ function adminAccountRow(person){
    external.addEventListener('toggle',()=>{if(external.open&&!external.querySelector('.cc166-card'))externalControl(external,person.user_id);});
    actions.append(external);
   }
+  const funds=make('details','cc171-inline-details cc446-disclosure');
+  funds.append(make('summary','','Recargas y bonos'));
   const quick=make('div','cc181-user-actions');
   quick.append(button('Otorgar recarga',()=>openAdminGrantRecharge(person),'cc166-secondary cc171-small'));
   quick.append(button('Otorgar bono',()=>openAdminGrantBonus(person),'cc166-secondary cc171-small'));
-  actions.append(quick);
+  funds.append(quick);actions.append(funds);
   if(person.user_id&&window.cc409Courtesy){
    const courtesy=make('details','cc171-inline-details');
    courtesy.append(make('summary','','Cortesía por negocio'));

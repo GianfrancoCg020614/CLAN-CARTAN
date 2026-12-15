@@ -31,7 +31,11 @@ with sync_playwright() as p:
    elif n=='rpc/mc_ensure_account':value=[{'user_id':'fixture-user','subscription_until':'2099-12-31','currency':'PEN','bonus_pen':0}]
    elif n=='rpc/mc373_workspace':value={'rows':[],'summary':[],'total':0,'cart_count':0,'selected':None}
    elif n=='rpc/ma_ensure_account':value=[{'active':True,'role':'RESELLER','subscription_until':'2099-12-31','currency':'PEN'}]
-   elif n=='rpc/ma388_summary':value={'currencies':[],'units':0,'occupied':0,'available':0,'tenants':0,'leases':0,'ending':[]}
+   elif n=='ma_properties':value=[{'id':1,'name':'Inmueble sintético'}]
+   elif n=='ma_units':value=[{'id':1,'property_id':1,'serial':1,'kind':'HABITACION','alias':'Cuarto sintético','currency':'PEN','monthly_rate':300}]
+   elif n=='ma_tenants':value=[{'id':'fixture-tenant','full_name':'Inquilino sintético','document_number':'00000000'}]
+   elif n=='ma_leases':value=[{'id':'fixture-lease','unit_id':1,'tenant_id':'fixture-tenant','state':'ACTIVE','mode':'MONTH','currency':'PEN','start_on':'2026-01-01','next_due_on':'2099-01-01'}]
+   elif n=='rpc/ma388_summary':value={'currencies':[],'units':1,'occupied':1,'available':0,'tenants':1,'leases':[{'id':'fixture-lease','balance':300}],'summary':[],'ending':[]}
    elif n in ['rpc/cy372_context','rpc/cy372_set_timezone']:value={'configured':True,'timezone':'UTC','local_date':today,'verified_at':datetime.now(timezone.utc).isoformat()}
    elif n=='rpc/cy371_access':value={'allowed':True,'admin':False,'expires_at':'2099-12-31'}
    elif n in ['rpc/cy371_dashboard','rpc/cy372_dashboard']:value={'portfolios':[],'currencies':[],'clients':0,'active':0,'today':0,'tomorrow':0,'late':0,'soon':0,'paid':0,'attention':0,'local_date':today,'timezone':'UTC','verified_at':datetime.now(timezone.utc).isoformat()}
@@ -90,13 +94,13 @@ with sync_playwright() as p:
     expect(page.get_by_role('link',name='Abrir WhatsApp')).to_have_attribute('href',re.compile(r'^https://wa.me/51900000000'))
     if width==390: page.screenshot(path=str(V411/'sumilla-v418.png'),animations='disabled')
     page.keyboard.press('Escape')
-    page.get_by_role('button',name='Acciones',exact=True).click()
+    expect(page.get_by_role('button',name='Ampliar 1 mes o más',exact=True)).to_have_count(0)
+    page.locator('dialog[open] .cc446-disclosure > summary',has_text='Más acciones').click()
     page.get_by_role('button',name='Ampliar 1 mes o más',exact=True).click()
     expect(page.get_by_label('Meses adicionales (1–12)')).to_have_value('1')
     page.get_by_label('Meses adicionales (1–12)').fill('2')
     expect(page.locator('.cy411-preview')).to_contain_text('31 mar. 2096')
     expect(page.locator('.cy411-preview')).to_contain_text('1 → 3 meses')
-    page.keyboard.press('Escape')
     page.keyboard.press('Escape')
     page.get_by_role('button',name='Corregir préstamo',exact=True).click()
     expect(page.get_by_label('Fecha de inicio',exact=True)).to_be_disabled()
@@ -113,6 +117,7 @@ with sync_playwright() as p:
     fixture_loan_paid[0]=False
     page.locator('#cy371search').fill('Prueba ficha editable')
     page.locator('#cy371results button').first.click()
+    page.locator('dialog[open] .cc446-disclosure > summary',has_text='Más acciones').click()
     page.get_by_role('button',name='Corregir préstamo',exact=True).click()
     page.get_by_label('Fecha de inicio',exact=True).fill('2096-01-31')
     expect(page.get_by_label('Vencimiento final',exact=True)).to_have_value('2096-02-29')
@@ -178,6 +183,15 @@ with sync_playwright() as p:
     previous.click()
     expect(previous).to_be_hidden()
    else:
+    page.locator('[data-ma-action=room]').first.click()
+    room=page.locator('#ma1612dialog')
+    expect(room.get_by_role('button',name='Registrar pago',exact=True)).to_be_visible()
+    expect(room.get_by_role('button',name='Luz y agua',exact=True)).to_have_count(0)
+    if width==390:page.screenshot(path=str(V411/'alquiler-acciones-v446.png'),animations='disabled')
+    room.get_by_role('button',name='Registrar pago',exact=True).click()
+    expect(page.locator('#ma3dialog [name=amount]')).to_be_visible()
+    page.locator('#ma3dialog [data-ma3-action=dismiss]').click()
+    room.locator('[data-ma-action=close]').click()
     for area in ('inquilinos','contratos'):
      if width<=850:page.locator('.ma1611-head [data-ma388-menu]').click()
      page.locator(f'[data-area={area}]').click()
@@ -231,6 +245,8 @@ with sync_playwright() as p:
   assert page.locator('.sb389-exit').is_visible()
   expect(page.get_by_role('button',name='Ver acceso',exact=True)).to_be_visible()
   if width==390:page.screenshot(path=str(V411/'pedidos-v419.png'),animations='disabled')
+  expect(page.locator('.cc167-order-row').get_by_role('button',name='Soporte',exact=True)).to_have_count(0)
+  page.locator('.cc167-order-row .cc446-order-more > summary').click()
   page.locator('.cc167-order-row').get_by_role('button',name='Soporte',exact=True).click()
   expect(page.get_by_label('Seleccionar mi compra')).to_have_value('fixture-order')
   expect(page.get_by_label('Producto del pedido')).to_have_value('fixture-order')

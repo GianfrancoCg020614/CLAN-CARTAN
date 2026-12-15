@@ -200,12 +200,15 @@ function roomCard(id){
   esc(l.start_on)+' → '+esc(l.end_on||l.next_due_on)+' · '+(l.state==='ACTIVE'?'Activo':'Finalizado')+'</small></div>'+
   '<div class="ma1612-actions">'+actionButton('room-history','Movimientos','data-lease="'+esc(l.id)+'"')+
   (l.state==='ACTIVE'?'':actionButton('occupants','Ocupantes','data-lease="'+esc(l.id)+'"'))+'</div></article>').join('');
- dialog(ucode(u)+' · '+u.alias,'<div class="ma427-room">'+details+'<div class="ma1612-actions">'+
-  actionButton('edit-unit','Editar ficha','data-unit="'+u.id+'"')+
-  actionButton('unit-revisions','Historial de cambios','data-unit="'+u.id+'"')+
-  (active?actionButton('occupants','Ocupantes','data-lease="'+esc(active.id)+'"')+actionButton('services','Luz y agua','data-lease="'+esc(active.id)+'"')+
-   actionButton('room-notice','Aviso de pago','data-unit="'+u.id+'"'):'')+
-  '</div><h4>Historial del cuarto</h4><div class="ma1612-list">'+(rows||'<p>Aún no hay contratos registrados.</p>')+'</div></div>');
+ const edit=actionButton('edit-unit','Editar ficha','data-unit="'+u.id+'"');
+ const payment=active?actionButton('room-payment','Registrar pago','data-lease="'+esc(active.id)+'"'):'';
+ const notice=active?actionButton('room-notice','Aviso de pago','data-unit="'+u.id+'"'):'';
+ dialog(ucode(u)+' · '+u.alias,'<div class="ma427-room">'+details+'<div class="ma1612-actions">'+(active?payment+notice:edit)+'</div>'+
+  '<details class="cc446-disclosure"><summary>Más acciones</summary><div class="ma1612-actions">'+
+  (active?edit+actionButton('occupants','Ocupantes','data-lease="'+esc(active.id)+'"')+actionButton('services','Luz y agua','data-lease="'+esc(active.id)+'"'):'')+
+  actionButton('unit-revisions','Historial de cambios','data-unit="'+u.id+'"')+'</div></details>'+
+  '<details class="cc446-disclosure"><summary>Historial del cuarto ('+history.length+')</summary><div class="ma1612-list">'+
+  (rows||'<p>Aún no hay contratos registrados.</p>')+'</div></details></div>');
 }
 const vehicles={MOTO:'Moto lineal',MOTOCAR:'Motocar / mototaxi',AUTO:'Auto',CAMIONETA:'Camioneta',OTRO:'Otro'};
 function unitRevisions(id){
@@ -310,6 +313,7 @@ async function onClick(e){const b=e.target.closest('[data-ma-action]');if(!b)ret
  if(act==='room'){roomCard(b.dataset.unit);return;}
  if(act==='occupants'){occupants(b.dataset.lease);return;}
  if(act==='unit-revisions'){unitRevisions(b.dataset.unit);return;}
+ if(act==='room-payment'){window.ma1613OpenPayment?.(b.dataset.lease,{account,leases,units,tenants,properties,sessionId:uid});return;}
  if(act==='room-history'){window.ma1613OpenHistory?.(b.dataset.lease,{account,leases,units,tenants,properties,sessionId:uid});return;}
  if(act==='room-notice'){
   $('ma1612dialog')?.remove();

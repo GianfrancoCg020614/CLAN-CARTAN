@@ -23,10 +23,14 @@ export function usabilityFixture(kind='cochera'){
  input(search,'C-001');checks.code=rows().length===1&&rows()[0].querySelector('td strong').textContent==='José';
  input(search,'');const state=q('#mc158state');state.value='RETIRED';state.dispatchEvent(new Event('change',{bubbles:true}));checks.stateFilter=rows().length===1&&rows()[0].querySelector('td strong').textContent==='Ana';
  mc158Close();await mc158Open();await wait(40);checks.filterPersists=q('#mc158state').value==='RETIRED'&&rows().length===1;
- rows()[0].querySelector('[data-action="select-cart"]').click();const pay=q('[data-action=payment]');checks.noDebtDisabled=pay.disabled;pay.dispatchEvent(new MouseEvent('click',{bubbles:true}));checks.noDebtGuard=!q('#mc158pay');q('#mc158dialog')?.querySelector('[data-action=close-dialog]')?.click();
+ const retired=rows()[0].querySelector('[data-action="select-cart"]');
+ retired.click();checks.noDebtActionHidden=!q('#mc158dialog [data-action=payment]');
+ const pay=document.createElement('button');pay.dataset.action='payment';pay.dataset.cart=retired.dataset.cart;
+ q('#mc158dialog').append(pay);pay.click();pay.remove();checks.noDebtGuard=!q('#mc158pay');
+ q('#mc158dialog')?.querySelector('[data-action=close-dialog]')?.click();
  input(q('#mc158search'),'inexistente');checks.empty=q('.mc158empty')?.textContent.includes('coincidan')&&rows().length===0;input(q('#mc158search'),'');
  q('#mc158state').value='ALL';q('#mc158state').dispatchEvent(new Event('change',{bubbles:true}));await wait(60);rows()[0].querySelector('[data-action="select-cart"]').click();checks.detailsFollowSelection=q('.mc158detail-head h3').textContent==='José';
- window.open=url=>{window.__wa=url;return null;};q('.mc158detail-actions [data-action=whatsapp]').click();checks.whatsapp=__wa.startsWith('https://wa.me/51987654321?')&&q('#mc158notice a')?.href===__wa;
+ window.open=url=>{window.__wa=url;return null;};q('.mc395-more summary').click();q('.mc158detail-actions [data-action=whatsapp]').click();checks.whatsapp=__wa.startsWith('https://wa.me/51987654321?')&&q('#mc158notice a')?.href===__wa;
  q('.mc158detail-actions [data-action=sale]').click();const sale=q('#mc158sale');sale.requestSubmit();sale.requestSubmit();await wait(10);checks.preventDouble=calls===1&&sale.getAttribute('aria-busy')==='true'&&sale.querySelector('[type=submit]').disabled;changeResolve();await wait(50);
  q('[data-action=new]').click();await wait(20);const form=q('#mc158new');for(const [k,v] of Object.entries({ownerDoc:'11111111',ownerName:'Propietario ficticio',business:'Frutas',rate:'4'}))form.elements.namedItem(k).value=v;form.requestSubmit();await wait(10);checks.saving=form.getAttribute('aria-busy')==='true'&&form.querySelector('[type=submit]').disabled;
  q('[data-action=close-dialog]').click();q('[data-action=new]').click();await wait(20);const fresh=q('#mc158new');input(fresh.elements.namedItem('alias'),'Nuevo borrador');saveResolve();await wait(60);checks.newDraftPreserved=q('#mc158new')===fresh&&fresh.elements.namedItem('alias').value==='Nuevo borrador';mc158Close();

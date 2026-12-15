@@ -351,3 +351,10 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 .cc430-external .cc445-actions[open] {flex:0 0 100%}
 .cc430-external .cc445-actions summary {width:fit-content;cursor:pointer;padding:.55rem .65rem;border-radius:.55rem}
 .cc430-external .cc445-actions-list {display:flex;gap:.45rem;flex-wrap:wrap;align-items:center;padding:.3rem}
+.cc446-disclosure {min-width:0;margin-block:.55rem}
+.cc446-disclosure > summary {width:fit-content;cursor:pointer;font-weight:650;padding:.45rem 0}
+.cc446-disclosure[open] > summary {margin-bottom:.4rem}
+#mc158dialog .mc395-primary-actions.cc446-single {grid-template-columns:1fr}
+.ma427-room button[data-ma-action=room-payment] {background:#164a80!important;color:#f1f7ff!important;border-color:#83b7f6}
+#cc166-panel .cc446-order-more {grid-column:1/-1}
+#cc166-panel .cc446-actions {display:flex;flex-wrap:wrap;gap:.45rem}
