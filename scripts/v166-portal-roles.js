@@ -2511,13 +2511,18 @@ function externalControl(page,target=null){
  page.append(container);
  const uid=user,jwt=token;
  const current=()=>container.isConnected&&session()?.userId===uid&&session()?.jwt===jwt;
- let offset=0,requestVersion=0,query='';
+ let offset=0,requestVersion=0,query='',accountStatus='all';
  if(!admin){
   const searchForm=make('form','cc166-form cc431-search');
   const search=make('input','');search.type='search';search.maxLength=120;
   search.placeholder='Buscar por servicio, correo o perfil';search.setAttribute('aria-label',search.placeholder);
   const submit=make('button','cc166-secondary','Buscar');submit.type='submit';
-  searchForm.append(search,submit);container.insertBefore(searchForm,body);
+  const filter=make('select','');filter.setAttribute('aria-label','Estado de la cuenta');
+  for(const [value,label] of [['all','Todas'],['active','Activas'],['soon','Por vencer'],['expired','Vencidas'],['planned','Por iniciar']]){
+   const option=make('option','',label);option.value=value;filter.append(option);
+  }
+  filter.addEventListener('change',()=>{accountStatus=filter.value;offset=0;void refresh();});
+  searchForm.append(search,filter,submit);container.insertBefore(searchForm,body);
   searchForm.addEventListener('submit',e=>{e.preventDefault();query=search.value.trim();offset=0;void refresh();});
   search.addEventListener('search',()=>{if(!search.value&&query){query='';offset=0;void refresh();}});
  }
@@ -2557,7 +2562,7 @@ function externalControl(page,target=null){
   form.addEventListener('submit',e=>{e.preventDefault();grant.click();});
   body.append(form);
  }
- function userTools(access,rows){
+ function userTools(access,rows,options){
   const paid=future(access.paid_until),courtesy=future(access.global_until)||future(access.courtesy_until);
   const tiles=make('div','cc430-tiles');
   tiles.append(metric('Vigencia',access.active_until?safeDate(access.active_until):'Sin activar',access.active?'green':'amber'),
@@ -2595,14 +2600,73 @@ function externalControl(page,target=null){
    form.append(make('h3','',row?'Editar cuenta':'Registrar cuenta'));
    const client=field(form,'Nombre o referencia de la cuenta','text',{value:row?.client||'',required:true,minLength:2,maxLength:120});
    const service=field(form,'Servicio','text',{value:row?.service||'',required:true,minLength:2,maxLength:100});
-   const suggestions=make('datalist','');suggestions.id='cc431-services';service.setAttribute('list',suggestions.id);
-   for(const name of services){const option=make('option','');option.value=name;suggestions.append(option);}
-   form.append(suggestions);
    const email=field(form,'Correo de la cuenta','email',{value:row?.account_email||'',maxLength:254,autocomplete:'off'});
+   function picker(kind,input,defaults,label){
+    const values=new Set(defaults);
+    for(const option of options.filter(option=>option.kind===kind)){
+     if(option.visible)values.add(option.value);else values.delete(option.value);
+    }
+    const select=make('select','');select.setAttribute('aria-label',label);
+    const renderOptions=()=>{
+     select.replaceChildren();
+     const prompt=make('option','','Elegir '+label.toLowerCase());prompt.value='';select.append(prompt);
+     for(const value of [...values].sort((a,b)=>a.localeCompare(b,'es'))){
+      const option=make('option','',value);option.value=value;select.append(option);
+     }
+     select.value=values.has(input.value)?input.value:'';
+    };
+    select.addEventListener('change',()=>{if(select.value){input.value=select.value;input.dispatchEvent(new Event('change'));}});
+    input.addEventListener('input',renderOptions);
+    const controls=make('div','cc432-options');
+    const feedback=make('p','cc166-note');feedback.setAttribute('role','status');
+    const update=async visible=>{
+     const value=input.value.trim();
+     if(!value||!input.reportValidity())return;
+     controls.querySelectorAll('button').forEach(button=>{button.disabled=true;});
+     try{
+      await api('rpc/cc432_external_option','POST',{p_kind:kind,p_value:value,p_visible:visible});
+      if(!current())return;
+      const old=options.findIndex(option=>option.kind===kind&&option.value===value);
+      if(old>=0)options.splice(old,1);
+      options.push({kind,value,visible});
+      if(visible)values.add(value);
+      else {values.delete(value);input.value='';}
+      renderOptions();feedback.textContent=visible?'Opción guardada.':'Opción quitada de la lista.';
+     }catch(e){feedback.textContent=String(e.message||e);}
+     finally{controls.querySelectorAll('button').forEach(button=>{button.disabled=false;});}
+    };
+    controls.append(select,button('Agregar '+label.toLowerCase(),()=>void update(true),'cc166-secondary'),
+     button('Quitar '+label.toLowerCase(),()=>void update(false),'cc166-secondary'),feedback);
+    input.closest('label').after(controls);renderOptions();
+   }
+   picker('service',service,services,'Servicio');
+   picker('email',email,[],'Correo');
    const password=field(form,row?.has_password?'Cambiar contraseña del correo':'Contraseña del correo','password',{
     maxLength:512,autocomplete:'new-password',placeholder:row?.has_password?'Deja vacío para conservarla':'Opcional'});
-   const start=field(form,'Inicio de la cuenta','date',{value:row?.starts_on||(!row?today:''),required:!row});
-   const due=field(form,'Fin de la cuenta','date',{value:row?.expires_on||'',required:true});
+   function dateFields(parent,kind,from,to,required){
+    const start=field(parent,'Inicio '+kind,'date',{value:from,required});
+    const duration=field(parent,'Duración en días '+kind,'number',{min:1,max:36500,step:1});
+    const end=field(parent,'Fin '+kind,'date',{value:to,min:from,required});
+    const inferDays=()=>{
+     const days=(Date.parse(end.value)-Date.parse(start.value))/86400000;
+     duration.value=days>0?String(days):'';
+    };
+    const calculateEnd=()=>{
+     end.min=start.value;
+     start.required=required||!!duration.value;
+     const days=duration.valueAsNumber;
+     if(!start.value||!Number.isInteger(days)||days<1||days>36500)return;
+     const date=new Date(Date.parse(start.value)+days*86400000);
+     end.value=date.toISOString().slice(0,10);
+    };
+    start.addEventListener('input',calculateEnd);
+    duration.addEventListener('input',calculateEnd);
+    end.addEventListener('input',()=>{inferDays();start.required=required||!!duration.value;});
+    inferDays();
+    return {start,end};
+   }
+   const {start,end:due}=dateFields(form,'de la cuenta',row?.starts_on||(!row?today:''),row?.expires_on||'',!row);
+   due.required=true;
    const unlimited=field(form,'Cupos ilimitados','checkbox',{checked:row?row.capacity==null:false});
    const capacity=field(form,'Cupos de la cuenta','number',{value:row?.capacity??1,min:1,max:10000,required:true});
    const expiry=make('p','cc166-note'),profileCount=make('p','cc166-note');
@@ -2618,9 +2682,7 @@ function externalControl(page,target=null){
     const group=make('fieldset','cc431-profile');
     group.append(make('legend','','Perfil'));
     const name=field(group,'Cliente o nombre del perfil','text',{value:profile.name||'',required:true,maxLength:120});
-    const from=field(group,'Inicio del perfil','date',{value:profile.start||''});
-    const end=field(group,'Fin del perfil','date',{value:profile.end||'',min:from.value});
-    from.addEventListener('input',()=>{end.min=from.value;});
+    dateFields(group,'del perfil',profile.start||'',profile.end||'',false);
     group.append(button('Quitar perfil',()=>{group.remove();sync();},'cc166-secondary'));
     profileList.append(group);sync();
     return name;
@@ -2643,7 +2705,7 @@ function externalControl(page,target=null){
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
     const profiles=Array.from(profileList.children,group=>{
-     const [name,from,end]=group.querySelectorAll('input');
+     const [name,from,,end]=group.querySelectorAll('input');
      return {name:name.value.trim(),start:from.value||null,end:end.value||null};
     });
     save.disabled=true;cancel.disabled=true;
@@ -2692,7 +2754,7 @@ function externalControl(page,target=null){
    if(access.active)item.append(button('Editar',()=>edit(row),'cc166-secondary'));
    list.append(item);
   }
-  if(!rows.length)list.append(make('p','cc166-note',query?'No se encontraron cuentas.':'Aún no tienes cuentas registradas.'));
+  if(!rows.length)list.append(make('p','cc166-note',query||accountStatus!=='all'?'No se encontraron cuentas.':'Aún no tienes cuentas registradas.'));
   body.append(list);
   if(offset)body.append(button('Anterior',()=>{offset-=20;void refresh();},'cc166-secondary'));
   if(rows.length>20)body.append(button('Siguiente',()=>{offset+=20;void refresh();},'cc166-secondary'));
@@ -2701,14 +2763,15 @@ function externalControl(page,target=null){
   const seq=++requestVersion;
   status.textContent='Consultando…';
   try{
-   const [access,rows]=await Promise.all([
+   const [access,rows,options]=await Promise.all([
     api('rpc/cc430_external_status','POST',scope?{p_user:scope}:{}),
-    admin?Promise.resolve([]):api('rpc/cc431_external_list','POST',{p_offset:offset,p_query:query})
+    admin?[]:api('rpc/cc432_external_list','POST',{p_offset:offset,p_query:query,p_status:accountStatus}),
+    admin?[]:api('rpc/cc432_external_options','POST',{})
    ]);
    if(!current()||seq!==requestVersion)return;
    if(!access||!Array.isArray(rows))throw Error('No se pudo verificar el acceso');
    body.replaceChildren();status.textContent='';
-   if(admin)adminTools(access);else userTools(access,rows);
+   if(admin)adminTools(access);else userTools(access,rows,Array.isArray(options)?options:[]);
   }catch(e){if(seq===requestVersion)report(e);}
  }
  void refresh();
