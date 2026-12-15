@@ -2814,7 +2814,8 @@ function externalControl(page,target=null){
    const save=make('button','cc166-primary','Guardar');save.type='submit';
    const cancel=button('Cancelar',()=>modal.close(),'cc166-secondary');
    const status=make('p','cc166-note');status.setAttribute('role','status');
-   form.append(save,cancel,status);modal.append(form);body.append(modal);
+   const actions=make('div','cc441-dialog-actions');
+   actions.append(cancel,save);form.append(status,actions);modal.append(form);body.append(modal);
    modal.addEventListener('close',()=>{modal.remove();trigger.focus();});
    modal.addEventListener('cancel',e=>{if(save.disabled)e.preventDefault();});
    modal.showModal();focus.focus();

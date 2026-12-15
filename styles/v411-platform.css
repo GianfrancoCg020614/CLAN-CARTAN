@@ -306,6 +306,19 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 .cc430-external .cc439-connection:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem}
 .cc430-external .cc440-history {margin-block:.75rem}
 .cc430-external .cc440-history summary {cursor:pointer;font-weight:700}
-#cc166-content .cc441-profile-dialog {box-sizing:border-box;width:min(36rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);padding:0;overflow:auto;background:var(--cc-bg,#172235);color:var(--cc-text,#eff5ff);border:1px solid #668cc7;border-radius:1rem}
+#cc166-content .cc441-profile-dialog {box-sizing:border-box;width:min(39rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);padding:0;overflow:auto;background:#142237;color:#eff5ff;border:1px solid #668cc7;border-radius:1rem;color-scheme:dark}
 #cc166-content .cc441-profile-dialog::backdrop {background:#030a1bc2}
-#cc166-content .cc441-profile-dialog .cc431-editor {margin:0;border:0;border-radius:0;padding:1rem}
+#cc166-content .cc441-profile-dialog .cc431-editor {display:flex;flex-direction:column;gap:.8rem;margin:0;border:0;border-radius:0;padding:clamp(.85rem,3vw,1.3rem);background:none}
+#cc166-content .cc441-profile-dialog :is(h3,legend,label,.cc166-note) {color:#eff5ff!important;margin-block:0}
+#cc166-content .cc441-profile-dialog .cc431-profile {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:.75rem;gap:.7rem;background:#1b2c46;border-color:#607da8}
+#cc166-content .cc441-profile-dialog .cc431-profile > :is(label:first-of-type,.cc436-secret-field,.cc439-connection) {grid-column:1/-1}
+#cc166-content .cc441-profile-dialog input:not([type=checkbox]) {background:#101b2c!important;color:#eff5ff!important;border-color:#6e85a6}
+#cc166-content .cc441-profile-dialog input::placeholder {color:#b7c7dd!important}
+#cc166-content .cc441-profile-dialog label:has(input[type=checkbox]) {display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:.55rem}
+#cc166-content .cc441-profile-dialog input[type=checkbox] {width:1.1rem;height:1.1rem;min-height:0;min-width:0;margin:0}
+#cc166-content .cc441-profile-dialog .cc441-dialog-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.6rem}
+#cc166-content .cc441-profile-dialog .cc166-note:empty {display:none}
+@media(max-width:540px){
+ #cc166-content .cc441-profile-dialog .cc431-profile {grid-template-columns:minmax(0,1fr)}
+ #cc166-content .cc441-profile-dialog .cc441-dialog-actions > button {flex:1}
+}
