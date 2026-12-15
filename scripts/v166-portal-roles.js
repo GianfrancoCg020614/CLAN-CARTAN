@@ -2650,7 +2650,7 @@ function externalControl(page,target=null){
     amount_pen:amount.value===""?null:amount.valueAsNumber,paid:paid.checked,
     profile_id:group.dataset.profileId,start:from.value||null,end:end.value||null};
   };
-  function edit(row,trigger,selectedProfile=null,addNew=false){
+  function edit(row,trigger,selectedProfile=null,addNew=false,removedProfile=null){
    editor.replaceChildren();
    const form=make('form','cc166-form cc431-editor');
    const id=row?.id||crypto.randomUUID();
@@ -2792,6 +2792,7 @@ function externalControl(page,target=null){
     button('Agregar perfil',()=>addProfile().focus(),'cc166-secondary'));
    let target=client;
    for(const profile of row?.profiles||[]){
+    if(profile===removedProfile)continue;
     const input=addProfile(profile);
     if(profile===selectedProfile)target=input;
    }
@@ -2800,7 +2801,9 @@ function externalControl(page,target=null){
    const save=make('button','cc166-primary','Guardar');save.type='submit';
    const cancel=button('Cancelar',()=>{editor.replaceChildren();trigger?.focus();},'cc166-secondary');
    const feedback=make('p','cc166-note');feedback.setAttribute('role','status');
-   form.append(save,cancel,feedback);editor.append(form);target.focus();
+   if(removedProfile)form.append(make('p','cc166-note','Se quitará a '+removedProfile.name+' al guardar.'));
+   form.append(save,cancel,feedback);editor.append(form);
+   (removedProfile?save:target).focus();
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
     const profiles=Array.from(profileList.children,profileFields);
@@ -3016,6 +3019,10 @@ function externalControl(page,target=null){
      const modify=button('Modificar',()=>edit(row,modify,profile),'cc166-secondary');
      modify.setAttribute('aria-label','Modificar perfil: '+profile.name);
      line.append(modify);
+     if(tone==='red'){
+      const remove=button('Quitar de la cuenta',()=>edit(row,remove,null,false,profile),'cc166-secondary');
+      remove.setAttribute('aria-label','Quitar de la cuenta: '+profile.name);line.append(remove);
+     }
     }
     detail.append(line);
    }
