@@ -2858,18 +2858,45 @@ function externalControl(page,target=null){
       const service=row.service.toUpperCase();
       const header=[brand,'www.ClanCartan.com',''];
       const yapeLabel=row.renewal_yape?.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3');
-      const renewal=[...header,
-       profile.end&&profile.end<today?'🚨🍿 ¡TU SUSCRIPCIÓN DE '+service+' HA VENCIDO!':'🚨🍿 AVISO DE RENOVACIÓN DE '+service,
-       '',...(row.account_email?['📧 Cuenta: '+row.account_email]:[]),'👤 Perfil: '+slot,
-       ...(profile.end?['📌 Vencimiento: '+displayDate(profile.end)]:[]),'',
-       (service==='NETFLIX'?'🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DE TUS SERIES Y PELÍCULAS FAVORITAS?':'🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DEL SERVICIO?'),' ',
-       yapeLabel?'💳 Yapea al *LEMON* *'+yapeLabel+'* y envíanos la captura de tu pago para gestionar tu renovación.':
-        '💳 Escríbenos para coordinar el pago y gestionar tu renovación.','',
-       '📞 Si no respondemos tu mensaje, ¡tímbranos y te atenderemos enseguida!','','✅ ¡ESPERAMOS TU RENOVACIÓN!','',brand].join('\n');
+      function notification(){
+       const noticeDate=limaDate.format(new Date());
+       const toEnd=profile.end?(Date.parse(profile.end)-Date.parse(noticeDate))/dayMs:null;
+       const expired=toEnd!==null&&toEnd<0;
+       const beforeStart=!!profile.start&&profile.start>noticeDate;
+       const startsToday=profile.start===noticeDate;
+       const soon=toEnd!==null&&toEnd>=0&&toEnd<=7;
+       let title='ℹ️ INFORMACIÓN DE TU SUSCRIPCIÓN DE '+service;
+       let statusText=profile.end?'Tu perfil está vigente.':'Escríbenos si necesitas información sobre tu perfil.';
+       if(expired){
+        title='🚨🍿 ¡TU SUSCRIPCIÓN DE '+service+' HA VENCIDO!';
+        statusText='Tu servicio terminó el '+displayDate(profile.end)+' a las 23:59:59 (hora de Perú).';
+       }else if(beforeStart||startsToday){
+        title=beforeStart?'📅 PRÓXIMO INICIO DE TU SUSCRIPCIÓN DE '+service:'🎉 ¡TU SUSCRIPCIÓN DE '+service+' INICIA HOY!';
+        statusText='Tu servicio '+(beforeStart?'inicia':'ya inició')+' el '+displayDate(profile.start)+' a las 00:00 (hora de Perú).';
+       }else if(soon){
+        title=toEnd===0?'⏰ ¡TU SUSCRIPCIÓN DE '+service+' VENCE HOY!':'⏰ TU SUSCRIPCIÓN DE '+service+' ESTÁ POR VENCER';
+        statusText=toEnd===0?'Tu servicio vence hoy a las 23:59:59 (hora de Perú).':
+         'Tu servicio vence el '+displayDate(profile.end)+' a las 23:59:59 (hora de Perú).';
+       }
+       const renew=expired||(!startsToday&&!beforeStart&&soon);
+       const renewalPrompt=service==='NETFLIX'?
+        '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DE TUS SERIES Y PELÍCULAS FAVORITAS?':
+        '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DEL SERVICIO?';
+       const payment=yapeLabel?'💳 Yapea al *LEMON* *'+yapeLabel+'* y envíanos la captura de tu pago para gestionar tu renovación.':
+        '💳 Escríbenos para coordinar el pago y gestionar tu renovación.';
+       return [...header,title,'','Hola '+profile.name+',',statusText,'',
+        ...(row.account_email?['📧 Cuenta: '+row.account_email]:[]),'👤 Perfil: '+slot,
+        ...(profile.start?['📅 Inicio: '+displayDate(profile.start)]:[]),
+        ...(profile.end?['📌 Vencimiento: '+displayDate(profile.end)]:[]),'',
+        ...(renew?[renewalPrompt,'',payment,'','✅ ¡ESPERAMOS TU RENOVACIÓN!','']:[]),
+        '📞 Si no respondemos tu mensaje, ¡tímbranos y te atenderemos enseguida!','',brand].join('\n');
+      }
       const duration=profile.start&&profile.end?(Date.parse(profile.end)-Date.parse(profile.start))/dayMs+1:null;
       const linkTo=message=>'https://wa.me/'+number+'?text='+encodeURIComponent(message);
-      const warn=make('a','cc166-secondary cc436-whatsapp','Avisar renovación');
-      warn.href=linkTo(renewal);warn.target='_blank';warn.rel='noopener noreferrer';
+      const warn=make('a','cc166-secondary cc436-whatsapp','Notificar');
+      const updateNotice=()=>{warn.href=linkTo(notification());};
+      updateNotice();warn.addEventListener('click',updateNotice);
+      warn.target='_blank';warn.rel='noopener noreferrer';
       const accessDraft=make('details','cc437-message');
       accessDraft.append(make('summary','','Enviar datos de acceso'));
       const draft=make('textarea','');draft.rows=8;draft.setAttribute('aria-label','Mensaje de entrega de acceso');
