@@ -2858,18 +2858,45 @@ function externalControl(page,target=null){
       const service=row.service.toUpperCase();
       const header=[brand,'www.ClanCartan.com',''];
       const yapeLabel=row.renewal_yape?.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3');
-      const renewal=[...header,
-       profile.end&&profile.end<today?'🚨🍿 ¡TU SUSCRIPCIÓN DE '+service+' HA VENCIDO!':'🚨🍿 AVISO DE RENOVACIÓN DE '+service,
-       '',...(row.account_email?['📧 Cuenta: '+row.account_email]:[]),'👤 Perfil: '+slot,
-       ...(profile.end?['📌 Vencimiento: '+displayDate(profile.end)]:[]),'',
-       (service==='NETFLIX'?'🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DE TUS SERIES Y PELÍCULAS FAVORITAS?':'🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DEL SERVICIO?'),' ',
-       yapeLabel?'💳 Yapea al *LEMON* *'+yapeLabel+'* y envíanos la captura de tu pago para gestionar tu renovación.':
-        '💳 Escríbenos para coordinar el pago y gestionar tu renovación.','',
-       '📞 Si no respondemos tu mensaje, ¡tímbranos y te atenderemos enseguida!','','✅ ¡ESPERAMOS TU RENOVACIÓN!','',brand].join('\n');
+      function notification(){
+       const noticeDate=limaDate.format(new Date());
+       const toEnd=profile.end?(Date.parse(profile.end)-Date.parse(noticeDate))/dayMs:null;
+       const expired=toEnd!==null&&toEnd<0;
+       const beforeStart=!!profile.start&&profile.start>noticeDate;
+       const startsToday=profile.start===noticeDate;
+       const soon=toEnd!==null&&toEnd>=0&&toEnd<=7;
+       let title='ℹ️ INFORMACIÓN DE TU SUSCRIPCIÓN DE '+service;
+       let statusText=profile.end?'Tu perfil está vigente.':'Escríbenos si necesitas información sobre tu perfil.';
+       if(expired){
+        title='🚨🍿 ¡TU SUSCRIPCIÓN DE '+service+' HA VENCIDO!';
+        statusText='Tu servicio terminó el '+displayDate(profile.end)+' a las 23:59:59 (hora de Perú).';
+       }else if(beforeStart||startsToday){
+        title=beforeStart?'📅 PRÓXIMO INICIO DE TU SUSCRIPCIÓN DE '+service:'🎉 ¡TU SUSCRIPCIÓN DE '+service+' INICIA HOY!';
+        statusText='Tu servicio '+(beforeStart?'inicia':'ya inició')+' el '+displayDate(profile.start)+' a las 00:00 (hora de Perú).';
+       }else if(soon){
+        title=toEnd===0?'⏰ ¡TU SUSCRIPCIÓN DE '+service+' VENCE HOY!':'⏰ TU SUSCRIPCIÓN DE '+service+' ESTÁ POR VENCER';
+        statusText=toEnd===0?'Tu servicio vence hoy a las 23:59:59 (hora de Perú).':
+         'Tu servicio vence el '+displayDate(profile.end)+' a las 23:59:59 (hora de Perú).';
+       }
+       const renew=expired||(!startsToday&&!beforeStart&&soon);
+       const renewalPrompt=service==='NETFLIX'?
+        '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DE TUS SERIES Y PELÍCULAS FAVORITAS?':
+        '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DEL SERVICIO?';
+       const payment=yapeLabel?'💳 Yapea al *LEMON* *'+yapeLabel+'* y envíanos la captura de tu pago para gestionar tu renovación.':
+        '💳 Escríbenos para coordinar el pago y gestionar tu renovación.';
+       return [...header,title,'','Hola '+profile.name+',',statusText,'',
+        ...(row.account_email?['📧 Cuenta: '+row.account_email]:[]),'👤 Perfil: '+slot,
+        ...(profile.start?['📅 Inicio: '+displayDate(profile.start)]:[]),
+        ...(profile.end?['📌 Vencimiento: '+displayDate(profile.end)]:[]),'',
+        ...(renew?[renewalPrompt,'',payment,'','✅ ¡ESPERAMOS TU RENOVACIÓN!','']:[]),
+        '📞 Si no respondemos tu mensaje, ¡tímbranos y te atenderemos enseguida!','',brand].join('\n');
+      }
       const duration=profile.start&&profile.end?(Date.parse(profile.end)-Date.parse(profile.start))/dayMs+1:null;
       const linkTo=message=>'https://wa.me/'+number+'?text='+encodeURIComponent(message);
-      const warn=make('a','cc166-secondary cc436-whatsapp','Avisar renovación');
-      warn.href=linkTo(renewal);warn.target='_blank';warn.rel='noopener noreferrer';
+      const warn=make('a','cc166-secondary cc436-whatsapp','Notificar');
+      const updateNotice=()=>{warn.href=linkTo(notification());};
+      updateNotice();warn.addEventListener('click',updateNotice);
+      warn.target='_blank';warn.rel='noopener noreferrer';
       const accessDraft=make('details','cc437-message');
       accessDraft.append(make('summary','','Enviar datos de acceso'));
       const draft=make('textarea','');draft.rows=8;draft.setAttribute('aria-label','Mensaje de entrega de acceso');
@@ -2885,24 +2912,64 @@ function externalControl(page,target=null){
        '• No cambies la contraseña, PIN ni configuración de la cuenta.',
        '• No compartas los datos de acceso con terceros.','',
        '🍿 ¡Gracias por tu compra! Disfruta de '+row.service+'.'].join('\n');
-      const updateLink=()=>{share.href=linkTo(draft.value);};
+      let draftVersion=0,pinReady=!profile.has_pin,passwordIncluded=false;
+      const draftStatus=make('p','cc166-note');draftStatus.setAttribute('role','status');
+      const updateLink=()=>{
+       if(pinReady)share.href=linkTo(draft.value);
+       else share.removeAttribute('href');
+      };
+      const setDraftLine=(prefix,value)=>{
+       const lines=draft.value.split('\n');
+       const at=lines.findIndex(line=>line.startsWith(prefix));
+       if(at>=0)lines[at]=prefix+value;
+       else lines.splice(lines.findIndex(line=>line.startsWith('👤 Perfil: '))+1,0,prefix+value);
+       draft.value=lines.join('\n');updateLink();
+      };
       draft.value=delivery();draft.addEventListener('input',updateLink);updateLink();
       accessDraft.append(draft);
-      if(profile.has_pin){
-       const pinStatus=make('p','cc166-note');pinStatus.setAttribute('role','status');
-       const includePin=button('Incluir PIN en el mensaje',async()=>{
-        includePin.disabled=true;
-        try{
-         const pin=await api('rpc/cc436_external_pin','POST',{p_id:row.id,p_profile:profile.profile_id});
-         if(current()&&line.isConnected&&typeof pin==='string'){
-          draft.value=delivery(pin);updateLink();pinStatus.textContent='PIN añadido al borrador.';
-         }
-        }catch(e){pinStatus.textContent=String(e.message||e);}
-        finally{includePin.disabled=false;}
-       },'cc166-secondary');
-       accessDraft.append(includePin,pinStatus);
-       accessDraft.addEventListener('toggle',()=>{if(!accessDraft.open){draft.value=delivery();updateLink();pinStatus.textContent='';}});
+      const retry=button('Reintentar cargar PIN',()=>void loadPin(),'cc166-secondary');
+      retry.hidden=true;
+      async function loadPin(){
+       const version=draftVersion;
+       retry.hidden=true;pinReady=false;updateLink();
+       draftStatus.textContent='Cargando PIN…';
+       try{
+        const pin=await api('rpc/cc436_external_pin','POST',{p_id:row.id,p_profile:profile.profile_id});
+        if(version!==draftVersion||!current()||!accessDraft.open)return;
+        if(typeof pin!=='string'||!pin)throw Error('No se pudo cargar el PIN');
+        pinReady=true;setDraftLine('🔢 PIN: ',pin);draftStatus.textContent='';
+       }catch(e){
+        if(version===draftVersion){draftStatus.textContent=String(e.message||e);retry.hidden=false;}
+       }
       }
+      let passwordToggle;
+      if(row.has_password){
+       passwordToggle=button('Incluir contraseña',async()=>{
+        if(passwordIncluded){
+         passwordIncluded=false;setDraftLine('🔐 Contraseña: ','CÓDIGO DE ACTIVACIÓN');
+         passwordToggle.textContent='Incluir contraseña';eye(passwordToggle);return;
+        }
+        const version=draftVersion;
+        passwordToggle.disabled=true;
+        try{
+         const value=await api('rpc/cc431_external_reveal','POST',{p_id:row.id});
+         if(version!==draftVersion||!current()||!accessDraft.open)return;
+         if(typeof value!=='string'||!value)throw Error('No se pudo cargar la contraseña');
+         passwordIncluded=true;setDraftLine('🔐 Contraseña: ',value);
+         passwordToggle.textContent='Quitar contraseña';eye(passwordToggle,true);
+        }catch(e){if(version===draftVersion)draftStatus.textContent=String(e.message||e);}
+        finally{if(version===draftVersion)passwordToggle.disabled=false;}
+       },'cc166-secondary');
+       eye(passwordToggle);accessDraft.append(passwordToggle);
+      }
+      accessDraft.append(retry,draftStatus);
+      accessDraft.addEventListener('toggle',()=>{
+       if(accessDraft.open){if(profile.has_pin)void loadPin();return;}
+       draftVersion+=1;pinReady=!profile.has_pin;passwordIncluded=false;
+       draft.value=delivery();updateLink();draftStatus.textContent='';retry.hidden=true;
+       if(passwordToggle){passwordToggle.disabled=false;passwordToggle.textContent='Incluir contraseña';eye(passwordToggle);}
+      });
+      item.addEventListener('toggle',()=>{if(!item.open)accessDraft.open=false;});
       accessDraft.append(share);line.append(warn,accessDraft);
      }
     }
