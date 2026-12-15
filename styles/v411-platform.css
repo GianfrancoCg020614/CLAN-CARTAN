@@ -302,3 +302,5 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 .cc430-external .cc437-message {flex:0 0 100%;min-width:0}
 .cc430-external .cc437-message summary {cursor:pointer;font-weight:700}
 .cc430-external .cc437-message textarea {display:block;width:100%;margin:.55rem 0;box-sizing:border-box}
+.cc430-external .cc439-message-header {display:grid;gap:.25rem;margin-top:.6rem;padding:.65rem .8rem;border-inline-start:3px solid #638ef2;border-radius:.55rem;background:#416bb322;overflow-wrap:anywhere}
+.cc430-external .cc439-connection:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.65rem}

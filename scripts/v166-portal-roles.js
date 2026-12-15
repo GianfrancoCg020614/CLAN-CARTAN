@@ -2643,11 +2643,14 @@ function externalControl(page,target=null){
   }
   const profileFields=group=>{
    const [name,slot,phone,pin,amount,paid,from,,end]=group.querySelectorAll('input');
+   const connectionDate=group.querySelector('.cc439-connection-date').value;
+   const connectionTime=group.querySelector('.cc439-connection-time').value;
    return {name:name.value.trim(),slot:Number(slot.value),phone:phone.value.trim()||null,pin:pin.value||null,
+    connected_at:connectionDate&&connectionTime?connectionDate+'T'+connectionTime:null,
     amount_pen:amount.value===""?null:amount.valueAsNumber,paid:paid.checked,
     profile_id:group.dataset.profileId,start:from.value||null,end:end.value||null};
   };
-  function edit(row,trigger,selectedProfile=null,addNew=false){
+  function edit(row,trigger,selectedProfile=null,addNew=false,removedProfile=null){
    editor.replaceChildren();
    const form=make('form','cc166-form cc431-editor');
    const id=row?.id||crypto.randomUUID();
@@ -2658,7 +2661,7 @@ function externalControl(page,target=null){
    const descriptionLabel=make('label','','Descripción de la cuenta');
    const description=make('textarea','');description.rows=3;description.maxLength=3000;description.value=row?.description||'';
    descriptionLabel.append(description);form.append(descriptionLabel);
-   const yape=field(form,'Yape para renovaciones','tel',{value:row?.renewal_yape||'',inputMode:'numeric',pattern:'9[0-9]{8}',maxLength:9,placeholder:'Ej. 923319637'});
+   const yape=field(form,'DALE de LEMON para renovaciones','tel',{value:row?.renewal_yape||'',inputMode:'numeric',pattern:'9[0-9]{8}',maxLength:9,placeholder:'Ej. 923319637'});
    function picker(kind,input,defaults,label){
     const values=new Set(defaults);
     for(const option of options.filter(option=>option.kind===kind)){
@@ -2741,6 +2744,12 @@ function externalControl(page,target=null){
     profileCount.textContent='Ocupados: '+reserved+' · '+(free==null?'Cupos ilimitados':'Libres: '+free);
     profileCount.dataset.tone=free===0?'amber':'green';
     capacity.setCustomValidity(limit!==null&&reserved>limit?'Hay más perfiles vigentes o reservados que cupos.':'');
+    for(const connection of profileList.querySelectorAll('.cc439-connection')){
+     const [date,time]=connection.querySelectorAll('input');
+     connection.hidden=service.value.trim().toLowerCase()!=='chatgpt';
+     date.disabled=connection.hidden;time.disabled=connection.hidden;
+     date.required=!!time.value;time.required=!!date.value;
+    }
    }
    function addProfile(profile={}){
     const group=make('fieldset','cc431-profile');
@@ -2761,6 +2770,12 @@ function externalControl(page,target=null){
     const paymentState=()=>{amount.required=paid.checked;};
     paid.addEventListener('change',paymentState);paymentState();
     dateFields(group,'del perfil',profile.start||'',profile.end||'',false);
+    const connection=make('div','cc439-connection');
+    const [connectionDate='',connectionTime='']=(profile.connected_at||'').split('T');
+    field(connection,'Fecha de conexión','date',{value:connectionDate,lang:'es-PE'}).classList.add('cc439-connection-date');
+    field(connection,'Hora de conexión (24 h, Perú)','text',{value:connectionTime,placeholder:'HH:MM',maxLength:5,
+     pattern:'(?:[01][0-9]|2[0-3]):[0-5][0-9]'}).classList.add('cc439-connection-time');
+    group.append(connection);
     group.append(button('Quitar perfil',()=>{group.remove();sync();},'cc166-secondary'));
     profileList.append(group);sync();
     return name;
@@ -2777,6 +2792,7 @@ function externalControl(page,target=null){
     button('Agregar perfil',()=>addProfile().focus(),'cc166-secondary'));
    let target=client;
    for(const profile of row?.profiles||[]){
+    if(profile===removedProfile)continue;
     const input=addProfile(profile);
     if(profile===selectedProfile)target=input;
    }
@@ -2785,7 +2801,9 @@ function externalControl(page,target=null){
    const save=make('button','cc166-primary','Guardar');save.type='submit';
    const cancel=button('Cancelar',()=>{editor.replaceChildren();trigger?.focus();},'cc166-secondary');
    const feedback=make('p','cc166-note');feedback.setAttribute('role','status');
-   form.append(save,cancel,feedback);editor.append(form);target.focus();
+   if(removedProfile)form.append(make('p','cc166-note','Se quitará a '+removedProfile.name+' al guardar.'));
+   form.append(save,cancel,feedback);editor.append(form);
+   (removedProfile?save:target).focus();
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
     const profiles=Array.from(profileList.children,profileFields);
@@ -2847,6 +2865,10 @@ function externalControl(page,target=null){
     if(profile.start)dates.append(make('span','cc166-note','Inicio: '+displayDate(profile.start)));
     if(profile.end)dates.append(showRemaining(make('span','cc166-note'),profile.end,profile.start),
      make('span','cc166-note','Hasta '+displayDate(profile.end)+' 23:59:59'));
+    if(row.service.trim().toLowerCase()==='chatgpt'&&profile.connected_at){
+     const [date,time]=profile.connected_at.split('T');
+     dates.append(make('span','cc166-note','Conexión: '+displayDate(date)+' · '+time+' (Perú)'));
+    }
     if(profile.amount_pen!=null)dates.append(make('span','cc166-note','Importe: '+price(profile.amount_pen)));
     line.append(dates);
     if(profile.phone){
@@ -2882,7 +2904,7 @@ function externalControl(page,target=null){
        const renewalPrompt=service==='NETFLIX'?
         '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DE TUS SERIES Y PELÍCULAS FAVORITAS?':
         '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DEL SERVICIO?';
-       const payment=yapeLabel?'💳 Yapea al *LEMON* *'+yapeLabel+'* y envíanos la captura de tu pago para gestionar tu renovación.':
+       const payment=yapeLabel?'💳 Paga al *DALE* de *LEMON* *'+yapeLabel+'* y envíanos la captura de tu pago para gestionar tu renovación.':
         '💳 Escríbenos para coordinar el pago y gestionar tu renovación.';
        return [...header,title,'','Hola '+profile.name+',',statusText,'',
         ...(row.account_email?['📧 Cuenta: '+row.account_email]:[]),'👤 Perfil: '+slot,
@@ -2899,10 +2921,14 @@ function externalControl(page,target=null){
       warn.target='_blank';warn.rel='noopener noreferrer';
       const accessDraft=make('details','cc437-message');
       accessDraft.append(make('summary','','Enviar datos de acceso'));
+      const fixedHeader=make('div','cc439-message-header');
+      fixedHeader.append(make('strong','','🐂🔥 STREAMBULL’S – CLAN CARTAN'),
+       make('span','','www.ClanCartan.com'));
+      accessDraft.append(fixedHeader);
       const draft=make('textarea','');draft.rows=8;draft.setAttribute('aria-label','Mensaje de entrega de acceso');
       const share=make('a','cc166-secondary cc436-whatsapp','Abrir en WhatsApp');
       share.target='_blank';share.rel='noopener noreferrer';
-      const delivery=pin=>[...header,
+      const delivery=pin=>[
        ...(row.account_email?['📧 Correo: '+row.account_email]:[]),'🔐 Contraseña: CÓDIGO DE ACTIVACIÓN','👤 Perfil: '+profile.name,
        ...(pin?['🔢 PIN: '+pin]:[]),'',...(profile.amount_pen!=null?['💰 Pago: '+price(profile.amount_pen)]:[]),
        '💳 Estado del pago: '+(profile.paid?'Pagado':'Pendiente'),
@@ -2915,7 +2941,7 @@ function externalControl(page,target=null){
       let draftVersion=0,pinReady=!profile.has_pin,passwordIncluded=false;
       const draftStatus=make('p','cc166-note');draftStatus.setAttribute('role','status');
       const updateLink=()=>{
-       if(pinReady)share.href=linkTo(draft.value);
+       if(pinReady)share.href=linkTo([...header,draft.value].join('\n'));
        else share.removeAttribute('href');
       };
       const setDraftLine=(prefix,value)=>{
@@ -2993,6 +3019,10 @@ function externalControl(page,target=null){
      const modify=button('Modificar',()=>edit(row,modify,profile),'cc166-secondary');
      modify.setAttribute('aria-label','Modificar perfil: '+profile.name);
      line.append(modify);
+     if(tone==='red'){
+      const remove=button('Quitar de la cuenta',()=>edit(row,remove,null,false,profile),'cc166-secondary');
+      remove.setAttribute('aria-label','Quitar de la cuenta: '+profile.name);line.append(remove);
+     }
     }
     detail.append(line);
    }
