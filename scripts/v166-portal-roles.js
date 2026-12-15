@@ -2536,6 +2536,32 @@ function externalControl(page,target=null){
   wrapper.append(input);form.append(wrapper);
   return input;
  };
+ function eye(control,visible=false){
+  let icon=control.querySelector('.cc436-eye-icon');
+  if(!icon){
+   const ns='http://www.w3.org/2000/svg';
+   icon=document.createElementNS(ns,'svg');
+   icon.classList.add('cc436-eye-icon');
+   icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+   for(const d of ['M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z','M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z','M3 3l18 18']){
+    const path=document.createElementNS(ns,'path');path.setAttribute('d',d);icon.append(path);
+   }
+   control.prepend(icon);
+  }
+  icon.classList.toggle('cc436-eye-open',visible);
+ }
+ function secretField(input,label){
+  const group=make('div','cc436-secret-field'),wrapper=input.closest('label');
+  wrapper.before(group);group.append(wrapper);
+  const toggle=button('Mostrar '+label,()=>{
+   const visible=input.type==='password';
+   input.type=visible?'text':'password';
+   toggle.textContent=(visible?'Ocultar ':'Mostrar ')+label;
+   eye(toggle,visible);
+  },'cc166-secondary cc436-eye-button');
+  eye(toggle);group.append(toggle);
+  return input;
+ }
  const report=e=>{if(current())status.textContent=String(e.message||e);};
  const future=value=>!!value&&Date.parse(value)>Date.now();
  function adminTools(access){
@@ -2597,6 +2623,7 @@ function externalControl(page,target=null){
    if(days===0)return countdownLabel(date);
    return (days+1)+' días restantes';
   };
+  const displayDate=date=>date?date.split('-').reverse().join('/') : '';
   function showRemaining(node,date,start){
    node.textContent=dayLabel(date,start);
    if(date===today&&(!start||start<=today))node.dataset.cc435Countdown=date;
@@ -2615,8 +2642,9 @@ function externalControl(page,target=null){
    return days<=7?['Por vencer','amber']:['Activo','green'];
   }
   const profileFields=group=>{
-   const [name,from,,end]=group.querySelectorAll('input');
-   return {name:name.value.trim(),start:from.value||null,end:end.value||null};
+   const [name,slot,phone,pin,from,,end]=group.querySelectorAll('input');
+   return {name:name.value.trim(),slot:Number(slot.value),phone:phone.value.trim()||null,pin:pin.value||null,
+    profile_id:group.dataset.profileId,start:from.value||null,end:end.value||null};
   };
   function edit(row,trigger,selectedProfile=null){
    editor.replaceChildren();
@@ -2626,6 +2654,9 @@ function externalControl(page,target=null){
    const client=field(form,'Nombre o referencia de la cuenta','text',{value:row?.client||'',required:true,minLength:2,maxLength:120});
    const service=field(form,'Servicio','text',{value:row?.service||'',required:true,minLength:2,maxLength:100});
    const email=field(form,'Correo de la cuenta','email',{value:row?.account_email||'',maxLength:254,autocomplete:'off'});
+   const descriptionLabel=make('label','','Descripción de la cuenta');
+   const description=make('textarea','');description.rows=3;description.maxLength=3000;description.value=row?.description||'';
+   descriptionLabel.append(description);form.append(descriptionLabel);
    function picker(kind,input,defaults,label){
     const values=new Set(defaults);
     for(const option of options.filter(option=>option.kind===kind)){
@@ -2666,12 +2697,12 @@ function externalControl(page,target=null){
    }
    picker('service',service,services,'Servicio');
    picker('email',email,[],'Correo');
-   const password=field(form,row?.has_password?'Cambiar contraseña del correo':'Contraseña del correo','password',{
-    maxLength:512,autocomplete:'new-password',placeholder:row?.has_password?'Deja vacío para conservarla':'Opcional'});
+   const password=secretField(field(form,row?.has_password?'Cambiar contraseña del correo':'Contraseña del correo','password',{
+    maxLength:512,autocomplete:'new-password',placeholder:row?.has_password?'Deja vacío para conservarla':'Opcional'}),'contraseña');
    function dateFields(parent,kind,from,to,required){
-    const start=field(parent,'Inicio '+kind,'date',{value:from,required});
+    const start=field(parent,'Inicio '+kind,'date',{value:from,required,lang:'es-PE'});
     const duration=field(parent,'Duración en días '+kind,'number',{min:1,max:36500,step:1});
-    const end=field(parent,'Fin '+kind,'date',{value:to,min:from,required});
+    const end=field(parent,'Fin '+kind,'date',{value:to,min:from,required,lang:'es-PE'});
     end.title='Último día vigente, hasta las 23:59:59 (hora de Perú)';
     const inferDays=()=>{
      const days=start.value&&end.value?(Date.parse(end.value)-Date.parse(start.value))/dayMs+1:NaN;
@@ -2705,14 +2736,24 @@ function externalControl(page,target=null){
     const profiles=Array.from(profileList.children,profileFields);
     const limit=unlimited.checked?null:Number(capacity.value);
     const {reserved,free}=availability(profiles,limit);
-    profileCount.textContent=reserved+' asignados · '+(free==null?'Cupos ilimitados':free+' libres');
+    profileCount.textContent='Ocupados: '+reserved+' · '+(free==null?'Cupos ilimitados':'Libres: '+free);
     profileCount.dataset.tone=free===0?'amber':'green';
     capacity.setCustomValidity(limit!==null&&reserved>limit?'Hay más perfiles vigentes o reservados que cupos.':'');
    }
    function addProfile(profile={}){
     const group=make('fieldset','cc431-profile');
-    group.append(make('legend','','Perfil'));
+    group.dataset.profileId=profile.profile_id||crypto.randomUUID();
+    const used=new Set(Array.from(profileList.children,entry=>profileFields(entry).slot));
+    let available=1;while(used.has(available))available+=1;
+    const legend=make('legend','','');
+    group.append(legend);
     const name=field(group,'Cliente o nombre del perfil','text',{value:profile.name||'',required:true,maxLength:120});
+    const slot=field(group,'Número de perfil','number',{value:profile.slot??available,min:1,max:10000,step:1,required:true});
+    const updateLegend=()=>{legend.textContent='Perfil '+(slot.value||'');};
+    slot.addEventListener('input',updateLegend);updateLegend();
+    field(group,'Celular del cliente','tel',{value:profile.phone||'',placeholder:'+51 999 999 999',maxLength:24,autocomplete:'tel'});
+    secretField(field(group,'PIN del perfil','password',{inputMode:'numeric',pattern:'[0-9]{4,8}',maxLength:8,autocomplete:'new-password',
+     placeholder:profile.has_pin?'Ya guardado · escribe para cambiarlo':'Opcional · 4 a 8 dígitos'}),'PIN');
     dateFields(group,'del perfil',profile.start||'',profile.end||'',false);
     group.append(button('Quitar perfil',()=>{group.remove();sync();},'cc166-secondary'));
     profileList.append(group);sync();
@@ -2743,9 +2784,9 @@ function externalControl(page,target=null){
     const profiles=Array.from(profileList.children,profileFields);
     save.disabled=true;cancel.disabled=true;
     try{
-     await api('rpc/cc431_external_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
+     await api('rpc/cc436_external_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
       p_new:!row,p_email:email.value.trim()||null,p_start:start.value||null,p_capacity:unlimited.checked?null:Number(capacity.value),
-      p_profiles:profiles,p_password:password.value||null});
+      p_profiles:profiles,p_description:description.value,p_password:password.value||null});
      if(current())await refresh();
     }catch(e){if(current())feedback.textContent=String(e.message||e);}
     finally{save.disabled=false;cancel.disabled=false;}
@@ -2758,42 +2799,76 @@ function externalControl(page,target=null){
   body.append(editor);
   const list=make('div','cc430-list');
   for(const row of rows.slice(0,20)){
-   const item=make('article','cc166-card cc431-account');
+   const item=make('details','cc166-card cc431-account cc436-account');
+   const summary=make('summary','cc436-account-summary');
+   const detail=make('div','cc436-account-details');
+   item.append(summary,detail);
    const profiles=row.profiles||[];
    const days=Math.round((Date.parse(row.expires_on)-Date.parse(today))/86400000);
-   item.append(make('strong','',row.service+' · '+row.client),
-    showRemaining(make('span','cc430-expiry'+(days<0?' cc430-overdue':days<=7?' cc431-soon':'')),row.expires_on,row.starts_on),
-    make('p','cc166-note',[row.starts_on?'Desde '+row.starts_on:'','Hasta '+row.expires_on+' 23:59:59 (Perú)'].filter(Boolean).join(' · ')));
-   if(row.account_email)item.append(make('p','cc166-note',row.account_email));
+   summary.append(make('strong','cc436-account-name',row.service+' · '+row.client),
+    showRemaining(make('span','cc430-expiry'+(days<0?' cc430-overdue':days<=7?' cc431-soon':'')),row.expires_on,row.starts_on));
+   detail.append(make('p','cc166-note',[row.starts_on?'Desde '+displayDate(row.starts_on):'','Hasta '+displayDate(row.expires_on)+' 23:59:59 (Perú)'].filter(Boolean).join(' · ')));
+   if(row.account_email)detail.append(make('p','cc166-note',row.account_email));
+   if(row.description)detail.append(make('p','cc436-description',row.description));
    const futureAccount=row.starts_on&&row.starts_on>today;
    const usable=days>=0&&!futureAccount;
    const soon=usable?profiles.filter(profile=>profileState(profile)[1]==='amber'):[];
    const {reserved,free}=availability(profiles,row.capacity);
    const badges=make('div','cc433-badges');
-   const detail=make('details','cc431-details');
-   const summary=make('summary','','Ver perfiles ('+profiles.length+')');
-   detail.append(summary);
    function badge(label,tone){
     const chip=make('span','cc433-badge',label);
     chip.dataset.tone=tone;
     return chip;
    }
-   if(usable)badges.append(badge(free==null?'Cupos ilimitados':free+' libres',free===0?'amber':'green'),
-    badge(reserved+' asignados','blue'));
+   if(usable)badges.append(badge(free==null?'Cupos ilimitados':free+(free===1?' libre':' libres'),free===0?'amber':'green'),
+    badge(row.capacity==null?reserved+' ocupados':reserved+'/'+row.capacity+' ocupados','blue'));
    else badges.append(badge(futureAccount?'Cuenta por iniciar':'Cuenta vencida',futureAccount?'blue':'red'));
-   if(soon.length){
-    const alert=button(soon.length+(soon.length===1?' perfil por vencer':' perfiles por vencer'),()=>{
-     detail.open=true;detail.querySelector('[data-tone="amber"]')?.scrollIntoView({block:'nearest'});
-    },'cc433-badge');
-    alert.dataset.tone='amber';badges.append(alert);
-   }
+   if(soon.length)badges.append(badge(soon.length+(soon.length===1?' perfil por vencer':' perfiles por vencer'),'amber'));
+   summary.append(badges);
+   if(profiles.length)detail.append(make('h3','','Perfiles ('+profiles.length+')'));
    const ordered=[...soon,...profiles.filter(profile=>!soon.includes(profile))];
    for(const profile of ordered){
     const [label,tone]=profileState(profile);
     const line=make('div','cc433-profile-line');
-    line.append(make('strong','',profile.name),badge(label,tone));
-    if(profile.end)line.append(showRemaining(make('span','cc166-note'),profile.end,profile.start),
-     make('span','cc166-note','Hasta '+profile.end+' 23:59:59'));
+    const slot=profile.slot??profiles.indexOf(profile)+1;
+    const heading=make('div','cc436-profile-heading');
+    heading.append(badge('Perfil '+slot,'blue'),make('strong','',profile.name),badge(label,tone),
+     badge(tone==='red'?'Libre':'Ocupado',tone==='red'?'green':'blue'));
+    line.append(heading);
+    const dates=make('div','cc436-profile-meta');
+    if(profile.start)dates.append(make('span','cc166-note','Inicio: '+displayDate(profile.start)));
+    if(profile.end)dates.append(showRemaining(make('span','cc166-note'),profile.end,profile.start),
+     make('span','cc166-note','Hasta '+displayDate(profile.end)+' 23:59:59'));
+    line.append(dates);
+    if(profile.phone){
+     dates.append(make('span','cc166-note','Celular: '+profile.phone));
+     const digits=profile.phone.replace(/[^0-9]/g,'');
+     const number=!profile.phone.startsWith('+')&&digits.length===9?'51'+digits:digits;
+     if(number.length>=7&&number.length<=15){
+      const expiry=profile.end?(' '+(profile.end<today?'Venció el ':'Vence el ')+displayDate(profile.end)+' a las 23:59 (hora de Perú).'):'';
+      const message='Hola '+profile.name+', te saludamos desde STREAM BULL’S. Te escribimos por tu perfil de '+row.service+'.'+expiry+
+       ' Si deseas renovar o necesitas ayuda, responde a este mensaje. www.ClanCartan.com';
+      const link=make('a','cc166-secondary cc436-whatsapp','WhatsApp');
+      link.href='https://wa.me/'+number+'?text='+encodeURIComponent(message);link.target='_blank';link.rel='noopener noreferrer';
+      line.append(link);
+     }
+    }
+    if(profile.has_pin){
+     const value=make('span','cc166-note');value.hidden=true;
+     let hideTimer;
+     const hide=()=>{value.textContent='';value.hidden=true;reveal.textContent='Ver PIN';eye(reveal);};
+     const reveal=button('Ver PIN',async()=>{
+      if(!value.hidden){clearTimeout(hideTimer);hide();return;}
+      reveal.disabled=true;
+      try{
+       const pin=await api('rpc/cc436_external_pin','POST',{p_id:row.id,p_profile:profile.profile_id});
+       if(current()&&line.isConnected&&typeof pin==='string'){
+        value.textContent=pin;value.hidden=false;reveal.textContent='Ocultar PIN';eye(reveal,true);hideTimer=setTimeout(hide,15000);
+       }
+      }catch(e){report(e);}finally{reveal.disabled=false;}
+     },'cc166-secondary');
+     eye(reveal);line.append(reveal,value);
+    }
     if(access.active){
      const modify=button('Modificar',()=>edit(row,modify,profile),'cc166-secondary');
      modify.setAttribute('aria-label','Modificar perfil: '+profile.name);
@@ -2802,27 +2877,26 @@ function externalControl(page,target=null){
     detail.append(line);
    }
    if(!profiles.length)detail.append(make('p','cc166-note','Aún no hay perfiles registrados.'));
-   item.append(badges,detail);
-   if(accountStatus==='profiles-soon')detail.open=true;
+   if(accountStatus==='profiles-soon')item.open=true;
    if(row.has_password){
     const secret=make('p','cc166-note');secret.hidden=true;
     let timeout;
-    const hide=()=>{secret.textContent='';secret.hidden=true;reveal.textContent='Ver contraseña';};
+    const hide=()=>{secret.textContent='';secret.hidden=true;reveal.textContent='Ver contraseña';eye(reveal);};
     const reveal=button('Ver contraseña',async()=>{
      if(!secret.hidden){clearTimeout(timeout);hide();return;}
      reveal.disabled=true;
      try{
       const value=await api('rpc/cc431_external_reveal','POST',{p_id:row.id});
       if(current()&&item.isConnected&&typeof value==='string'){
-       secret.textContent=value;secret.hidden=false;reveal.textContent='Ocultar contraseña';
+       secret.textContent=value;secret.hidden=false;reveal.textContent='Ocultar contraseña';eye(reveal,true);
        timeout=setTimeout(hide,15000);
       }
      }catch(e){report(e);}finally{reveal.disabled=false;}
     },'cc166-secondary');
-    item.append(reveal,secret);
+    eye(reveal);detail.append(reveal,secret);
    }
    if(access.active){
-    const modify=button('Modificar cuenta',()=>edit(row,modify),'cc166-secondary');item.append(modify);
+    const modify=button('Modificar cuenta',()=>edit(row,modify),'cc166-secondary');detail.append(modify);
    }
    list.append(item);
   }
@@ -2863,7 +2937,7 @@ function externalControl(page,target=null){
   try{
    const [access,rows,options]=await Promise.all([
     api('rpc/cc430_external_status','POST',scope?{p_user:scope}:{}),
-    admin?[]:api('rpc/cc432_external_list','POST',{p_offset:offset,p_query:query,p_status:accountStatus}),
+    admin?[]:api('rpc/cc436_external_list','POST',{p_offset:offset,p_query:query,p_status:accountStatus}),
     admin?[]:api('rpc/cc432_external_options','POST',{})
    ]);
    if(!current()||seq!==requestVersion)return;
