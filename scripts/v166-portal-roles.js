@@ -2608,11 +2608,11 @@ function externalControl(page,target=null){
    const [name,from,,end]=group.querySelectorAll('input');
    return {name:name.value.trim(),start:from.value||null,end:end.value||null};
   };
-  function edit(row){
+  function edit(row,trigger,selectedProfile=null){
    editor.replaceChildren();
    const form=make('form','cc166-form cc431-editor');
    const id=row?.id||crypto.randomUUID();
-   form.append(make('h3','',row?'Editar cuenta':'Registrar cuenta'));
+   form.append(make('h3','',row?(selectedProfile?'Modificar perfil':'Modificar cuenta'):'Registrar cuenta'));
    const client=field(form,'Nombre o referencia de la cuenta','text',{value:row?.client||'',required:true,minLength:2,maxLength:120});
    const service=field(form,'Servicio','text',{value:row?.service||'',required:true,minLength:2,maxLength:100});
    const email=field(form,'Correo de la cuenta','email',{value:row?.account_email||'',maxLength:254,autocomplete:'off'});
@@ -2716,12 +2716,16 @@ function externalControl(page,target=null){
    form.addEventListener('input',sync);
    form.append(expiry,make('h3','','Perfiles y cupos'),profileCount,profileList,
     button('Agregar perfil',()=>addProfile().focus(),'cc166-secondary'));
-   for(const profile of row?.profiles||[])addProfile(profile);
+   let target=client;
+   for(const profile of row?.profiles||[]){
+    const input=addProfile(profile);
+    if(profile===selectedProfile)target=input;
+   }
    sync();
    const save=make('button','cc166-primary','Guardar');save.type='submit';
-   const cancel=button('Cancelar',()=>editor.replaceChildren(),'cc166-secondary');
+   const cancel=button('Cancelar',()=>{editor.replaceChildren();trigger?.focus();},'cc166-secondary');
    const feedback=make('p','cc166-note');feedback.setAttribute('role','status');
-   form.append(save,cancel,feedback);editor.append(form);client.focus();
+   form.append(save,cancel,feedback);editor.append(form);target.focus();
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
     const profiles=Array.from(profileList.children,profileFields);
@@ -2735,7 +2739,9 @@ function externalControl(page,target=null){
     finally{save.disabled=false;cancel.disabled=false;}
    });
   }
-  if(access.active)body.append(button('Registrar cuenta',()=>edit(null),'cc166-primary'));
+  if(access.active){
+   const register=button('Registrar cuenta',()=>edit(null,register),'cc166-primary');body.append(register);
+  }
   else body.append(make('p','cc166-note','Activa el módulo para añadir o editar tus cuentas.'));
   body.append(editor);
   const list=make('div','cc430-list');
@@ -2775,6 +2781,11 @@ function externalControl(page,target=null){
     const line=make('div','cc433-profile-line');
     line.append(make('strong','',profile.name),badge(label,tone));
     if(profile.end)line.append(make('span','cc166-note',dayLabel(profile.end)+' · '+profile.end));
+    if(access.active){
+     const modify=button('Modificar',()=>edit(row,modify,profile),'cc166-secondary');
+     modify.setAttribute('aria-label','Modificar perfil: '+profile.name);
+     line.append(modify);
+    }
     detail.append(line);
    }
    if(!profiles.length)detail.append(make('p','cc166-note','Aún no hay perfiles registrados.'));
@@ -2797,7 +2808,9 @@ function externalControl(page,target=null){
     },'cc166-secondary');
     item.append(reveal,secret);
    }
-   if(access.active)item.append(button('Editar',()=>edit(row),'cc166-secondary'));
+   if(access.active){
+    const modify=button('Modificar cuenta',()=>edit(row,modify),'cc166-secondary');item.append(modify);
+   }
    list.append(item);
   }
   if(!rows.length)list.append(make('p','cc166-note',query||accountStatus!=='all'?'No se encontraron cuentas.':'Aún no tienes cuentas registradas.'));
