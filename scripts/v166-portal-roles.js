@@ -2658,7 +2658,7 @@ function externalControl(page,target=null){
    const descriptionLabel=make('label','','Descripción de la cuenta');
    const description=make('textarea','');description.rows=3;description.maxLength=3000;description.value=row?.description||'';
    descriptionLabel.append(description);form.append(descriptionLabel);
-   const yape=field(form,'Yape para renovaciones','tel',{value:row?.renewal_yape||'',inputMode:'numeric',pattern:'9[0-9]{8}',maxLength:9,placeholder:'Ej. 923319637'});
+   const yape=field(form,'DALE de LEMON para renovaciones','tel',{value:row?.renewal_yape||'',inputMode:'numeric',pattern:'9[0-9]{8}',maxLength:9,placeholder:'Ej. 923319637'});
    function picker(kind,input,defaults,label){
     const values=new Set(defaults);
     for(const option of options.filter(option=>option.kind===kind)){
@@ -2882,7 +2882,7 @@ function externalControl(page,target=null){
        const renewalPrompt=service==='NETFLIX'?
         '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DE TUS SERIES Y PELÍCULAS FAVORITAS?':
         '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DEL SERVICIO?';
-       const payment=yapeLabel?'💳 Yapea al *LEMON* *'+yapeLabel+'* y envíanos la captura de tu pago para gestionar tu renovación.':
+       const payment=yapeLabel?'💳 Paga al *DALE* de *LEMON* *'+yapeLabel+'* y envíanos la captura de tu pago para gestionar tu renovación.':
         '💳 Escríbenos para coordinar el pago y gestionar tu renovación.';
        return [...header,title,'','Hola '+profile.name+',',statusText,'',
         ...(row.account_email?['📧 Cuenta: '+row.account_email]:[]),'👤 Perfil: '+slot,
