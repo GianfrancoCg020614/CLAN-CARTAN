@@ -328,3 +328,12 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 #cc166-content .cc441-profile-dialog .cc420-phone {grid-template-columns:minmax(0,1fr);gap:.35rem}
 #cc166-content .cc441-profile-dialog .cc420-phone select {width:100%;min-width:0;background:#101b2c!important;color:#eff5ff!important;border-color:#6e85a6}
 #cc166-content .cc441-profile-dialog .cc420-phone input[hidden] {display:none!important}
+.cc430-external .cc443-attention {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem;margin:.3rem 0 .75rem}
+#cc166-content .cc430-external .cc443-tile {--tile-bg:#153659;--tile-ink:#eaf4ff;--tile-border:#70abef;display:grid;justify-items:start;align-content:center;gap:.18rem;min-height:64px;min-width:0;padding:.55rem .7rem;border:1px solid var(--tile-border);border-radius:.75rem;background:var(--tile-bg)!important;color:var(--tile-ink)!important;text-align:left;cursor:pointer}
+#cc166-content .cc430-external .cc443-tile[data-tone=red] {--tile-bg:#6a273e;--tile-ink:#fff1f6;--tile-border:#f09ab3}
+#cc166-content .cc430-external .cc443-tile[data-tone=amber] {--tile-bg:#573912;--tile-ink:#fff0cb;--tile-border:#e4b25d}
+#cc166-content .cc430-external .cc443-tile[data-tone=violet] {--tile-bg:#47276b;--tile-ink:#f9eeff;--tile-border:#c1a0ed}
+#cc166-content .cc430-external .cc443-tile[aria-pressed=true] {outline:2px solid var(--tile-border);outline-offset:2px}
+#cc166-content .cc430-external .cc443-tile strong {color:inherit!important;font-size:1.42rem;line-height:1}
+#cc166-content .cc430-external .cc443-tile span {color:inherit!important;line-height:1.2;overflow-wrap:anywhere}
+@media(max-width:640px){.cc430-external .cc443-attention {grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}}
