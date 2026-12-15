@@ -299,3 +299,6 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 .cc430-external .cc436-account[open] .cc436-account-summary::after {transform:rotate(180deg)}
 .cc430-external .cc436-account-summary .cc433-badges {grid-column:1/-1;margin:0}
 .cc430-external .cc436-account-details {margin-top:.85rem;padding-top:.85rem;border-top:1px solid #8298b054}
+.cc430-external .cc437-message {flex:0 0 100%;min-width:0}
+.cc430-external .cc437-message summary {cursor:pointer;font-weight:700}
+.cc430-external .cc437-message textarea {display:block;width:100%;margin:.55rem 0;box-sizing:border-box}
