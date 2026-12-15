@@ -22,6 +22,8 @@ function apply(){
   const item=names.find(n=>n.matcher.test(current));if(!item)continue;
   found[item.key]=card;
   card.classList.add('cc217-'+item.key);
+  const headingId='cc447-'+item.key;
+  if(heading.id!==headingId){heading.id=headingId;heading.tabIndex=-1;card.setAttribute('aria-labelledby',headingId);}
   if(heading.textContent!==item.title)heading.textContent=item.title;
   const tag=card.querySelector('.cc77tag,.ma1611-card-copy small');
   if(tag&&tag.textContent!==item.tag)tag.textContent=item.tag;
@@ -208,6 +210,22 @@ function init(){
    try{button.click();}finally{cc337AllowedClicks.delete(button);}
   });
  },true);
+ const home=document.getElementById('cc77home');
+ home?.addEventListener('click',event=>{
+  const link=event.target.closest('a[href^="#cc447-"]');
+  if(!link||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  const target=document.getElementById(link.hash.slice(1));
+  if(!target)return;
+  event.preventDefault();
+  target.focus({preventScroll:true});
+  target.closest('.cc77card,.ma1611-card')?.classList.add('cc447-highlight');
+  (target.closest('.cc77card,.ma1611-card')||target).scrollIntoView({block:'start',
+   behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ });
+ home?.addEventListener('focusout',event=>{
+  const card=event.target.closest('.cc447-highlight');
+  if(card&&!card.contains(event.relatedTarget))card.classList.remove('cc447-highlight');
+ });
  const grid=document.querySelector('#cc77home .cc77cards');if(!grid)return;
  apply();
  installCatalogPolish();polishStreamCatalog();
