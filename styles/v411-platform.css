@@ -270,3 +270,11 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 .cc430-external .cc432-options {display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 .cc430-external .cc432-options select {max-width:100%;min-width:0}
 .cc430-external .cc432-options p:empty {display:none}
+.cc430-external .cc433-badges {display:flex;gap:.45rem;flex-wrap:wrap;margin:.6rem 0}
+.cc430-external .cc433-badge {display:inline-flex;align-items:center;width:fit-content;padding:.35rem .6rem;border-radius:.65rem;border:1px solid;font-weight:700;font-size:.86rem}
+.cc430-external .cc433-badge[data-tone=green] {background:#d9f7e8;color:#075337;border-color:#71c9a5}
+.cc430-external .cc433-badge[data-tone=blue] {background:#dceeff;color:#154875;border-color:#7fb7e4}
+.cc430-external .cc433-badge[data-tone=amber] {background:#fff0c5;color:#674100;border-color:#d5a857}
+.cc430-external .cc433-badge[data-tone=red] {background:#ffe0e4;color:#821d35;border-color:#dc8496}
+.cc430-external button.cc433-badge {min-height:44px;cursor:pointer}
+.cc430-external .cc433-profile-line {display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;padding:.6rem 0;border-bottom:1px solid #8298b04d}

@@ -2518,7 +2518,7 @@ function externalControl(page,target=null){
   search.placeholder='Buscar por servicio, correo o perfil';search.setAttribute('aria-label',search.placeholder);
   const submit=make('button','cc166-secondary','Buscar');submit.type='submit';
   const filter=make('select','');filter.setAttribute('aria-label','Estado de la cuenta');
-  for(const [value,label] of [['all','Todas'],['active','Activas'],['soon','Por vencer'],['expired','Vencidas'],['planned','Por iniciar']]){
+  for(const [value,label] of [['all','Todas'],['active','Activas'],['soon','Por vencer'],['expired','Vencidas'],['planned','Por iniciar'],['profiles-soon','Perfiles por vencer']]){
    const option=make('option','',label);option.value=value;filter.append(option);
   }
   filter.addEventListener('change',()=>{accountStatus=filter.value;offset=0;void refresh();});
@@ -2592,6 +2592,21 @@ function externalControl(page,target=null){
    const days=Math.round((Date.parse(date)-Date.parse(today))/86400000);
    if(!days)return 'Vence hoy';
    return days<0?'Venció hace '+Math.abs(days)+' días':days+' días restantes';
+  };
+  function availability(profiles,capacity){
+   const reserved=profiles.filter(profile=>!profile.end||profile.end>=today).length;
+   return {reserved,free:capacity==null?null:Math.max(0,capacity-reserved)};
+  }
+  function profileState(profile){
+   if(profile.end&&profile.end<today)return ['Vencido','red'];
+   if(profile.start&&profile.start>today)return ['Por iniciar','blue'];
+   if(!profile.end)return ['Sin fecha de fin','blue'];
+   const days=(Date.parse(profile.end)-Date.parse(today))/86400000;
+   return days<=7?['Por vencer','amber']:['Activo','green'];
+  }
+  const profileFields=group=>{
+   const [name,from,,end]=group.querySelectorAll('input');
+   return {name:name.value.trim(),start:from.value||null,end:end.value||null};
   };
   function edit(row){
    editor.replaceChildren();
@@ -2669,14 +2684,19 @@ function externalControl(page,target=null){
    due.required=true;
    const unlimited=field(form,'Cupos ilimitados','checkbox',{checked:row?row.capacity==null:false});
    const capacity=field(form,'Cupos de la cuenta','number',{value:row?.capacity??1,min:1,max:10000,required:true});
-   const expiry=make('p','cc166-note'),profileCount=make('p','cc166-note');
+   const expiry=make('p','cc166-note'),profileCount=make('p','cc433-badge');
+   profileCount.setAttribute('role','status');
    const profileList=make('div','cc431-profiles');
    function sync(){
     capacity.disabled=unlimited.checked;
     due.min=start.value;
     expiry.textContent=dayLabel(due.value);
-    const count=profileList.children.length;
-    profileCount.textContent=count+' perfiles registrados · '+(unlimited.checked?'Cupos ilimitados':capacity.value+' cupos');
+    const profiles=Array.from(profileList.children,profileFields);
+    const limit=unlimited.checked?null:Number(capacity.value);
+    const {reserved,free}=availability(profiles,limit);
+    profileCount.textContent=reserved+' asignados · '+(free==null?'Cupos ilimitados':free+' libres');
+    profileCount.dataset.tone=free===0?'amber':'green';
+    capacity.setCustomValidity(limit!==null&&reserved>limit?'Hay más perfiles vigentes o reservados que cupos.':'');
    }
    function addProfile(profile={}){
     const group=make('fieldset','cc431-profile');
@@ -2704,10 +2724,7 @@ function externalControl(page,target=null){
    form.append(save,cancel,feedback);editor.append(form);client.focus();
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
-    const profiles=Array.from(profileList.children,group=>{
-     const [name,from,,end]=group.querySelectorAll('input');
-     return {name:name.value.trim(),start:from.value||null,end:end.value||null};
-    });
+    const profiles=Array.from(profileList.children,profileFields);
     save.disabled=true;cancel.disabled=true;
     try{
      await api('rpc/cc431_external_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
@@ -2730,10 +2747,39 @@ function externalControl(page,target=null){
     make('span','cc430-expiry'+(days<0?' cc430-overdue':days<=7?' cc431-soon':''),dayLabel(row.expires_on)),
     make('p','cc166-note',[row.starts_on?'Desde '+row.starts_on:'','Hasta '+row.expires_on].filter(Boolean).join(' · ')));
    if(row.account_email)item.append(make('p','cc166-note',row.account_email));
+   const futureAccount=row.starts_on&&row.starts_on>today;
+   const usable=days>=0&&!futureAccount;
+   const soon=usable?profiles.filter(profile=>profileState(profile)[1]==='amber'):[];
+   const {reserved,free}=availability(profiles,row.capacity);
+   const badges=make('div','cc433-badges');
    const detail=make('details','cc431-details');
-   detail.append(make('summary','',profiles.length+' perfiles · '+(row.capacity==null?'Cupos ilimitados':row.capacity+' cupos')));
-   for(const profile of profiles)detail.append(make('p','cc166-note',[profile.name,profile.start?'Desde '+profile.start:'',dayLabel(profile.end)].filter(Boolean).join(' · ')));
-   item.append(detail);
+   const summary=make('summary','','Ver perfiles ('+profiles.length+')');
+   detail.append(summary);
+   function badge(label,tone){
+    const chip=make('span','cc433-badge',label);
+    chip.dataset.tone=tone;
+    return chip;
+   }
+   if(usable)badges.append(badge(free==null?'Cupos ilimitados':free+' libres',free===0?'amber':'green'),
+    badge(reserved+' asignados','blue'));
+   else badges.append(badge(futureAccount?'Cuenta por iniciar':'Cuenta vencida',futureAccount?'blue':'red'));
+   if(soon.length){
+    const alert=button(soon.length+(soon.length===1?' perfil por vencer':' perfiles por vencer'),()=>{
+     detail.open=true;detail.querySelector('[data-tone="amber"]')?.scrollIntoView({block:'nearest'});
+    },'cc433-badge');
+    alert.dataset.tone='amber';badges.append(alert);
+   }
+   const ordered=[...soon,...profiles.filter(profile=>!soon.includes(profile))];
+   for(const profile of ordered){
+    const [label,tone]=profileState(profile);
+    const line=make('div','cc433-profile-line');
+    line.append(make('strong','',profile.name),badge(label,tone));
+    if(profile.end)line.append(make('span','cc166-note',dayLabel(profile.end)+' · '+profile.end));
+    detail.append(line);
+   }
+   if(!profiles.length)detail.append(make('p','cc166-note','Aún no hay perfiles registrados.'));
+   item.append(badges,detail);
+   if(accountStatus==='profiles-soon')detail.open=true;
    if(row.has_password){
     const secret=make('p','cc166-note');secret.hidden=true;
     let timeout;
