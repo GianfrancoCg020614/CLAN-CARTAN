@@ -403,15 +403,20 @@ async function loanDetail(id){
  const active=l.status==='ACTIVE'&&decimal(l.balance)>0n;
  dialog('Préstamo '+code(l),`<div class="cy371-loan-heading"><h3>${esc(l.full_name)}</h3><span>${esc(l.status==='CANCELLED'?'Cancelado':decimal(l.balance)===0n?'Pagado':l.status==='CLOSED'?'Finalizado':'Activo')}</span></div><dl class="cy371-facts cy415-loan-amounts">${loanAmounts(l).map(([label,value,tone])=>`<div data-tone="${tone}"><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
  <dl class="cy371-facts">${[['Interés mensual',l.monthly_rate+'%'],['Plazo',l.months+' meses'],['Cuotas',l.installments.length],['Moneda',l.currency],['Inicio',date(l.issued_on)],['Vencimiento',date(l.final_due)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
- <div class="cy371-detail-actions">${active?button('Registrar abono','payment:'+id,'green')+button('Avisar por WhatsApp','whatsapp:'+id,'cc420-notify')+button('Corregir préstamo','correct:'+id,'cy417-correct'):''}${button('Ficha del cliente','client:'+l.client_id)}${button('Resumen para el cliente','summary:'+id)+button('Imprimir / guardar PDF','print')}${button('Acciones','actions:'+id+':detail')}</div>
+ <div class="cy371-detail-actions">${active?button('Registrar abono','payment:'+id,'green')+button('Avisar por WhatsApp','whatsapp:'+id,'cc420-notify'):
+ l.status==='ACTIVE'&&decimal(l.balance)===0n?button('Finalizar préstamo pagado','finish:'+id,'green'):''}
+ ${button('Resumen para el cliente','summary:'+id)}</div>
+ <details class="cc446-disclosure"><summary>Más acciones</summary><div class="cy371-detail-actions">
+ ${active?button('Corregir préstamo','correct:'+id,'cy417-correct')+button('Ampliar 1 mes o más','extend:'+id):''}
+ ${button('Ficha del cliente','client:'+l.client_id)}${button('Imprimir / guardar PDF','print')}</div></details>
  <details open><summary>Cronograma de pagos</summary><div class="cy371-modal-table"><table><thead><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr></thead><tbody>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</tbody></table></div></details>
  <details><summary>Pagos y abonos (${l.payments.length})</summary>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · <strong>${esc(money(p.amount,l.currency))}</strong> · ${esc(p.payment_method||'No indicado')}<br>${esc(p.memo||'')} ${button('Comprobante','receipt:'+p.id)}</p>`).join('')||'<p>Sin abonos registrados.</p>'}</details>
  <details><summary>Garantía y observaciones</summary><p>${esc(l.collateral||'Sin garantía registrada.')}</p><p>${esc(l.notes||'Sin observaciones.')}</p></details>
  <details><summary>Historial y correcciones</summary>${l.extensions.map(x=>`<p>${date(x.created_at)} · Ampliación: ${esc(x.old_months)} → ${esc(x.new_months)} meses · ${date(x.old_due_on)} → ${date(x.new_due_on)} · ${esc(x.reason||'')}</p>`).join('')}${l.corrections.map(x=>`<p>${date(x.created_at)} · Corrección: ${esc(x.reason)}${x.revised_issued_on?' · Inicio: '+esc(date(x.previous_issued_on))+' → '+esc(date(x.revised_issued_on)):''} · Total ${esc(money(x.total_due,l.currency))}</p>`).join('')||(!l.extensions.length?'<p>Sin cambios registrados.</p>':'')}</details>`);
 }
-async function loanActions(id,fromDetail=false){
+async function loanActions(id){
  const l=await api('cy371_loan',{p_id:id});
- dialog('Acciones · '+code(l),`<div class="cy371-pick-list">${button('Ver ficha','loan:'+id)}${l.status==='ACTIVE'&&decimal(l.balance)>0n?button('Registrar abono','payment:'+id)+button('Ampliar 1 mes o más','extend:'+id)+(fromDetail?'':button('Corregir préstamo','correct:'+id)):''}${l.status==='ACTIVE'&&decimal(l.balance)===0n?button('Finalizar préstamo pagado','finish:'+id):''}${button('Preparar mensaje de WhatsApp','whatsapp:'+id)}</div>`);
+ dialog('Acciones · '+code(l),`<div class="cy371-pick-list">${button('Ver ficha','loan:'+id)}${l.status==='ACTIVE'&&decimal(l.balance)>0n?button('Registrar abono','payment:'+id)+button('Ampliar 1 mes o más','extend:'+id)+button('Corregir préstamo','correct:'+id):''}${l.status==='ACTIVE'&&decimal(l.balance)===0n?button('Finalizar préstamo pagado','finish:'+id):''}${button('Preparar mensaje de WhatsApp','whatsapp:'+id)}</div>`);
 }
 async function editLoan(id,extend){
  const l=await api('cy371_loan',{p_id:id});
@@ -540,7 +545,7 @@ async function handle(e){
   else if(action==='client-history')await clientDetail(a,'history',Number(c));
   else if(action==='loan')await loanDetail(a);
   else if(action==='payment')await paymentForm(a);
-  else if(action==='actions')await loanActions(a,c==='detail');
+  else if(action==='actions')await loanActions(a);
   else if(action==='extend')await editLoan(a,true);
   else if(action==='correct')await editLoan(a,false);
   else if(action==='finish')await finishLoan(a);

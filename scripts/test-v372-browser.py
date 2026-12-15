@@ -207,13 +207,12 @@ with sync_playwright() as p:
     # Existing modification dialogs now show a read-only preview before confirmation.
     corrections_before=sql("select count(*) from public.cy_loan_corrections where loan_id="+literal(loan_id))
     page.evaluate('id=>window.cy53.openDetail(id)',loan_id)
-    page.wait_for_selector('.cy371-dialog [data-action^="actions:"]');page.locator('.cy371-dialog [data-action^="actions:"]').click()
+    page.locator('dialog[open] .cc446-disclosure > summary').click()
     page.locator('.cy371-dialog [data-action^="extend:"]').click()
     page.wait_for_selector('form[data-preview-valid="true"]')
     assert 'Vista previa de condiciones' in page.locator('.cy416-correction .cy411-preview').inner_text()
     page.locator('dialog[open] input[name=months]').fill('2')
     assert page.locator('form[data-preview-valid="true"]').count()==1
-    page.locator('[data-action=close-modal]').click()
     page.locator('[data-action=close-modal]').click()
     page.locator('.cy371-dialog [data-action^="correct:"]').click()
     page.wait_for_selector('form[data-preview-valid="true"]')
