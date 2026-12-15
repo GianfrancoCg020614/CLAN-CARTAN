@@ -2503,6 +2503,7 @@ function externalControl(page,target=null){
  const scope=target||null;
  const container=card(admin?(scope?'Acceso del usuario':'Cortesía general'):'Control de cuentas externas',
   admin?'Activa una cortesía por días o retírala cuando quieras.':'Organiza tus clientes y vencimientos de servicios externos.');
+ container.classList.add('cc430-external');
  const status=make('p','cc166-note','Consultando…');
  status.setAttribute('role','status');
  const body=make('div','');
@@ -2523,12 +2524,14 @@ function externalControl(page,target=null){
  const future=value=>!!value&&Date.parse(value)>Date.now();
  function adminTools(access){
   const expiry=scope?access.courtesy_until:access.global_until;
-  if(scope)body.append(metric('Acceso pagado',access.paid_until?safeDate(access.paid_until):'Sin pagos','blue'));
-  body.append(metric(scope?'Cortesía individual':'Cortesía general',future(expiry)?safeDate(expiry):'Inactiva','green'));
+  const tiles=make('div','cc430-tiles');
+  if(scope)tiles.append(metric('Acceso pagado',access.paid_until?safeDate(access.paid_until):'Sin pagos','blue'));
+  tiles.append(metric(scope?'Cortesía individual':'Cortesía general',future(expiry)?safeDate(expiry):'Inactiva','green'));
+  body.append(tiles);
   const form=make('form','cc166-form');
   const days=field(form,'Días de cortesía','number',{required:true,min:'1',max:'365',value:'30'});
   const reason=field(form,'Motivo','text',{required:true,minLength:3,maxLength:300});
-  const change=async(b,count)=>{
+  const change=async count=>{
    if(!current()||!reason.reportValidity())return;
    if(!confirm(count?'¿Confirmas la cortesía por '+count+' días?':'¿Confirmas retirar esta cortesía?'))return;
    form.querySelectorAll('button').forEach(control=>control.disabled=true);
@@ -2538,8 +2541,8 @@ function externalControl(page,target=null){
    }catch(e){report(e);}
    finally{form.querySelectorAll('button').forEach(control=>control.disabled=false);}
   };
-  const grant=button('Activar cortesía',()=>{if(days.reportValidity())void change(grant,Number(days.value));},'cc166-primary');
-  const revoke=button('Retirar cortesía',()=>void change(revoke,0),'cc166-secondary');
+  const grant=button('Activar cortesía',()=>{if(days.reportValidity())void change(Number(days.value));},'cc166-primary');
+  const revoke=button('Retirar cortesía',()=>void change(0),'cc166-secondary');
   revoke.disabled=!future(expiry);
   form.append(grant,revoke);
   form.addEventListener('submit',e=>{e.preventDefault();grant.click();});
@@ -2547,8 +2550,10 @@ function externalControl(page,target=null){
  }
  function userTools(access,rows){
   const paid=future(access.paid_until),courtesy=future(access.global_until)||future(access.courtesy_until);
-  body.append(metric('Vigencia',access.active_until?safeDate(access.active_until):'Sin activar',access.active?'green':'amber'),
+  const tiles=make('div','cc430-tiles');
+  tiles.append(metric('Vigencia',access.active_until?safeDate(access.active_until):'Sin activar',access.active?'green':'amber'),
    metric('Tarifa mensual',price(access.amount_pen),'blue'));
+  body.append(tiles);
   if(courtesy)body.append(make('p','cc166-note','Tienes una cortesía vigente.'));
   else{
    const label=paid?'Renovar':'Activar';
@@ -2589,10 +2594,13 @@ function externalControl(page,target=null){
   if(access.active)body.append(button('Registrar cuenta',()=>edit(null),'cc166-secondary'));
   else body.append(make('p','cc166-note','Activa el módulo para añadir o editar tus cuentas.'));
   body.append(editor);
-  const list=make('div','');
+  const list=make('div','cc430-list');
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   for(const row of rows.slice(0,20)){
    const item=make('article','cc166-card');
-   item.append(make('strong','',row.client),make('p','cc166-note',row.service+' · Vence '+row.expires_on));
+   const expired=row.expires_on<today;
+   item.append(make('strong','',row.client),make('p','cc166-note',row.service),
+    make('span','cc430-expiry'+(expired?' cc430-overdue':''),(expired?'Venció el ':'Vence el ')+row.expires_on));
    if(access.active)item.append(button('Editar',()=>edit(row),'cc166-secondary'));
    list.append(item);
   }
