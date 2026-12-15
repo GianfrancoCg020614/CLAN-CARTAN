@@ -267,3 +267,6 @@ html body.view-store #app #productos :is(.product-preview,.cc422-terms) {
 .cc430-external .cc431-details {padding:.5rem 0}
 .cc430-external .cc431-details summary {cursor:pointer}
 .cc430-external .cc431-soon {color:inherit;background:#b57c002a;border:1px solid #aa760f}
+.cc430-external .cc432-options {display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.cc430-external .cc432-options select {max-width:100%;min-width:0}
+.cc430-external .cc432-options p:empty {display:none}
