@@ -45,7 +45,14 @@ try{
    const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(`artifacts/v304/${width}-${theme}.png`,Buffer.from(shot.data,'base64'));results.push(check);
   }
  }
- // Theme and display currency survive reload; the real selector dispatches its change event.
+ await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+ await evaluate("document.querySelector('.cc447-hero-primary').click()");
+ assert.equal(await evaluate("document.activeElement.id"),'cc447-negocios');
+ await evaluate("document.querySelector('.cc447-shortcuts a[href=\"#cc447-alquiler\"]').click()");
+ assert.equal(await evaluate("document.activeElement.id"),'cc447-alquiler');
+ assert.equal(await evaluate("document.activeElement.closest('article').classList.contains('cc447-highlight')"),true);
+ assert.equal(await evaluate("getComputedStyle(document.activeElement.closest('article')).transitionDuration"),'0s');
+  // Theme and display currency survive reload; the real selector dispatches its change event.
  await evaluate(`(()=>{const s=document.querySelector('.cc283-home-currency select');s.value='USD';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
  await send('Page.reload');await loaded();
  assert.equal(await evaluate("document.documentElement.dataset.ccTheme"),'light');
@@ -71,7 +78,7 @@ try{
  await evaluate("document.querySelector('#cc223-auth-close').click()");
  await evaluate("cc77Auth(false);document.querySelector('#cc-real-email').value='correo-invalido'");
  assert.equal(await evaluate("document.querySelector('#cc-real-email').checkValidity()"),false,'Correo inválido');
- await evaluate("document.querySelector('#cc223-auth-close').click();document.querySelector('.cc217-stream button').click()");await pause(350);
+ await evaluate("document.querySelector('#cc223-auth-close').click();document.querySelector('.cc447-hero-actions button').click()");await pause(350);
  assert.equal(await evaluate("!!document.querySelector('#productos .v23-catalog-section')?.getClientRects().length"),true,'Catálogo público');
  assert.equal(await evaluate("document.querySelector('#cc223-whatsapp').href.startsWith('https://wa.me/51923319637')"),true,'Contacto existente');
  assert.deepEqual(badResources,[],'Recursos locales rotos');assert.deepEqual(errors,[],'Excepciones JavaScript');

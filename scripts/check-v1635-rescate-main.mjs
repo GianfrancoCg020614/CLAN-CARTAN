@@ -7,7 +7,6 @@ const alquiler=read('scripts/v161-1-mi-alquiler.js');
 const css=read('styles/v164-portal-4-negocios.css');
 // Una sola web oficial; rescate aditivo y sin sobreescribir Auth/moneda/referidos.
 for(const needed of [
- 'Cuatro negocios, una sola cuenta',
  'Una cuenta para cuatro negocios',
  'STREAM BULL', 'COBRA YA', 'MI COCHERA', 'MI ALQUILER',
  'scripts/v161-1-mi-alquiler.js?v=',
@@ -19,6 +18,7 @@ for(const needed of [
  'id="cc164-privacy"', 'id="cc161-marketing"',
  'scripts/v158-mi-cochera.js'
 ])assert.ok(html.includes(needed),'Falta en main integrado: '+needed);
+assert.match(html,/<h1><span>Cuatro negocios\.<\/span>\s*<span>Una sola cuenta\.<\/span><\/h1>/, 'La portada debe presentar los cuatro negocios');
 assert.match(html,/scripts\/v160-invitation-register\.js\?v=\d+/, 'El script de invitaciones debe conservar una versión de caché');
 // Los módulos de alquiler ya se activaron en versiones posteriores.
 // Su acceso y los RPC esenciales se verifican en la prueba V226.4.
