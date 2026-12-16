@@ -26,7 +26,7 @@ html[data-cc-theme] :is(#ma1611layer,#ma1612dialog,#ma3dialog) {
 #cy53layer.cy371-layer { --cc-panel-landscape:url('../assets/panel-cobra-andes-v451.webp'); }
 #mc158layer.mc373-layer { --cc-panel-landscape:url('../assets/panel-cochera-costa-v451.webp'); --cc-landscape-focus:74%; }
 #ma1611layer.ma388-layer { --cc-panel-landscape:url('../assets/panel-alquiler-valle-v451.webp'); }
-#cc166-panel.sb389-mode { --cc-panel-landscape:url('../assets/panel-stream-dunas-v451.webp'); --cc-landscape-focus:32%; }
+#cc166-panel.sb389-mode { --cc-panel-landscape:url('../assets/panel-stream-dunas-v451.webp'); }
 
 html[data-cc-theme] #cy53layer.cy371-layer .cy371-main,
 html[data-cc-theme] #mc158layer.mc373-layer .mc158main,
