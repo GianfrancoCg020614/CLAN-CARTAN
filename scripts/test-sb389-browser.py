@@ -112,6 +112,14 @@ with sync_playwright() as p:
     go('Mis publicaciones');assert page.locator('.sb389-composer').get_attribute('open') is None;page.locator('.sb389-composer summary').click();form=page.locator('#cc166-publish-form');form.locator('[name=title]').fill('Borrador conservado');page.get_by_label('Actualizar datos',exact=True).click();page.wait_for_timeout(300);assert page.locator('#cc166-publish-form [name=title]').input_value()=='Borrador conservado';assert 'Publicación propia' in page.locator('#cc166-content').inner_text();assert 'Publicación ajena' not in page.locator('#cc166-content').inner_text();assert any('seller_id=eq.' in x for x in requests)
     approved=False;page.evaluate('CC_V53_SESSION.isAdmin=true;cc166RefreshPanel()');page.wait_for_function("document.querySelector('#cc166-role')?.textContent.startsWith('RESELLER')");assert page.locator('.cc166-navitem[aria-label="Mis publicaciones"]').count()==0;assert page.locator('#cc166-publish-form').count()==0
    if role=='reseller' and width==1366:
+    page.locator('button',has_text='+ AGREGAR CUENTA').click()
+    account_code=page.locator('#sb317dialog input[name=code]')
+    account_code.fill('CUENTA EN BORRADOR')
+    with page.expect_response(lambda r:'/rpc/cc_finance_wallet' in r.url):
+     page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_timeout(150)
+    assert account_code.is_visible() and account_code.input_value()=='CUENTA EN BORRADOR'
+    page.keyboard.press('Escape')
     go('Cuentas externas')
     page.locator('.cc436-account-summary').click()
     page.get_by_role('button',name='Agregar perfil',exact=False).click()

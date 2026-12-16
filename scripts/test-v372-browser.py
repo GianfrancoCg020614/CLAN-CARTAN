@@ -278,10 +278,19 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
     assert page.locator('#cy371status').inner_text()
     offline=False
+    page.locator('.cy371-actions [data-action=new-client]').click()
+    draft=page.locator('dialog[open] input[name=full_name]')
+    draft.fill('Cliente en borrador')
+    offline=True
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.wait_for_function("document.querySelector('dialog[open] .cy371-form-status')?.textContent.includes('Tus datos siguen aquí')")
+    assert draft.is_visible() and draft.input_value()=='Cliente en borrador'
+    offline=False
     access_denied=True
     page.evaluate("window.dispatchEvent(new Event('focus'))")
     page.wait_for_selector('.cy371-gate:not([hidden])')
     assert page.locator('.cy371-layout').is_hidden()
+    assert not draft.count()
     assert page.locator('#cy371content').inner_text()==''
     print('PASS network failure and fail-closed expired activation')
     access_denied=False
