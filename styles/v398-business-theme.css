@@ -129,8 +129,8 @@ html[data-cc-theme] #cc166-panel .cc166-brand{color:var(--ui-text);border-color:
 html[data-cc-theme] #cc166-panel .cc166-brand small{color:var(--ui-muted)}
 html[data-cc-theme] #cc166-panel .cc166-movement>strong{white-space:nowrap;flex-shrink:0}
 /* Paletas de negocios para superficies, indicadores y acciones. */
-html[data-cc-theme=light]{--card-fill:17%;--card-edge-fill:6%;--stat-fill:15%;--workspace-fill:13%}
-html[data-cc-theme=dark]{--card-fill:34%;--card-edge-fill:11%;--stat-fill:27%;--workspace-fill:18%}
+html[data-cc-theme=light]{--card-fill:17%;--card-edge-fill:6%;--stat-fill:15%}
+html[data-cc-theme=dark]{--card-fill:34%;--card-edge-fill:11%;--stat-fill:27%}
 html[data-cc-theme=light]{--v-blue:#2563A5;--v-teal:#087C86;--v-green:#187847;--v-gold:#9B6414;--v-purple:#7945BA;--v-red:#B33D42}
 html[data-cc-theme=dark]{--v-blue:#79B9FF;--v-teal:#63D5DF;--v-green:#7ED9AC;--v-gold:#F5C66F;--v-purple:#C2A0FF;--v-red:#FFA4AE}
 html[data-cc-theme] #cy53layer{--ui-accent:#7542B4;--brand-vivid:var(--v-purple)}
@@ -175,7 +175,6 @@ html[data-cc-theme=light]{--ui-bg:#F4F7FB;--ui-surface:#FFFFFF;--ui-alt:#EBF0F7;
 html[data-cc-theme=dark]{--ui-bg:#111B2A;--ui-surface:#1B293A;--ui-alt:#243448;--ui-text:#EDF2F8;--ui-muted:#B2C1D5;--ui-line:#35475E;--ui-shadow:0 8px 26px #050B151F}
 html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer,#ma1611layer.ma388-layer,#cc166-panel.sb389-mode.cc176-admin){font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;letter-spacing:-.015em}
 html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer,#ma1611layer.ma388-layer,#cc166-panel.sb389-mode.cc176-admin) :is(h1,h2,h3,h4){letter-spacing:-.035em;line-height:1.25}
-html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer,#ma1611layer.ma388-layer,#cc166-panel.sb389-mode.cc176-admin) :is(.cy371-main,.mc158main,.ma1611-content,.cc166-workspace){background:radial-gradient(ellipse 85% 340px at 100% 0,color-mix(in srgb,var(--brand-vivid) 6%,transparent),transparent),var(--ui-bg)}
 html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer,#ma1611layer.ma388-layer,#cc166-panel.sb389-mode.cc176-admin) :is(.cy371-sidebar,.mc158sidebar,.ma388-sidebar,.cc166-sidebar){background:var(--ui-bg);border-color:var(--ui-line)}
 html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer,#ma1611layer.ma388-layer,#cc166-panel.sb389-mode.cc176-admin) :is(.cy371-sidebar button,.mc158sidebar button,.ma388-sidebar button,.cc166-navitem):not(.active):not(.selected):not(.is-current):not([aria-current=page]){background:transparent;border-color:transparent;box-shadow:none;color:var(--ui-muted)}
 html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer,#ma1611layer.ma388-layer,#cc166-panel.sb389-mode.cc176-admin) :is(.cy371-sidebar button,.mc158sidebar button,.ma388-sidebar button,.cc166-navitem){border-radius:14px;min-height:46px;font-weight:600}
@@ -229,19 +228,6 @@ html[data-cc-theme] #ma1611layer.ma388-layer .ma398-overview strong>span{letter-
   #cc166-panel.sb389-mode .sb389-back { margin-left: 10px; }
 }
 
-
-/* Fondo de trabajo con un acento por negocio y una base con contraste. */
-html[data-cc-theme] :is(
-  #cy53layer.cy371-layer .cy371-main,
-  #mc158layer .mc158main,
-  #ma1611layer.ma388-layer .ma1611-content,
-  #cc166-panel.sb389-mode.cc176-admin .cc166-content
-) {
-  background:
-    radial-gradient(ellipse at 5% 0, color-mix(in srgb, var(--brand-vivid) var(--workspace-fill), transparent), transparent 39rem),
-    radial-gradient(ellipse at 100% 12%, color-mix(in srgb, var(--v-teal) var(--workspace-fill), transparent), transparent 34rem),
-    var(--ui-bg);
-}
 
 html[data-cc-theme] #ma1611layer.ma388-layer .ma398-metric-label {
   display: flex;
