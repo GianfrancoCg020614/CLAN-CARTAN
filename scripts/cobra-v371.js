@@ -45,6 +45,7 @@ function closeModal(){
  const prior=modalHistory.pop();modal=prior?.node||null;
  if(modal){layer.append(modal);modal.showModal();}
  returnFocus?.focus?.();returnFocus=prior?.focus||null;
+ if(!modal&&opened&&!access?.allowed)void checkAccess();
 }
 function clearModals(){while(modal)closeModal();}
 function dialog(title,body){
@@ -67,6 +68,10 @@ function bindForm(node,kind,read,onSaved){
   const msg=form.querySelector('[role=status]'),save=form.querySelector('[type=submit]');
   busy=true;save.disabled=true;let submitted=false;
   try{
+   if(!access?.allowed){
+    await checkAccess();
+    if(!access?.allowed||!node.isConnected)return;
+   }
    const payload=frozen||read(new FormData(form));if(!payload)return;
    const hash=await fingerprint({kind,payload}),storageKey='cy371:pending:'+session().userId;
    let stored;try{stored=JSON.parse(sessionStorage.getItem(storageKey));}catch{}
@@ -170,7 +175,13 @@ async function checkAccess(force=false){
   }
  }catch(e){
   if(generation!==epoch)return;
-  access=null;shell.hidden=true;gate.hidden=false;clearModals();hideResults();$('cy371summary').replaceChildren();$('cy371content').replaceChildren();
+  access=null;
+  const draftStatus=modal?.querySelector('form .cy371-form-status');
+  if(draftStatus&&!shell.hidden&&owner===session()?.userId&&(!e.status||e.status===429||e.status>=500)){
+   draftStatus.textContent='No se pudo verificar la conexión. Tus datos siguen aquí. Pulsa Guardar para reintentar.';
+   return;
+  }
+  shell.hidden=true;gate.hidden=false;clearModals();hideResults();$('cy371summary').replaceChildren();$('cy371content').replaceChildren();
   $('cy371gateStatus').textContent='No se pudo verificar la activación. Comprueba la conexión y vuelve a intentar.';
  }finally{checking=false;}
 }

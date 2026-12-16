@@ -3467,6 +3467,10 @@ function render(startAtTop=false){
  // A focus refresh or same-user JWT rotation must keep the live form and dialog.
  if(!startAtTop&&view==='external'&&!data.admin&&!app.hidden&&
     app.querySelector('#cc166-content .cc430-external :is(dialog[open],form.cc431-editor)'))return;
+ // Refreshing the dashboard must not detach the owner of an active operations form.
+ if(!startAtTop&&verified&&!data.admin&&!app.hidden&&
+    ['stream-operations','business:STREAM_BULLS'].includes(view)&&access('STREAM_BULLS').ok&&
+    el('sb317dialog')?.querySelector('form')&&app.querySelector('#sb195-attention'))return;
  const canSetSupplier=verified&&!data.admin&&data.superPermission;
  if(verified&&view==='supplier-onboarding'&&(!canSetSupplier||data.supplierProfile?.public_id))view='stream-operations';
  if(canSetSupplier&&data.supplierProfile===null&&!app.hidden&&(!supplierWelcomeShown||view==='publish')){
