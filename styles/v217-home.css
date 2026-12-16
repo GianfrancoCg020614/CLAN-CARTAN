@@ -123,13 +123,14 @@ html[data-cc-theme='light'] #cc77home.cc304-home .cc295-credit{color:#173f54!imp
 #cc77home.cc304-home {
  --surface:linear-gradient(160deg,#152438,#101b2b);
  --page:#0c1420;--edge:#33465b;
+ --cc-home-banner:url('../assets/cc-home-moon-v450.webp');
  background:var(--page) var(--landscape) center/cover no-repeat!important;
 }
 #cc77home.cc304-home .cc77wrap{max-width:1510px!important;padding-inline:clamp(16px,4vw,64px)!important}
 #cc77home.cc304-home .cc77top{padding-inline:0!important}
 #cc77home.cc304-home .cc77top::before{content:none!important}
 #cc77home.cc304-home .cc77intro{align-items:flex-start!important;justify-content:center!important;text-align:left!important;height:auto!important;min-height:290px!important;padding:clamp(30px,5vw,72px)!important;margin:10px 0 36px!important;border:1px solid #345166!important;border-radius:25px!important;background:#112233!important}
-#cc77home.cc304-home .cc77intro::before{inset:0!important;height:auto!important;aspect-ratio:auto!important;mask:none!important;-webkit-mask:none!important;background:linear-gradient(90deg,#112233 8%,#112233f2 37%,#11223315 100%),url('../assets/night-landscape-v304.avif') center right/cover no-repeat!important}
+#cc77home.cc304-home .cc77intro::before{inset:0!important;height:auto!important;aspect-ratio:auto!important;mask:none!important;-webkit-mask:none!important;background:linear-gradient(90deg,#112233 8%,#112233f2 37%,#11223315 100%),var(--cc-home-banner) 86% center/cover no-repeat!important;border-radius:inherit}
 #cc77home.cc304-home .cc77intro h1{color:#f8fafc!important;font:800 clamp(38px,5.6vw,84px)/.98 system-ui,sans-serif!important;letter-spacing:-.065em!important;text-shadow:none!important}
 #cc77home.cc304-home .cc77intro h1 span{display:block;color:inherit;text-shadow:none!important}
 #cc77home.cc304-home .cc77intro h1 span:last-child{color:#8be5d5}
@@ -140,10 +141,14 @@ html[data-cc-theme='light'] #cc77home.cc304-home .cc295-credit{color:#173f54!imp
 #cc77home.cc304-home .cc447-shortcuts{display:flex;flex-wrap:wrap;gap:7px}
 #cc77home.cc304-home .cc447-shortcuts a{color:var(--text);background:transparent;border-color:var(--edge);font-size:12px;padding-inline:10px}
 #cc77home.cc304-home .cc77cards>article{min-height:0!important;border:1px solid var(--edge)!important;border-radius:17px!important;box-shadow:none!important;scroll-margin-top:14px;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+#cc77home.cc304-home .cc77cards > article:is(.cc217-cobra,.cc217-cochera,.cc217-alquiler,.cc217-stream) {
+ background:linear-gradient(155deg,color-mix(in srgb,var(--v411-brand) 17%,var(--page)),var(--page) 80%)!important;
+ border-top-color:color-mix(in srgb,var(--v411-brand) 72%,var(--edge))!important;
+}
 #cc77home.cc304-home .cc77cards>article.cc447-highlight{border-color:#69cfbc!important;box-shadow:0 0 0 2px #69cfbc66!important}
 #cc77home.cc304-home .cc77cards button{border-radius:10px!important}
 #cc77home.cc304-home :is(.cc447-directory h2,.cc77cards h2):focus-visible{outline:2px solid #69cfbc;outline-offset:5px}
-html[data-cc-theme=light] #cc77home.cc304-home{--page:#f2f5f7;--text:#162b3d;--muted:#334e62;--surface:linear-gradient(160deg,#fff,#edf4f7);--edge:#9eb4c3}
+html[data-cc-theme=light] #cc77home.cc304-home{--cc-home-banner:var(--landscape);--page:#f2f5f7;--text:#162b3d;--muted:#334e62;--surface:linear-gradient(160deg,#fff,#edf4f7);--edge:#9eb4c3}
 @media(hover:hover) and (pointer:fine){
  #cc77home.cc304-home .cc77cards>article:hover{transform:translateY(-4px);border-color:#69cfbc!important}
 }

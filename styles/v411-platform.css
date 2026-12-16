@@ -1,27 +1,48 @@
 /* Brand colors are used for accents. Text and controls retain contrast in both themes. */
 #cy53layer.cy371-layer, #cc77home .cc217-cobra {
-  --v411-brand:#7C3AED; --v411-second:#2563EB; --v411-accent:#14B8A6; --v411-success:#22C55E; --v411-button:#5b21b6;
+  --v411-brand:#9666ef; --v411-second:#c4a8ff; --v411-accent:#9f7aea; --v411-success:#22C55E; --v411-button:#5b21b6;
+  --cc-business-pattern:radial-gradient(circle at 1px 1px,var(--cc-pattern-ink) 1px,transparent 1.6px) 0 0/22px 22px;
 }
 #mc158layer.mc373-layer, #cc77home .cc217-cochera {
-  --v411-brand:#F59E0B; --v411-second:#F97316; --v411-accent:#0891B2; --v411-success:#14B8A6; --v411-button:#85420e;
+  --v411-brand:#48a4df; --v411-second:#9bcdf1; --v411-accent:#429bd2; --v411-success:#14B8A6; --v411-button:#165785;
+  --cc-business-pattern:repeating-linear-gradient(125deg,var(--cc-pattern-ink) 0 1px,transparent 1px 36px);
 }
 #ma1611layer.ma388-layer, #cc77home .cc217-alquiler {
-  --v411-brand:#D4A72C; --v411-second:#EAB308; --v411-accent:#0D9488; --v411-success:#16A34A; --v411-button:#76530b;
+  --v411-brand:#42ae8b; --v411-second:#86ceb6; --v411-accent:#359a78; --v411-success:#16A34A; --v411-button:#176348;
+  --cc-business-pattern:
+    linear-gradient(90deg,var(--cc-pattern-ink) 1px,transparent 1px) 0 0/56px 36px,
+    linear-gradient(var(--cc-pattern-ink) 1px,transparent 1px) 0 0/56px 36px;
 }
-#cc166-panel.sb389-mode, #cc77home .cc217-stream, #app .cc117-header {
-  --v411-brand:#D4AF37; --v411-second:#F59E0B; --v411-accent:#7C3AED; --v411-success:#2563EB; --v411-button:#735117;
+#cc166-panel.sb389-mode, #cc77home .cc217-stream, html body.view-store {
+  --v411-brand:#d8a74f; --v411-second:#f5d896; --v411-accent:#c38e46; --v411-success:#2563EB; --v411-button:#735117;
+  --cc-business-pattern:repeating-linear-gradient(90deg,var(--cc-pattern-ink) 0 2px,transparent 2px 10px,var(--cc-pattern-ink) 10px 11px,transparent 11px 32px);
 }
-html[data-cc-theme=dark] { --v411-tint:20%; --v411-panel-tint:13%; }
-html[data-cc-theme=light] { --v411-tint:11%; --v411-panel-tint:7%; }
+html[data-cc-theme=dark] { --v411-tint:20%; --v411-panel-tint:13%; --cc-pattern-strength:15%; }
+html[data-cc-theme=light] { --v411-tint:11%; --v411-panel-tint:7%; --cc-pattern-strength:11%; }
+
+html[data-cc-theme] :is(#mc158layer,#mc158dialog) {
+  --ui-accent:#215e9b;
+  --brand-vivid:var(--v-blue);
+}
+html[data-cc-theme] :is(#ma1611layer,#ma1612dialog,#ma3dialog) {
+  --ui-accent:#226c50;
+  --brand-vivid:var(--v-green);
+}
 
 html[data-cc-theme] #cy53layer.cy371-layer .cy371-main,
 html[data-cc-theme] #mc158layer.mc373-layer .mc158main,
 html[data-cc-theme] #ma1611layer.ma388-layer .ma1611-content,
-html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-content {
+html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-content,
+html[data-cc-theme] body.view-store #app .cc399-catalog {
+  --cc-pattern-ink:color-mix(in srgb,var(--v411-accent) var(--cc-pattern-strength),transparent);
   background:
-    radial-gradient(ellipse at 0 0, color-mix(in srgb,var(--v411-brand) var(--v411-tint),transparent),transparent 46rem),
-    radial-gradient(ellipse at 100% 30%,color-mix(in srgb,var(--v411-accent) var(--v411-tint),transparent),transparent 42rem),
-    var(--ui-bg);
+    linear-gradient(180deg,transparent,var(--cc-business-base,var(--ui-bg)) 48rem),
+    var(--cc-business-pattern),
+    radial-gradient(ellipse at top right,color-mix(in srgb,var(--v411-brand) var(--v411-tint),transparent),transparent 55rem),
+    var(--cc-business-base,var(--ui-bg));
+}
+html[data-cc-theme] body.view-store #app .cc399-catalog {
+  --cc-business-base:var(--cat-bg);
 }
 html[data-cc-theme] #cy53layer.cy371-layer .cy371-header,
 html[data-cc-theme] #mc158layer.mc373-layer .mc158head,
