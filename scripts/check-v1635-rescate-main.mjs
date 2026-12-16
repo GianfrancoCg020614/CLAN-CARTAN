@@ -7,7 +7,7 @@ const alquiler=read('scripts/v161-1-mi-alquiler.js');
 const css=read('styles/v164-portal-4-negocios.css');
 // Una sola web oficial; rescate aditivo y sin sobreescribir Auth/moneda/referidos.
 for(const needed of [
- 'Una cuenta para cuatro negocios',
+ 'Recargas sujetas a verificación del proveedor',
  'STREAM BULL', 'COBRA YA', 'MI COCHERA', 'MI ALQUILER',
  'scripts/v161-1-mi-alquiler.js?v=',
  'scripts/v1635-rescate-ui.js',
