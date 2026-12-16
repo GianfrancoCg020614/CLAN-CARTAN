@@ -122,8 +122,8 @@ html[data-cc-theme='light'] #cc77home.cc304-home .cc295-credit{color:#173f54!imp
 @layer cc-public-home {
 #cc77home.cc304-home {
  --surface:linear-gradient(160deg,#152438,#101b2b);
- --page:#0c1420;--edge:#33465b;--action:#8be5d5;--ink:#092923;
- background:var(--page)!important;
+ --page:#0c1420;--edge:#33465b;
+ background:var(--page) var(--landscape) center/cover no-repeat!important;
 }
 #cc77home.cc304-home .cc77wrap{max-width:1510px!important;padding-inline:clamp(16px,4vw,64px)!important}
 #cc77home.cc304-home .cc77top{padding-inline:0!important}
