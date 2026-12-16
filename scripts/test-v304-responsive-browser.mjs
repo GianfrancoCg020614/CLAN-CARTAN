@@ -46,8 +46,7 @@ try{
   }
  }
  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
- await evaluate("document.querySelector('.cc447-hero-primary').click()");
- assert.equal(await evaluate("document.activeElement.id"),'cc447-negocios');
+ assert.equal(await evaluate("document.querySelectorAll('.cc77intro :is(a,button)').length"),0);
  await evaluate("document.querySelector('.cc447-shortcuts a[href=\"#cc447-alquiler\"]').click()");
  assert.equal(await evaluate("document.activeElement.id"),'cc447-alquiler');
  assert.equal(await evaluate("document.activeElement.closest('article').classList.contains('cc447-highlight')"),true);
@@ -78,7 +77,7 @@ try{
  await evaluate("document.querySelector('#cc223-auth-close').click()");
  await evaluate("cc77Auth(false);document.querySelector('#cc-real-email').value='correo-invalido'");
  assert.equal(await evaluate("document.querySelector('#cc-real-email').checkValidity()"),false,'Correo inválido');
- await evaluate("document.querySelector('#cc223-auth-close').click();document.querySelector('.cc447-hero-actions button').click()");await pause(350);
+ await evaluate("document.querySelector('#cc223-auth-close').click();document.querySelector('.cc217-stream button').click()");await pause(350);
  assert.equal(await evaluate("!!document.querySelector('#productos .v23-catalog-section')?.getClientRects().length"),true,'Catálogo público');
  assert.equal(await evaluate("document.querySelector('#cc223-whatsapp').href.startsWith('https://wa.me/51923319637')"),true,'Contacto existente');
  assert.deepEqual(badResources,[],'Recursos locales rotos');assert.deepEqual(errors,[],'Excepciones JavaScript');
