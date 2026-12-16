@@ -54,6 +54,9 @@ with sync_playwright() as p:
    for theme in ['light','dark']:
     page.evaluate('(v)=>CCTheme.set(v)',theme)
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    if width<=520:
+     assert page.locator('.cc169-offer').first.evaluate('(e)=>e.offsetWidth >= e.parentElement.clientWidth - 2')
+    assert 'panel-stream-dunas-v451.webp' in page.locator('.cc399-catalog').evaluate('(e)=>getComputedStyle(e).backgroundImage')
     assert page.locator('.cc169-buy').count()==4
     cover=page.get_by_role('button',name='Ver detalles de Netflix · Acceso mensual')
     expect(cover.locator('img')).to_be_visible()

@@ -85,7 +85,7 @@ try{
  assert.equal(await evaluate("document.querySelector('#cc-real-email').checkValidity()"),false,'Correo inválido');
  await evaluate("document.querySelector('#cc223-auth-close').click();document.querySelector('.cc217-stream button').click()");await pause(350);
  assert.equal(await evaluate("!!document.querySelector('#productos .v23-catalog-section')?.getClientRects().length"),true,'Catálogo público');
- assert.match(await evaluate("getComputedStyle(document.querySelector('.cc399-catalog')).backgroundImage"),/repeating-linear-gradient/);
+ assert.match(await evaluate("getComputedStyle(document.querySelector('.cc399-catalog')).backgroundImage"),/panel-stream-dunas-v451\.webp/);
  assert.equal(await evaluate("document.querySelector('#cc223-whatsapp').href.startsWith('https://wa.me/51923319637')"),true,'Contacto existente');
  assert.deepEqual(badResources,[],'Recursos locales rotos');assert.deepEqual(errors,[],'Excepciones JavaScript');
  fs.writeFileSync('artifacts/v304/results.json',JSON.stringify({results,publicFlows:6,themePersistence:true,currencyPersistence:true,invalidEmail:true,badResources,errors},null,2));
