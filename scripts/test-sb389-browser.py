@@ -28,6 +28,7 @@ with sync_playwright() as p:
    own_product={'id':'own-product','seller_id':UID,'service':'Netflix','title':'Publicación propia','price_pen':12,'stock':5,'status':'ACTIVE','duration_days':30}
    foreign_product={'id':'foreign-product','seller_id':'another-user','service':'Netflix','title':'Publicación ajena','price_pen':15,'stock':5,'status':'ACTIVE','duration_days':30}
    orders=[{'id':'own-purchase','order_code':'ORD-123456','buyer_id':UID,'seller_id':'another-user','title':'Mi compra de prueba','status':'PAID_AWAITING_DELIVERY','price_pen':15,'seller_payable_pen':12,'admin_fee_pen':3},{'id':'own-sale','order_code':'ORD-654321','buyer_id':'another-user','seller_id':UID,'title':'Mi venta de prueba','status':'PAID_AWAITING_DELIVERY','price_pen':12,'seller_payable_pen':10,'admin_fee_pen':2}]
+   external_profiles=[]
    def route(r):
     req=r.request;n=req.url.split('/rest/v1/')[-1].split('?')[0];params=parse_qs(urlparse(req.url).query);requests.append(req.url)
     if n=='rpc/cc394_admin_overview':r.fulfill(json={'users':30,'pending_orders':2,'pending_recharges':1,'user_funds_pen':100});return
@@ -43,6 +44,12 @@ with sync_playwright() as p:
     if n=='cc_portal_stream_products':r.fulfill(json=[own_product] if 'seller_id' in params else [foreign_product]);return
     if n=='rpc/cc_portal_my_stream_prices':r.fulfill(json=[{'id':'own-product','public_price_pen':12,'distributor_price_pen':10}] if role=='super' or admin else []);return
     if n=='rpc/cc_portal_my_stream_orders':r.fulfill(json=orders);return
+    if n=='rpc/cc430_external_status':r.fulfill(json={'active':True,'amount_pen':20,'active_until':'2099-12-31'});return
+    if n=='rpc/cc441_external_list':
+     r.fulfill(json=[{'id':'external-fixture','service':'ChatGPT','client':'Cuenta de prueba','expires_on':'2099-12-31','capacity':5,'profiles':external_profiles}]);return
+    if n=='rpc/cc441_external_profile_save':
+     external_profiles.append(req.post_data_json['p_profile'])
+     r.fulfill(json=True);return
     if n=='rpc/sb_oper_has_access_v195':r.fulfill(json=paid or admin);return
     tables={'sb_oper_accounts':accounts,'sb_oper_slots':slots,'sb_oper_clients':clients,'sb_oper_contracts':contracts,'sb_oper_assignments':assignments}
     if n in tables:r.fulfill(json=tables[n]);return
@@ -104,6 +111,36 @@ with sync_playwright() as p:
    if role=='super':
     go('Mis publicaciones');assert page.locator('.sb389-composer').get_attribute('open') is None;page.locator('.sb389-composer summary').click();form=page.locator('#cc166-publish-form');form.locator('[name=title]').fill('Borrador conservado');page.get_by_label('Actualizar datos',exact=True).click();page.wait_for_timeout(300);assert page.locator('#cc166-publish-form [name=title]').input_value()=='Borrador conservado';assert 'Publicación propia' in page.locator('#cc166-content').inner_text();assert 'Publicación ajena' not in page.locator('#cc166-content').inner_text();assert any('seller_id=eq.' in x for x in requests)
     approved=False;page.evaluate('CC_V53_SESSION.isAdmin=true;cc166RefreshPanel()');page.wait_for_function("document.querySelector('#cc166-role')?.textContent.startsWith('RESELLER')");assert page.locator('.cc166-navitem[aria-label="Mis publicaciones"]').count()==0;assert page.locator('#cc166-publish-form').count()==0
+   if role=='reseller' and width==1366:
+    go('Cuentas externas')
+    page.locator('.cc436-account-summary').click()
+    page.get_by_role('button',name='Agregar perfil',exact=False).click()
+    modal=page.get_by_role('dialog',name='Agregar perfil')
+    name=modal.get_by_label('Cliente o nombre del perfil')
+    name.fill('Perfil en borrador')
+    modal.get_by_label('PIN del perfil',exact=True).fill('4321')
+    modal.get_by_label('Importe del perfil (S/)').fill('30')
+    modal.get_by_label('Pago recibido').check()
+    page.evaluate('window.__profileForm=document.querySelector(".cc441-profile-dialog form")')
+    other=c.new_page();other.bring_to_front();page.bring_to_front();other.close()
+    for event in ['focus','cc192-session-refreshed']:
+     with page.expect_response(lambda r:'/rpc/cc_finance_wallet' in r.url):
+      if event=='focus':page.evaluate("window.dispatchEvent(new Event('focus'))")
+      else:page.evaluate("CC_V53_SESSION.jwt='fixture-rotated';document.dispatchEvent(new Event('cc192-session-refreshed'))")
+     page.wait_for_timeout(150)
+     assert modal.is_visible() and name.input_value()=='Perfil en borrador'
+     assert modal.get_by_label('PIN del perfil',exact=True).input_value()=='4321'
+     assert modal.get_by_label('Pago recibido').is_checked()
+     assert page.evaluate('window.__profileForm===document.querySelector(".cc441-profile-dialog form")')
+    with page.expect_response(lambda r:'/rpc/cc441_external_profile_save' in r.url) as saved:
+     modal.get_by_role('button',name='Guardar',exact=True).click()
+    assert saved.value.request.headers['authorization']=='Bearer fixture-rotated'
+    modal.wait_for(state='detached')
+    assert len(external_profiles)==1 and external_profiles[0]['name']=='Perfil en borrador'
+    page.get_by_role('button',name='Agregar perfil',exact=False).click()
+    modal.get_by_role('button',name='Cancelar',exact=True).click()
+    modal.wait_for(state='detached')
+    assert len(external_profiles)==1
    go('Billetera');assert page.locator('.sb389-back').is_visible();page.locator('.sb389-back').click();assert page.locator('#cc166-panel.sb389-mode').is_visible()
    if width<=850:
     page.locator('[data-sb389-menu]').click();assert page.locator('.cc166-sidebar').is_visible();page.keyboard.press('Escape');assert not page.locator('#cc166-panel').evaluate('(e)=>e.classList.contains("sb389-menu-open")')

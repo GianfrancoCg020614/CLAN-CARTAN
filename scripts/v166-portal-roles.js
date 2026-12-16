@@ -2518,8 +2518,13 @@ function externalControl(page,target=null){
  const body=make('div','');
  container.append(status,body);
  page.append(container);
- const uid=user,jwt=token;
- const current=()=>container.isConnected&&session()?.userId===uid&&session()?.jwt===jwt;
+ const uid=user;
+ const current=()=>container.isConnected&&session()?.userId===uid&&!!session()?.jwt;
+ const canSave=feedback=>{
+  if(verified)return true;
+  feedback.textContent='Estamos verificando tu sesión. Tus datos siguen aquí. Intenta guardar en unos segundos.';
+  return false;
+ };
  let offset=0,requestVersion=0,query='',accountStatus='all',serviceFilter='',midnightTimer,countdownTimer,contextData;
  const dayMs=86400000;
  const limaDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -2843,6 +2848,7 @@ function externalControl(page,target=null){
    client.focus();
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
+    if(!canSave(feedback))return;
     save.disabled=true;cancel.disabled=true;
     try{
      await api('rpc/cc441_external_account_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
@@ -2889,6 +2895,7 @@ function externalControl(page,target=null){
    modal.showModal();focus.focus();
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
+    if(!canSave(status))return;
     save.disabled=true;cancel.disabled=true;
     try{
      await api('rpc/cc441_external_profile_save','POST',{p_account:row.id,p_index:profile?row.profiles.indexOf(profile):null,
@@ -2930,6 +2937,7 @@ function externalControl(page,target=null){
    target.addEventListener('change',()=>{save.disabled=!target.value;});
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||saving||!target.value)return;
+    if(!canSave(feedback))return;
     saving=true;save.disabled=true;cancel.disabled=true;target.disabled=true;
     try{
      const id=await api('rpc/cc444_external_transfer','POST',{p_request:request,p_account:row.id,p_index:index,
@@ -2977,6 +2985,7 @@ function externalControl(page,target=null){
    modal.showModal();(days||save).focus();
    form.addEventListener('submit',async e=>{
     e.preventDefault();if(!current()||save.disabled)return;
+    if(!canSave(feedback))return;
     save.disabled=true;cancel.disabled=true;
     try{
      await api('rpc/cc440_external_profile_change','POST',{p_request:request,p_account:row.id,p_index:row.profiles.indexOf(profile),p_expected:profile,
@@ -3455,6 +3464,9 @@ function restoreAdminReviewDrafts(drafts){
 }
 function render(startAtTop=false){
  if(!app||!user)return;
+ // A focus refresh or same-user JWT rotation must keep the live form and dialog.
+ if(!startAtTop&&view==='external'&&!data.admin&&!app.hidden&&
+    app.querySelector('#cc166-content .cc430-external :is(dialog[open],form.cc431-editor)'))return;
  const canSetSupplier=verified&&!data.admin&&data.superPermission;
  if(verified&&view==='supplier-onboarding'&&(!canSetSupplier||data.supplierProfile?.public_id))view='stream-operations';
  if(canSetSupplier&&data.supplierProfile===null&&!app.hidden&&(!supplierWelcomeShown||view==='publish')){
