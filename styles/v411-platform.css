@@ -29,17 +29,19 @@ html[data-cc-theme] :is(#ma1611layer,#ma1612dialog,#ma3dialog) {
   --brand-vivid:var(--v-green);
 }
 
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer,#cc166-panel.sb389-mode,body.view-store) {
+  --cc-pattern-ink:color-mix(in srgb,var(--v411-accent) var(--cc-pattern-strength),transparent);
+}
 html[data-cc-theme] #cy53layer.cy371-layer .cy371-main,
 html[data-cc-theme] #mc158layer.mc373-layer .mc158main,
 html[data-cc-theme] #ma1611layer.ma388-layer .ma1611-content,
-html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-content,
+html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-workspace,
 html[data-cc-theme] body.view-store #app .cc399-catalog {
-  --cc-pattern-ink:color-mix(in srgb,var(--v411-accent) var(--cc-pattern-strength),transparent);
   background:
     linear-gradient(180deg,transparent,var(--cc-business-base,var(--ui-bg)) 48rem),
     var(--cc-business-pattern),
     radial-gradient(ellipse at top right,color-mix(in srgb,var(--v411-brand) var(--v411-tint),transparent),transparent 55rem),
-    var(--cc-business-base,var(--ui-bg));
+    var(--cc-business-base,var(--ui-bg))!important;
 }
 html[data-cc-theme] body.view-store #app .cc399-catalog {
   --cc-business-base:var(--cat-bg);
