@@ -60,3 +60,7 @@ Una corrida por versión, Chromium móvil emulado y limitación de red y CPU pro
 - Búsqueda de nuevas marcas: los servicios conocidos usan activos vectoriales. Un nuevo nombre no reconocido conserva su identidad textual y un monograma hasta que se añada su logotipo.
 
 La rama local de entrega es `feat/stream-premium-ui`. No se realizó despliegue en producción.
+
+## Segundo ajuste según las referencias
+
+La barra inferior móvil reutiliza Inicio, Cuentas externas, Catálogo y Perfil. Para ADMIN, conserva Supervisar pedidos en el espacio que corresponde a Catálogo. El menú completo y los filtros existentes siguen disponibles. El catálogo muestra dos tarjetas por fila en móviles de 361 a 620 px si hay más de un resultado y usa el ancho completo para un solo producto.

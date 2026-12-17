@@ -318,6 +318,26 @@ function renderNav(){
  menuIcon.append(window.CCIcons?.node('menu')||'☰');
  more.append(menuIcon,make('span','','Más'));
  menu.append(primary,secondary,more);
+ app.querySelector('.sp-mobile-nav')?.remove();
+ if(streamContext){
+  const quick=make('nav','sp-mobile-nav');
+  quick.setAttribute('aria-label','Accesos rápidos de Stream Bull’s');
+  const labels=new Map([['stream-operations','Inicio'],['external','Cuentas'],
+   [admin?'sales':'shop',admin?'Pedidos':'Catálogo'],['profile','Perfil']]);
+  const itemsById=new Map(groups.flatMap(([,items])=>items.map(item=>[item[0],item])));
+  for(const [id,label] of labels){
+   const item=itemsById.get(id);
+   if(!item)continue;
+   const link=button('',()=>nav(id),'sp-mobile-link');
+   const glyph=make('span','');
+   glyph.setAttribute('aria-hidden','true');
+   glyph.append(window.CCIcons?.node(navIcons[id])||item[1]);
+   link.append(glyph,make('span','',label));
+   if(view===id||(id==='stream-operations'&&view==='business:STREAM_BULLS'))link.setAttribute('aria-current','page');
+   quick.append(link);
+  }
+  app.append(quick);
+ }
  const aside=el('cc166-aside-foot');aside.replaceChildren();
  aside.append(make('p','cc176-side-note',
   admin?'ADMIN · Validación y supervisión':superRole?'Súper reseller · Publicaciones y ventas':
