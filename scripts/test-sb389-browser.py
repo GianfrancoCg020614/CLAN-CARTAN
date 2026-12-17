@@ -28,7 +28,7 @@ with sync_playwright() as p:
    own_product={'id':'own-product','seller_id':UID,'service':'Netflix','title':'Publicación propia','price_pen':12,'stock':5,'status':'ACTIVE','duration_days':30}
    foreign_product={'id':'foreign-product','seller_id':'another-user','service':'Netflix','title':'Publicación ajena','price_pen':15,'stock':5,'status':'ACTIVE','duration_days':30}
    orders=[{'id':'own-purchase','order_code':'ORD-123456','buyer_id':UID,'seller_id':'another-user','title':'Mi compra de prueba','status':'PAID_AWAITING_DELIVERY','price_pen':15,'seller_payable_pen':12,'admin_fee_pen':3},{'id':'own-sale','order_code':'ORD-654321','buyer_id':'another-user','seller_id':UID,'title':'Mi venta de prueba','status':'PAID_AWAITING_DELIVERY','price_pen':12,'seller_payable_pen':10,'admin_fee_pen':2}]
-   external_profiles=[]
+   external_profiles=[];renewal_methods=[]
    def route(r):
     req=r.request;n=req.url.split('/rest/v1/')[-1].split('?')[0];params=parse_qs(urlparse(req.url).query);requests.append(req.url)
     if n=='rpc/cc394_admin_overview':r.fulfill(json={'users':30,'pending_orders':2,'pending_recharges':1,'user_funds_pen':100});return
@@ -45,8 +45,11 @@ with sync_playwright() as p:
     if n=='rpc/cc_portal_my_stream_prices':r.fulfill(json=[{'id':'own-product','public_price_pen':12,'distributor_price_pen':10}] if role=='super' or admin else []);return
     if n=='rpc/cc_portal_my_stream_orders':r.fulfill(json=orders);return
     if n=='rpc/cc430_external_status':r.fulfill(json={'active':True,'amount_pen':20,'active_until':'2099-12-31'});return
-    if n=='rpc/cc441_external_list':
-     r.fulfill(json=[{'id':'external-fixture','service':'ChatGPT','client':'Cuenta de prueba','expires_on':'2099-12-31','capacity':5,'profiles':external_profiles}]);return
+    if n=='rpc/cc455_external_list':
+     r.fulfill(json=[{'id':'external-fixture','service':'ChatGPT','client':'Cuenta de prueba','expires_on':'2099-12-31','capacity':5,'profiles':external_profiles,'renewal_yape':'900000001' if not renewal_methods else None,'renewal_method':renewal_methods[-1] if renewal_methods else None}]);return
+    if n=='rpc/cc455_external_account_save':
+     renewal_methods.append(req.post_data_json['p_payment'])
+     r.fulfill(json='external-fixture');return
     if n=='rpc/cc441_external_profile_save':
      external_profiles.append(req.post_data_json['p_profile'])
      r.fulfill(json=True);return
@@ -122,6 +125,20 @@ with sync_playwright() as p:
     page.keyboard.press('Escape')
     go('Cuentas externas')
     page.locator('.cc436-account-summary').click()
+    page.get_by_role('button',name='Modificar cuenta',exact=True).click()
+    method=page.get_by_label('Método de pago para renovaciones')
+    assert method.input_value()=='dale'
+    assert method.locator('option').all_text_contents()==['Sin método','Yape','Plin','DALE - Lemon','SIP-Agora','Binance','Otro']
+    method.select_option('other')
+    page.get_by_label('Nombre del método de pago').fill('Transferencia')
+    page.get_by_label('Número, identificador o instrucciones de pago').fill('Referencia de prueba')
+    page.get_by_role('button',name='Guardar',exact=True).click()
+    method.wait_for(state='detached')
+    assert renewal_methods==[{'kind':'other','name':'Transferencia','details':'Referencia de prueba'}]
+    page.get_by_role('button',name='Modificar cuenta',exact=True).click()
+    assert method.input_value()=='other'
+    assert page.get_by_label('Nombre del método de pago').input_value()=='Transferencia'
+    page.get_by_role('button',name='Cancelar',exact=True).click()
     page.get_by_role('button',name='Agregar perfil',exact=False).click()
     modal=page.get_by_role('dialog',name='Agregar perfil')
     name=modal.get_by_label('Cliente o nombre del perfil')
