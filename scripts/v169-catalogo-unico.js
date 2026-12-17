@@ -73,7 +73,11 @@
     const title=text('h2','',product.title);
     title.id='cc423-product-title';
     const header=text('header','cc423-dialog-header');
-    header.append(title,button('✕ Cerrar',()=>dialog.close(),'cc423-close'));
+    const identity=text('div','sp-product-identity');
+    const serviceMark=window.CCStreamVisual?.serviceMark(product.service);
+    if(serviceMark)identity.append(serviceMark);
+    identity.append(title);
+    header.append(identity,button('✕ Cerrar',()=>dialog.close(),'cc423-close'));
     const content=text('div','cc423-dialog-content');
     if(flyerUrl(product)){
       const image=flyer(product,'cc423-large-flyer','eager');
@@ -125,8 +129,11 @@
     const card=text('article','product lux v23-product-card cc169-offer');
     const cover=button('',()=>openProduct(product),'product-visual cc169-offer-cover');
     cover.setAttribute('aria-label','Ver detalles de '+product.title);
-    const fallback=()=>cover.replaceChildren(text('span','cc169-cover-brand',"STREAM BULL'S"),
-      text('strong','cc169-cover-title',product.service));
+    const fallback=()=>{
+      const mark=window.CCStreamVisual?.serviceMark(product.service);
+      cover.replaceChildren(...(mark?[mark]:[]),text('span','cc169-cover-brand',"STREAM BULL'S"),
+        text('strong','cc169-cover-title',product.service));
+    };
     if(flyerUrl(product)){
       const image=flyer(product,'cc170-public-flyer','lazy');
       image.addEventListener('error',fallback,{once:true});
@@ -134,7 +141,9 @@
     }else fallback();
     const body=text('div','product-body');
     const meta=text('div','product-topmeta');
-    meta.append(text('span','v23-product-category',isStreaming(product.service)?'Streaming':'Recursos'));
+    const category=text('span','v23-product-category',isStreaming(product.service)?'Streaming':'Recursos');
+    const serviceMark=window.CCStreamVisual?.serviceMark(product.service);
+    meta.append(category);
     meta.append(text('span','availability-badge',product.stock+' disponible'+(Number(product.stock)===1?'':'s')));
     const byline=text('p','cc423-seller');
     if(/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(product.supplier_logo||'')){
@@ -147,6 +156,7 @@
     byline.append(text('span','',seller(product)));
     body.append(meta,byline);
     const heading=text('h3','cc169-offer-title');
+    if(serviceMark)heading.append(serviceMark);
     heading.append(button(product.title,()=>openProduct(product),'cc423-title-button'));
     body.append(heading,text('p','cc423-service-meta','Acceso digital · '+product.duration_days+' días'));
     const priceBox=text('div','v23-card-price');

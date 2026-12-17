@@ -48,6 +48,8 @@ with sync_playwright() as p:
    search.fill('disney plus')
    expect(page.locator('.cc169-offer')).to_have_count(1)
    expect(page.locator('#cc423-suggestions option')).to_have_count(1)
+   if width<=520:
+    assert page.locator('.cc169-offer').first.evaluate('(e)=>e.offsetWidth >= e.parentElement.clientWidth - 2')
    page.get_by_role('button',name='Limpiar búsqueda').click()
    expect(search).to_be_focused()
    expect(page.locator('.cc169-offer')).to_have_count(4)
@@ -55,7 +57,8 @@ with sync_playwright() as p:
     page.evaluate('(v)=>CCTheme.set(v)',theme)
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     if width<=520:
-     assert page.locator('.cc169-offer').first.evaluate('(e)=>e.offsetWidth >= e.parentElement.clientWidth - 2')
+     columns=page.locator('.cc169-verified-grid').evaluate("(e)=>getComputedStyle(e).gridTemplateColumns.split(' ').length")
+     assert columns==(2 if width>360 else 1)
     assert 'panel-stream-dunas-v451.webp' in page.locator('.cc399-catalog').evaluate('(e)=>getComputedStyle(e).backgroundImage')
     assert page.locator('.cc169-buy').count()==4
     cover=page.get_by_role('button',name='Ver detalles de Netflix · Acceso mensual')
@@ -68,6 +71,8 @@ with sync_playwright() as p:
     cover.click()
     dialog=page.get_by_role('dialog',name='Netflix · Acceso mensual')
     expect(dialog.locator('.cc423-large-flyer')).to_be_visible()
+    expect(dialog.locator('.sp-product-identity [data-brand=netflix]')).to_be_visible()
+    expect(page.locator('.cc169-offer-title [data-brand=netflix]')).to_have_count(1)
     expect(dialog.locator('.cc423-description')).to_contain_text('Condiciones de acceso')
     dialog.locator('summary').click()
     expect(dialog.locator('.cc422-terms')).to_contain_text('Horario de prueba')
