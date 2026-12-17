@@ -8,6 +8,14 @@
     max: 'max', hbo: 'max', hbomax: 'max', spotify: 'spotify',
     canva: 'canva', crunchyroll: 'crunchyroll', googleone: 'googleone', capcut: 'capcut'
   }));
+  const variants = [
+    [/^netflix\b/i, 'netflix'], [/^youtube\b/i, 'youtube'],
+    [/^chat\s*gpt\b/i, 'chatgpt'], [/^disney(?:\+|\b)/i, 'disney'],
+    [/^(?:amazon\s+)?prime\s*video\b/i, 'prime'], [/^hbo\s*max\b/i, 'max'],
+    [/^spotify\b/i, 'spotify'], [/^canva\b/i, 'canva'],
+    [/^crunchyroll\b/i, 'crunchyroll'], [/^google\s*one\b/i, 'googleone'],
+    [/^cap\s*cut\b/i, 'capcut']
+  ];
   const spriteBrands = new Set(['netflix', 'youtube', 'chatgpt', 'prime', 'max', 'spotify', 'canva', 'crunchyroll']);
   const imageBrands = {
     disney: '/assets/stream-disney-plus.svg',
@@ -19,7 +27,7 @@
   function serviceMark(service) {
     const name = String(service || '').trim();
     const normalized = name.toLowerCase().replaceAll('+', 'plus').replace(/[^a-z0-9]/g, '');
-    const key = aliases.get(normalized);
+    const key = aliases.get(normalized) || variants.find(([pattern]) => pattern.test(name))?.[1];
     const mark = document.createElement('span');
     mark.className = 'sp-service-mark';
     mark.setAttribute('aria-hidden', 'true');

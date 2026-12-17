@@ -71,6 +71,8 @@ with sync_playwright() as p:
     cover.click()
     dialog=page.get_by_role('dialog',name='Netflix · Acceso mensual')
     expect(dialog.locator('.cc423-large-flyer')).to_be_visible()
+    expect(dialog.locator('.sp-product-identity [data-brand=netflix]')).to_be_visible()
+    expect(page.locator('.cc169-offer-title [data-brand=netflix]')).to_have_count(1)
     expect(dialog.locator('.cc423-description')).to_contain_text('Condiciones de acceso')
     dialog.locator('summary').click()
     expect(dialog.locator('.cc422-terms')).to_contain_text('Horario de prueba')

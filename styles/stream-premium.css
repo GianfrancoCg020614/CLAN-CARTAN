@@ -364,3 +364,39 @@ html[data-cc-theme] #cc166-content .cc430-external > h2 {
     font-size:15px;
   }
 }
+
+body.view-store #app #productos .cc169-offer-title,
+body.view-store #app .sp-product-identity {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+}
+body.view-store #app .sp-product-identity h2 {overflow-wrap:anywhere}
+body.view-store #app .sp-product-identity .sp-service-mark {
+  inline-size:44px;
+  block-size:44px;
+  border-radius:12px;
+}
+body.view-store #app #productos .cc169-offer-cover > .sp-service-mark {
+  inline-size:clamp(48px,24%,78px);
+  block-size:auto;
+  aspect-ratio:1;
+  border-radius:16px;
+}
+body.view-store #app #productos .cc169-offer-cover > .sp-service-mark svg {
+  inline-size:62%;
+  block-size:62%;
+}
+body.view-store #app #productos .cc423-title-button {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+#cc166-content .cc430-external .cc441-service-tabs button:has(.sp-service-mark) {
+  display:flex;
+  flex-direction:column;
+  min-width:76px;
+  min-height:64px;
+  padding:6px 8px;
+  gap:4px;
+}

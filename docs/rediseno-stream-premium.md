@@ -64,3 +64,5 @@ La rama local de entrega es `feat/stream-premium-ui`. No se realizó despliegue 
 ## Segundo ajuste según las referencias
 
 La barra inferior móvil reutiliza Inicio, Cuentas externas, Catálogo y Perfil. Para ADMIN, conserva Supervisar pedidos en el espacio que corresponde a Catálogo. El menú completo y los filtros existentes siguen disponibles. El catálogo muestra dos tarjetas por fila en móviles de 361 a 620 px si hay más de un resultado y usa el ancho completo para un solo producto.
+
+Los logos también aparecen junto al título de la tarjeta y en la cabecera del detalle. Si una publicación carece de flyer, su portada muestra la marca del servicio. El componente reconoce nombres como Netflix Premium, ChatGPT Plus y Canva Pro sin cambiar el nombre que muestra el sistema. Los filtros de Cuentas externas mantienen sus opciones reales y presentan el logo encima del nombre.
