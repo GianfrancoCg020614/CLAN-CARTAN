@@ -33,10 +33,10 @@ body:has(#cc77home.cc304-home:not([style*="display: none"]):not([style*="display
 #cc77home.cc304-home .cc77cards>article::before,#cc77home.cc304-home .cc77cards>article::after{content:none!important}
 #cc77home.cc304-home .cc78service{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:5px!important;width:100%!important;min-height:0!important;order:0}
 #cc77home.cc304-home .cc77cards :is(.cc78service-logo,.cc158-cochera-mark,.ma1611-card-icon){position:relative!important;display:block!important;width:min(100%,230px)!important;max-width:230px!important;height:190px!important;min-height:0!important;max-height:190px!important;flex:0 0 190px!important;margin:0 auto!important;padding:0!important;border:0!important;border-radius:0!important;background-color:transparent!important;background-position:center!important;background-size:contain!important;background-repeat:no-repeat!important;mix-blend-mode:normal!important;filter:drop-shadow(0 4px 6px #00101a)!important;font-size:0!important;box-shadow:none!important}
-#cc77home.cc304-home .cc78cobra{background-image:url('../assets/logo-cobraya-v304.avif')!important}
-#cc77home.cc304-home .cc158-cochera-mark{background-image:url('../assets/logo-cochera-v304.avif')!important}
-#cc77home.cc304-home .ma1611-card-icon{background-image:url('../assets/logo-alquiler-v304.avif')!important;order:0!important}
-#cc77home.cc304-home .cc78stream{background-image:url('../assets/logo-streambulls-v304.avif')!important}
+#cc77home.cc304-home .cc78cobra{background-image:url('../assets/logo-cobraya-v456.webp')!important}
+#cc77home.cc304-home .cc158-cochera-mark{background-image:url('../assets/logo-cochera-v456.webp')!important}
+#cc77home.cc304-home .ma1611-card-icon{background-image:url('../assets/logo-alquiler-v456.webp')!important;order:0!important}
+#cc77home.cc304-home .cc78stream{background-image:url('../assets/logo-streambulls-v456.webp')!important}
 #cc77home.cc304-home .cc78stream::after{content:none!important}
 #cc77home.cc304-home .ma1611-card-icon img{opacity:0!important}
 #cc77home.cc304-home .ma1611-card-copy{display:contents!important}

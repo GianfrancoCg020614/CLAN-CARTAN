@@ -341,7 +341,7 @@ function applyStreamShell(top,role,heading){
  app.querySelector('.sb389-back')?.remove();
  if(!streamContext){app.classList.remove('sb389-menu-open');app.querySelector('.sb389-logo')?.remove();app.querySelector('.sb389-scrim')?.remove();sidebar?.removeAttribute('inert');if(brand)brand.innerHTML='◈ <span>CLAN CARTAN<small>Panel de control</small></span>';if(small){const version=document.querySelector('meta[name=cc-deploy-version]')?.content.split('-')[0];small.textContent=['CLAN CARTAN',version,'PANEL ÚNICO'].filter(Boolean).join(' · ');}return;}
  if(brand)brand.textContent='Mi espacio';
- if(!app.querySelector('.sb389-logo')){const logo=make('img','sb389-logo');logo.src='assets/logo-streambulls-v304.avif';logo.alt='STREAM BULL’S · CLAN CARTAN';logo.width=110;logo.height=68;head?.prepend(logo);}
+ if(!app.querySelector('.sb389-logo')){const logo=make('img','sb389-logo');logo.src='assets/logo-streambulls-v456.webp';logo.alt='STREAM BULL’S · CLAN CARTAN';logo.width=110;logo.height=68;head?.prepend(logo);}
  if(small)small.textContent='SERVICIOS DIGITALES';if(heading)heading.textContent=view==='wallet'?(data.admin?'Supervisión financiera':'Mi billetera'):data.admin?'Supervisión':data.super?'Mi negocio':'Mi espacio';
  role.textContent=(verified?(data.admin?'ADMIN · Supervisión':data.super?'SÚPER RESELLER · Publicaciones y ventas':access('STREAM_BULLS').ok?'RESELLER · Gestión y compras':'AFILIADO · Catálogo y compras'):'VERIFICANDO ACCESOS');
  top.replaceChildren();const menu=button('☰',()=>{if(!matchMedia('(max-width:850px)').matches){const collapsed=app.classList.toggle('sb389-collapsed');menu.setAttribute('aria-expanded',String(!collapsed));return;}const open=app.classList.toggle('sb389-menu-open');sidebar?.toggleAttribute('inert',!open&&matchMedia('(max-width:850px)').matches);menu.setAttribute('aria-expanded',String(open));},'sb389-menu');menu.dataset.sb389Menu='';menu.setAttribute('aria-label','Abrir menú de STREAM BULL’S');menu.setAttribute('aria-expanded',String(matchMedia('(max-width:850px)').matches?app.classList.contains('sb389-menu-open'):!app.classList.contains('sb389-collapsed')));menu.replaceChildren(window.CCIcons?.node('menu')||'☰');top.append(menu);
@@ -2650,6 +2650,8 @@ function externalControl(page,target=null){
     for(const control of serviceTabs.querySelectorAll('button'))control.setAttribute('aria-pressed',String(control===tab));
     void refresh(null,true);
    },'cc166-secondary');
+   const mark=value&&window.CCStreamVisual?.serviceMark(label);
+   if(mark)tab.prepend(mark);
    tab.dataset.service=value;tab.setAttribute('aria-pressed',String(serviceFilter===value));
    serviceTabs.append(tab);
   }
@@ -3036,7 +3038,11 @@ function externalControl(page,target=null){
    item.append(summary,detail);
    const profiles=row.profiles||[];
    const days=Math.round((Date.parse(row.expires_on)-Date.parse(today))/86400000);
-   summary.append(make('strong','cc436-account-name',row.service+' · '+row.client),
+   const identity=make('span','sp-account-identity');
+   const serviceMark=window.CCStreamVisual?.serviceMark(row.service);
+   if(serviceMark)identity.append(serviceMark);
+   identity.append(make('strong','cc436-account-name',row.service+' · '+row.client));
+   summary.append(identity,
     showRemaining(make('span','cc430-expiry'+(days<0?' cc430-overdue':days<=7?' cc431-soon':'')),row.expires_on,row.starts_on));
    detail.append(make('p','cc166-note',[row.starts_on?'Desde '+displayDate(row.starts_on):'','Hasta '+displayDate(row.expires_on)+' 23:59:59 (Perú)'].filter(Boolean).join(' · ')));
    if(row.account_email)detail.append(make('p','cc166-note',row.account_email));
@@ -3056,6 +3062,13 @@ function externalControl(page,target=null){
    else badges.append(badge(futureAccount?'Cuenta por iniciar':'Cuenta vencida',futureAccount?'blue':'red'));
    if(soon.length)badges.append(badge(soon.length+(soon.length===1?' perfil por vencer':' perfiles por vencer'),'amber'));
    summary.append(badges);
+   if(usable&&Number.isFinite(row.capacity)&&row.capacity>0){
+    const capacityMeter=make('progress','sp-capacity');
+    capacityMeter.max=row.capacity;
+    capacityMeter.value=Math.min(reserved,row.capacity);
+    capacityMeter.setAttribute('aria-label','Cupos ocupados: '+reserved+' de '+row.capacity);
+    summary.append(capacityMeter);
+   }
    if(profiles.length)detail.append(make('h3','','Perfiles ('+profiles.length+')'));
    const missing=profile=>!profile.start||!profile.end||!profile.phone;
    const focusStatus=['profiles-soon',...signals.map(([value])=>value)].includes(accountStatus);

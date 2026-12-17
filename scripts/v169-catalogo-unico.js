@@ -134,7 +134,10 @@
     }else fallback();
     const body=text('div','product-body');
     const meta=text('div','product-topmeta');
-    meta.append(text('span','v23-product-category',isStreaming(product.service)?'Streaming':'Recursos'));
+    const category=text('span','v23-product-category',isStreaming(product.service)?'Streaming':'Recursos');
+    const serviceMark=window.CCStreamVisual?.serviceMark(product.service);
+    if(serviceMark)category.prepend(serviceMark);
+    meta.append(category);
     meta.append(text('span','availability-badge',product.stock+' disponible'+(Number(product.stock)===1?'':'s')));
     const byline=text('p','cc423-seller');
     if(/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(product.supplier_logo||'')){
