@@ -2654,6 +2654,12 @@ function externalControl(page,target=null){
    serviceTabs.append(tab);
   }
  }
+ const renewalMethods=new Map([
+  ['yape','Yape'],['plin','Plin'],['dale','DALE - Lemon'],
+  ['sip_agora','SIP-Agora'],['binance','Binance'],['other','Otro']
+ ]);
+ const renewalMethod=row=>row?.renewal_method||
+  (row?.renewal_yape?{kind:'dale',details:row.renewal_yape}:null);
  function userTools(access,rows,options,reopenId){
   const paid=future(access.paid_until),courtesy=future(access.global_until)||future(access.courtesy_until);
   const tiles=make('div','cc430-tiles');
@@ -2780,7 +2786,28 @@ function externalControl(page,target=null){
    const descriptionLabel=make('label','','Descripción de la cuenta');
    const description=make('textarea','');description.rows=3;description.maxLength=3000;description.value=row?.description||'';
    descriptionLabel.append(description);form.append(descriptionLabel);
-   const yape=field(form,'DALE de LEMON para renovaciones','tel',{value:row?.renewal_yape||'',inputMode:'numeric',pattern:'9[0-9]{8}',maxLength:9,placeholder:'Ej. 923319637'});
+   const previousMethod=renewalMethod(row);
+   const methodLabel=make('label','','Método de pago para renovaciones');
+   const method=make('select','');
+   for(const [value,label] of [['','Sin método'],...renewalMethods]){
+    const option=make('option','',label);option.value=value;method.append(option);
+   }
+   method.value=previousMethod?.kind||'';
+   methodLabel.append(method);form.append(methodLabel);
+   const customName=field(form,'Nombre del método de pago','text',{value:previousMethod?.name||'',maxLength:60});
+   const paymentDetails=field(form,'Número, identificador o instrucciones de pago','text',{
+    value:previousMethod?.details||'',maxLength:180,autocomplete:'off'});
+   const updateMethod=()=>{
+    customName.disabled=customName.closest('label').hidden=method.value!=='other';
+    customName.required=!customName.disabled;
+    paymentDetails.disabled=paymentDetails.closest('label').hidden=!method.value;
+    paymentDetails.required=!paymentDetails.disabled;
+   };
+   method.addEventListener('change',()=>{
+    paymentDetails.value=method.value===previousMethod?.kind?previousMethod.details:'';
+    updateMethod();
+   });
+   updateMethod();
    function picker(kind,input,defaults,label){
     const values=new Set(defaults);
     for(const option of options.filter(option=>option.kind===kind)){
@@ -2851,9 +2878,10 @@ function externalControl(page,target=null){
     if(!canSave(feedback))return;
     save.disabled=true;cancel.disabled=true;
     try{
-     await api('rpc/cc441_external_account_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
+     await api('rpc/cc455_external_account_save','POST',{p_id:id,p_client:client.value,p_service:service.value,p_expires_on:due.value,
       p_new:!row,p_email:email.value.trim()||null,p_start:start.value||null,p_capacity:unlimited.checked?null:Number(capacity.value),
-      p_description:description.value,p_yape:yape.value.trim()||null,p_password:password.value||null});
+      p_description:description.value,p_payment:method.value?{kind:method.value,details:paymentDetails.value.trim(),
+       ...(method.value==='other'?{name:customName.value.trim()}:{} )}:null,p_password:password.value||null});
      if(current()){if(serviceFilter)serviceFilter=service.value.trim();offset=0;await refresh(id);}
     }catch(e){if(current())feedback.textContent=String(e.message||e);}
     finally{save.disabled=false;cancel.disabled=false;}
@@ -3081,7 +3109,9 @@ function externalControl(page,target=null){
       const brand="🐂🔥 *STREAMBULL'S – CLAN CARTAN*";
       const service=row.service.toUpperCase();
       const header=[brand,'www.ClanCartan.com',''];
-      const yapeLabel=row.renewal_yape?.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3');
+      const selectedPayment=renewalMethod(row);
+      const paymentName=selectedPayment?.kind==='other'?selectedPayment.name:renewalMethods.get(selectedPayment?.kind);
+      const paymentDetails=selectedPayment?.details?.replace(/^(\d{3})(\d{3})(\d{3})$/,'$1 $2 $3');
       function notification(){
        const noticeDate=limaDate.format(new Date());
        const toEnd=profile.end?(Date.parse(profile.end)-Date.parse(noticeDate))/dayMs:null;
@@ -3106,7 +3136,8 @@ function externalControl(page,target=null){
        const renewalPrompt=service==='NETFLIX'?
         '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DE TUS SERIES Y PELÍCULAS FAVORITAS?':
         '🔥 ¿DESEAS RENOVAR Y SEGUIR DISFRUTANDO DEL SERVICIO?';
-       const payment=yapeLabel?'💳 Paga al *DALE* de *LEMON* *'+yapeLabel+'* y envíanos la captura de tu pago para gestionar tu renovación.':
+       const payment=paymentName&&paymentDetails?
+        '💳 Paga por *'+paymentName+'* · '+paymentDetails+'. Envíanos la captura de tu pago para gestionar la renovación.':
         '💳 Escríbenos para coordinar el pago y gestionar tu renovación.';
        return [...header,title,'','Hola '+profile.name+',',statusText,'',
         ...(row.account_email?['📧 Cuenta: '+row.account_email]:[]),'👤 Perfil: '+slot,
@@ -3361,7 +3392,7 @@ function externalControl(page,target=null){
     admin?[]:api('rpc/cc444_external_attention','POST',{}).catch(()=>null)
    ]);
    const [nextContext,rows]=await Promise.all([context,
-    admin?[]:api('rpc/cc441_external_list','POST',{p_offset:offset,p_query:query,p_status:accountStatus,p_service:serviceFilter})
+    admin?[]:api('rpc/cc455_external_list','POST',{p_offset:offset,p_query:query,p_status:accountStatus,p_service:serviceFilter})
    ]);
    const [access,options,services,attentionRows]=nextContext;
    if(!current()||seq!==requestVersion)return;
