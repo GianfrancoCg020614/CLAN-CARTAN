@@ -294,7 +294,7 @@ html[data-cc-theme] #cc166-content .cc430-external > h2 {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto;
   }
-  #cc166-content .cc430-external .cc431-search input {grid-column:1/-1}
+  #cc166-content .cc430-external .cc431-search input {grid-column:1/-1;width:100%;min-width:0}
 }
 @media(max-width:620px) {
   #cc166-content .cc430-external .cc431-search > select {grid-column:1;min-width:0}
