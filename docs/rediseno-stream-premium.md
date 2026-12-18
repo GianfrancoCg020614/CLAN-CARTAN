@@ -94,3 +94,5 @@ Los tres módulos usan cabeceras con el mismo tratamiento visual de Stream Bull�
 ## Paisajes de los paneles
 
 Los cuatro negocios recuperan el protagonismo de los fondos de la V451. Cobra Ya usa los Andes con aurora violeta, Mi Cochera la costa azul con tormenta, Mi Alquiler un halo solar sobre el valle y Stream Bull’s un halo dorado entre dunas. Los paneles comparten el degradado por tema y el catálogo recupera el paisaje de Stream Bull’s. No se añadieron descargas de imágenes nuevas.
+
+Las fichas de perfil se organizan en una cuadrícula dentro del detalle de cuenta. Los perfiles que coinciden con un filtro y los que aparecen en «Otros perfiles» conservan sus grupos. Una ficha con «Más acciones» abierto usa toda la fila para dejar espacio a los controles.

@@ -938,3 +938,37 @@ html[data-cc-theme] :is(#ma1611layer.ma388-layer,#ma1612dialog,#ma3dialog) :is(.
   border-radius:12px;
   background:var(--sp-surface);
 }
+
+#cc166-content .sp-profile-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));
+  gap:9px;
+  align-items:start;
+}
+#cc166-content .cc430-external .sp-profile-grid > .cc433-profile-line {
+  min-width:0;
+  align-content:start;
+  align-items:start;
+  gap:6px;
+  padding:10px;
+  border:1px solid var(--sp-line);
+  border-radius:13px;
+  background:linear-gradient(145deg,var(--sp-elevated),var(--sp-surface) 64%);
+  overflow-wrap:anywhere;
+}
+#cc166-content .cc430-external .sp-profile-grid > .cc444-focused-profile {
+  border-inline-start:3px solid var(--sp-blue);
+}
+#cc166-content .sp-profile-grid .cc436-profile-heading strong {
+  flex:1 1 calc(100% - 42px);
+  align-self:center;
+}
+#cc166-content .sp-profile-grid .cc433-badge {font-size:11px;padding:3px 6px}
+#cc166-content .sp-profile-grid button {max-width:100%;white-space:normal}
+#cc166-content .sp-profile-grid textarea {width:100%;min-width:0}
+#cc166-content .sp-profile-grid > .cc433-profile-line:has(.cc445-actions[open]) {grid-column:1/-1}
+@media(min-width:390px) and (max-width:580px) {
+  #cc166-content .sp-profile-grid:has(>.cc433-profile-line:nth-child(2)) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}

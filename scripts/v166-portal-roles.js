@@ -3177,9 +3177,11 @@ function externalControl(page,target=null){
    });
    const matching=new Set(relevant);
    const ordered=[...relevant,...profiles.filter(profile=>!matching.has(profile))];
+   const profileGrid=make('div','sp-profile-grid');
+   const otherGrid=make('div','sp-profile-grid');
    const otherProfiles=make('details','cc444-other-profiles');
    if(focusStatus&&profiles.length>matching.size)
-    otherProfiles.append(make('summary','','Otros perfiles ('+(profiles.length-matching.size)+')'));
+    otherProfiles.append(make('summary','','Otros perfiles ('+(profiles.length-matching.size)+')'),otherGrid);
    for(const profile of ordered){
     const [label,tone]=profileState(profile);
     const actions=new Map();const extra=[];
@@ -3397,9 +3399,10 @@ function externalControl(page,target=null){
      });
      line.append(more);
     }
-    (focusStatus&&!matching.has(profile)?otherProfiles:detail).append(line);
+    (focusStatus&&!matching.has(profile)?otherGrid:profileGrid).append(line);
    }
-   if(otherProfiles.childElementCount>1)detail.append(otherProfiles);
+   if(profileGrid.childElementCount)detail.append(profileGrid);
+   if(otherGrid.childElementCount)detail.append(otherProfiles);
    if(!profiles.length)detail.append(make('p','cc166-note','Aún no hay perfiles registrados.'));
    if(usable&&access.active&&(free==null||free>0)){
     const add=button(free==null?'Agregar perfil':(free===1?'1 cupo libre':free+' cupos libres')+' · Agregar perfil',
