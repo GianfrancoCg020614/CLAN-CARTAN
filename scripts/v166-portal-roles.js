@@ -185,7 +185,7 @@ function nav(to){
  }
  if(to==='shop'){openCatalog();return;}
  if(view!==to)navigationHistory.push({view,walletTab,stream:streamContext});
- if(['stream-operations','business:STREAM_BULLS'].includes(to))streamContext=true;else if(streamContext&&!['publish','supplier-onboarding','external','sales','orders','codes','delivery','mailboxes','delivery-requests','delivery-admin','wallet','profile','approvals'].includes(to))streamContext=false;
+ if(['stream-operations','business:STREAM_BULLS'].includes(to))streamContext=true;else if(streamContext&&!['publish','supplier-onboarding','external','sales','orders','codes','delivery','mailboxes','delivery-requests','delivery-admin','wallet','profile','support','approvals'].includes(to))streamContext=false;
  if(to==='wallet')walletTab='summary';
  view=to;render(true);
 }
