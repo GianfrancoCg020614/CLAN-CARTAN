@@ -162,6 +162,18 @@ function board(root,s,uid,jwt){
  const main=raw.accounts.filter(a=>a.state==='ACTIVE'&&days(a.end_at,now)>=0&&days(a.end_at,now)<=7);
  const header=E('div','sb195-head');header.append(E('h2','','Atención de hoy'),E('p','sb195-muted','Clientes, cuentas, vencimientos y espacios realmente disponibles.'));
  root.append(header);
+ const serviceNames=[...new Set(raw.accounts.map(account=>account.service).filter(Boolean))];
+ if(serviceNames.length){
+  const services=E('div','sp-dashboard-services');
+  services.setAttribute('aria-label','Servicios de tus cuentas');
+  for(const name of serviceNames){
+   const service=E('span','sp-dashboard-service');
+   const mark=window.CCStreamVisual?.serviceMark(name);
+   if(mark)service.append(mark);
+   service.append(E('span','',name));services.append(service);
+  }
+  root.append(services);
+ }
  const indicators=[
  ['due','POR VENCER',expiring.length,'clock'],
  ['debts','DEUDORES',debtors.length,'wallet'],
@@ -177,6 +189,15 @@ function board(root,s,uid,jwt){
   b.append(E('strong','',value),E('small','',name));row.append(b);
  }
  root.append(row);
+ const totals=E('dl','sp-dashboard-totals');
+ for(const [label,value,icon] of [['Cuentas',raw.accounts.length,'box'],
+  ['Clientes con posición',new Set(rows.map(entry=>entry.client.id)).size,'people'],
+  ['Posiciones libres',free.length,'check']]){
+  const total=E('div','');
+  const glyph=window.CCIcons?.node(icon);if(glyph)total.append(glyph);
+  total.append(E('dt','',label),E('dd','',value));totals.append(total);
+ }
+ root.append(totals);
  const status=E('p','sb389-status');status.id='sb389-status';status.setAttribute('role','status');root.append(status);
  const bar=E('div','sb195-bar');
  const input=E('input','sb195-search');input.type='search';input.value=search;

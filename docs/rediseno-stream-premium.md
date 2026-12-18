@@ -79,3 +79,10 @@ El listado usa una columna en escritorio y móvil. Cada cuenta agrupa su logo, c
 4. Catálogo compacto con dos columnas cuando caben, miniaturas de los flyers, títulos junto a los logos, precios y botones existentes. El buscador queda arriba y el acceso al precio distribuidor se presenta como una franja dorada.
 
 Las pantallas secundarias comparten superficies, bordes, sombras y color de foco. Las categorías y los accesos mantienen las opciones reales de la plataforma y los permisos de cada usuario.
+
+## Ajustes tras la comparación
+
+- La tarjeta del catálogo reúne precio y compra en un pie que se sitúa después de la información del producto.
+- En móvil, los controles del encabezado con icono mantienen sus nombres accesibles y ocupan 44 px. El buscador de Cuentas externas comparte línea con Buscar.
+- Inicio muestra los servicios de las cuentas reales, los indicadores operativos existentes y un resumen de cuentas, clientes asignados y posiciones libres. Se mantienen las pestañas y acciones anteriores.
+- La ficha reduce el espacio entre datos y estados de cada perfil. Mantiene a la vista los avisos y permite consultar el historial registrado.
