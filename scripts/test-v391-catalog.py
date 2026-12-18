@@ -82,6 +82,8 @@ with sync_playwright() as p:
    page.evaluate('cc169OpenCatalog()');page.wait_for_function("document.querySelector('.cc169-offer .cc391-usd')?.textContent.includes('US$')");page.wait_for_timeout(100)
    card=page.locator('.cc169-offer:not(.cc169-example)').first;expected='5.00' if paid else '10.00';assert card.locator('.cc391-usd').inner_text()=='≈ US$ '+expected
    assert ('Precio distribuidor' if paid else 'Precio público') in card.inner_text();assert len(fx)==1;assert page.locator('.cc391-rate-note a').first.get_attribute('href')=='https://www.exchangerate-api.com';assert 'Referencial' in page.locator('.cc391-rate-note').first.inner_text();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+   if width>620:
+    assert card.bounding_box()['width']<=481
    page.screenshot(path=str(OUT/(role+'-'+str(width)+'.png')))
    card.locator('.v23-card-price').scroll_into_view_if_needed();page.screenshot(path=str(OUT/(role+'-'+str(width)+'-price.png')))
    if logged:
