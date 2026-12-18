@@ -3684,7 +3684,16 @@ function render(startAtTop=false){
  case 'sales':sales(page);break;
  case 'admin':admin(page);break;
  case 'profile':profile(page);break;
- case 'support':title(page,'Soporte humano','Problemas, consultas y sugerencias dentro de CLAN CARTAN.');page.append(button(data.admin?'Abrir bandeja de soporte':'Mis consultas',()=>window.cc398Support?.open(),'cc166-primary'));break;
+ case 'support':{
+  const panel=make('section','cc458-support-entry');
+  title(panel,'Soporte humano',data.admin?'Revisa y responde las consultas de los usuarios.':'Consulta tus solicitudes y las respuestas del equipo de soporte.');
+  const action=button(data.admin?'Abrir bandeja de soporte':'Mis consultas',()=>window.cc398Support?.open(),'cc166-primary cc-ui-icon-label');
+  const icon=window.CCIcons?.node('chat');
+  if(icon)action.prepend(icon);
+  panel.append(action);
+  page.append(panel);
+  break;
+ }
  default:other(page);
  }
  restoreAdminReviewDrafts(rechargeDrafts);
