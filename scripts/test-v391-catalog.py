@@ -85,6 +85,20 @@ with sync_playwright() as p:
    page.screenshot(path=str(OUT/(role+'-'+str(width)+'.png')))
    card.locator('.v23-card-price').scroll_into_view_if_needed();page.screenshot(path=str(OUT/(role+'-'+str(width)+'-price.png')))
    if logged:
+    panel=page.locator('#cc166-panel')
+    page.locator('.cc117-header .cc117-register').click()
+    expect(panel.locator('#cc169-profile-form')).to_be_visible()
+    expect(panel.locator('.sb389-logo')).to_be_visible()
+    panel.locator('.sb389-back').click()
+    expect(panel).to_be_hidden()
+    expect(card).to_be_visible()
+
+    page.evaluate("cc166OpenWallet('manual')")
+    expect(panel.locator('.sb389-logo')).to_be_visible()
+    panel.locator('.sb389-back').click()
+    expect(panel).to_be_hidden()
+    expect(card).to_be_visible()
+
     card.locator('.cc169-buy').click();page.wait_for_timeout(100);assert quotes and any('por S/ '+('17.00' if paid else '34.00') in x for x in confirmed);assert not any('US$' in x for x in confirmed)
    if role=='super':
     page.evaluate('cc166ReturnToBusinesses()');page.locator('.cc167-tab').first.click()

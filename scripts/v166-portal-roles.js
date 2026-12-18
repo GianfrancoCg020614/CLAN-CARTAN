@@ -165,11 +165,15 @@ function closeToHome(){
  if(app){app.hidden=true;savePanelState();}
  window.cc77Home?.();
 }
-function rememberModuleReturn(back){
- if(typeof back!=='function')return;
- streamContext=false;moduleReturn={uid:user,back};navigationHistory=[];
+function moduleEntry(back){
+ const fromCatalog=app.hidden&&document.body.classList.contains('view-store')&&typeof window.cc169OpenCatalog==='function';
+ if(!fromCatalog&&typeof back!=='function')return false;
+ streamContext=fromCatalog;
+ moduleReturn={uid:user,back:typeof back==='function'?back:window.cc169OpenCatalog};
+ navigationHistory=[];
+ return true;
 }
-function nav(to){
+function nav(to,{fromModule=false}={}){
  if(to==='pending-sales'){
   if(!verified||!(data.admin||data.super))return;
   salesFilter='PAID_AWAITING_DELIVERY';
@@ -184,8 +188,9 @@ function nav(to){
   app.hidden=true;return;
  }
  if(to==='shop'){openCatalog();return;}
- if(view!==to)navigationHistory.push({view,walletTab,stream:streamContext});
- if(['stream-operations','business:STREAM_BULLS'].includes(to))streamContext=true;else if(streamContext&&!['publish','supplier-onboarding','external','sales','orders','codes','delivery','mailboxes','delivery-requests','delivery-admin','wallet','profile','support','approvals'].includes(to))streamContext=false;
+ if(!fromModule&&view!==to)navigationHistory.push({view,walletTab,stream:streamContext});
+ if(to==='stream-operations'||to==='business:STREAM_BULLS')streamContext=true;
+ else if(to==='home'||to==='businesses'||to.startsWith('business:'))streamContext=false;
  if(to==='wallet')walletTab='summary';
  view=to;render(true);
 }
@@ -484,7 +489,7 @@ function adminAttention(page){
  page.append(wrap);
  page.append(make('p','cc166-note','Las cifras de pedidos y publicaciones reflejan los registros consultados. Las recargas no modifican saldos hasta su verificación bancaria.'));
 }
-function finance(tab){closePanelMenu();if(view!=='wallet'||walletTab!==tab)navigationHistory.push({view,walletTab,stream:streamContext});walletTab=tab;view='wallet';render(true);}
+function finance(tab,{fromModule=false}={}){closePanelMenu();if(!fromModule&&(view!=='wallet'||walletTab!==tab))navigationHistory.push({view,walletTab,stream:streamContext});walletTab=tab;view='wallet';render(true);}
 function overview(page){
  if(data.admin){adminHome(page);return;}
  const balance=realBalance();
@@ -3868,8 +3873,8 @@ function init(){
  window.cc166OpenWallet=(tab='summary',back=null)=>{
   sync();if(!session()?.jwt||!app){window.cc77Auth?.(false);return;}
   const legacy=el('cc80wallet');if(legacy){legacy.hidden=true;legacy.style.display='none';}
-  app.hidden=false;finance(tab==='manual'?(data.admin?'recharges':'manual'):tab==='movements'?'movements':'summary');
-  rememberModuleReturn(back);if(back)render();
+  const fromModule=moduleEntry(back);
+  app.hidden=false;finance(tab==='manual'?(data.admin?'recharges':'manual'):tab==='movements'?'movements':'summary',{fromModule});
  };
  window.cc166OpenBusiness=code=>{
   sync();
@@ -3927,7 +3932,8 @@ function init(){
  window.cc166OpenProfile=(back=null)=>{
   sync();
   if(!session()?.jwt||!app){window.cc77Auth?.(false);return;}
-  app.hidden=false;nav('profile');rememberModuleReturn(back);if(back)render();
+  const fromModule=moduleEntry(back);
+  app.hidden=false;nav('profile',{fromModule});
  };
 
 }
