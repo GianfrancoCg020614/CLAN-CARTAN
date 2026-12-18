@@ -1038,3 +1038,13 @@ html[data-cc-theme] #cc166-content .cc430-external .sp-profile-grid .cc445-actio
     transform:none!important;
   }
 }
+
+#cc166-content .cc441-profile-dialog .cc461-second-connection {
+  grid-column:1/-1;
+  min-width:0;
+}
+#cc166-content .cc461-second-connection > summary {
+  padding:.55rem 0;
+  cursor:pointer;
+  color:var(--sp-accent);
+}
