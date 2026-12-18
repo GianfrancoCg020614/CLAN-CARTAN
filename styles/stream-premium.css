@@ -627,3 +627,43 @@ html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .cc326-wallet
   #cc166-content .cc430-external .sp-account-identity > .sp-service-mark {width:44px;height:44px}
   #cc166-content .cc430-external .sp-account-identity > .sp-service-mark svg {width:25px;height:25px}
 }
+
+.sp-account-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.sp-detail-metric {
+  --sp-metric-tone:var(--sp-accent);
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:3px 7px;
+  padding:10px;border:1px solid color-mix(in srgb,var(--sp-metric-tone) 48%,var(--sp-line));
+  border-radius:13px;background:linear-gradient(145deg,color-mix(in srgb,var(--sp-metric-tone) 17%,var(--sp-bg)),var(--sp-surface));
+}
+.sp-detail-metric[data-tone=gold] {--sp-metric-tone:var(--sp-gold)}
+.sp-detail-metric[data-tone=violet] {--sp-metric-tone:var(--sp-violet)}
+.sp-detail-metric[data-tone=blue] {--sp-metric-tone:var(--sp-blue)}
+.sp-detail-metric > svg {grid-column:1;grid-row:1/3;color:var(--sp-metric-tone);width:20px;height:20px}
+.sp-detail-metric > :is(strong,span) {grid-column:2;overflow-wrap:anywhere}
+.sp-detail-metric strong {font-size:clamp(15px,2.5vw,21px);line-height:1.15}
+.sp-detail-metric span {font-size:12px;line-height:1.2;color:var(--sp-muted)}
+.sp-detail-section-title {font-size:clamp(16px,2.5vw,21px);margin-block:14px 8px}
+.sp-detail-section-title svg {vertical-align:middle;margin-inline-end:7px;color:var(--sp-accent)}
+.sp-profile-initials {
+  inline-size:34px;block-size:34px;display:inline-grid;place-items:center;flex:none;
+  border-radius:50%;border:1px solid var(--sp-line);
+  background:linear-gradient(145deg,var(--sp-elevated),var(--sp-bg));
+  color:var(--sp-text)!important;font-weight:750;font-size:12px;
+}
+#cc166-content .cc430-external .cc436-account[data-sp-selected][open] {
+  background:linear-gradient(155deg,var(--sp-elevated),var(--sp-bg) 48%)!important;
+}
+#cc166-content .cc430-external .cc436-account[data-sp-selected][open] .cc436-account-summary {
+  border-radius:var(--sp-radius);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--sp-status) 11%,var(--sp-surface)),var(--sp-bg));
+}
+.sp-account-history {border-inline-start:2px solid var(--sp-line);padding-inline-start:10px;margin-inline-start:6px}
+#cc166-content .cc430-external .sp-account-history .cc433-profile-line {position:relative}
+.sp-account-history .cc433-profile-line::before {
+  content:'';position:absolute;inset-inline-start:-15px;top:18px;
+  width:8px;height:8px;border-radius:50%;background:var(--sp-accent);
+}
+.sp-detail-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media(max-width:550px) {
+  .sp-account-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
