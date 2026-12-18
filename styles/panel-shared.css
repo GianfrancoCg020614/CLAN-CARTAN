@@ -1,0 +1,135 @@
+/* Shared panel and support surfaces, using the same tokens as Stream Bull’s. */
+html[data-cc-theme] {
+  --panel-edge:color-mix(in srgb,var(--sp-line) 62%,transparent);
+  --panel-tint:color-mix(in srgb,var(--sp-accent) 11%,var(--sp-surface));
+  --panel-surface:linear-gradient(145deg,var(--sp-surface),color-mix(in srgb,var(--sp-bg) 44%,var(--sp-surface)));
+  --panel-heading:radial-gradient(ellipse at 100% 0%,var(--panel-tint),transparent 76%);
+}
+
+html[data-cc-theme] #cc166-panel.cc176-admin:not(.sb389-mode) .cc166-sidebar {
+  background:var(--sp-bg);
+  border-color:var(--panel-edge);
+  scrollbar-width:thin;
+  scrollbar-color:var(--sp-line) transparent;
+}
+
+html[data-cc-theme] #cc166-panel.cc176-admin:not(.sb389-mode) :is(.cc166-navitem,.cc308-more-button) {
+  min-height:44px;
+  border:1px solid transparent;
+  border-radius:12px;
+  background:transparent !important;
+  color:var(--sp-muted) !important;
+  box-shadow:none !important;
+  font-weight:600;
+}
+
+html[data-cc-theme] #cc166-panel.cc176-admin:not(.sb389-mode) :is(.cc166-navitem,.cc308-more-button):is(.selected,:hover,:focus-visible) {
+  border-color:var(--panel-edge);
+  background:var(--panel-tint) !important;
+  color:var(--sp-text) !important;
+}
+
+html[data-cc-theme] #cc166-panel.cc176-admin:not(.sb389-mode) .cc166-navitem.selected {
+  border-color:color-mix(in srgb,var(--sp-accent) 48%,transparent);
+}
+
+html[data-cc-theme] #cc166-panel.cc176-admin:not(.sb389-mode) :is(.cc166-workspace,.cc166-top) {
+  background-color:var(--sp-bg);
+}
+html[data-cc-theme] #cc166-panel.cc176-admin:not(.sb389-mode) .cc166-top {
+  background:var(--panel-heading),var(--sp-bg) !important;
+  border-color:var(--panel-edge);
+  box-shadow:none;
+}
+
+html[data-cc-theme] #cc166-panel.cc176-admin #cc166-content :is(.cc166-section-title,.cc458-support-entry) {
+  min-width:0;
+}
+html[data-cc-theme] #cc166-panel.cc176-admin #cc166-content :is(.cc166-section-title h2,.cc166-card h2) {
+  color:var(--sp-text);
+  text-wrap:balance;
+}
+html[data-cc-theme] #cc166-panel.cc176-admin #cc166-content .cc166-section-title p {
+  color:var(--sp-muted);
+  max-inline-size:68ch;
+}
+html[data-cc-theme] #cc166-panel.cc176-admin:not(.sb389-mode) #cc166-content :is(.cc166-card,.cc166-metric) {
+  border-color:var(--panel-edge);
+  border-radius:var(--sp-radius);
+  box-shadow:var(--sp-shadow);
+}
+html[data-cc-theme] #cc166-panel.cc176-admin:not(.sb389-mode) #cc166-content :is(.cc166-primary,.cc166-secondary) {
+  border-radius:12px;
+  box-shadow:none;
+}
+html[data-cc-theme] #cc166-panel.cc176-admin:not(.sb389-mode) #cc166-content .cc166-primary:not(:disabled) {
+  background:var(--sp-action) !important;
+  color:var(--sp-action-ink) !important;
+  border-color:transparent;
+}
+
+html[data-cc-theme] #cc166-content .cc458-support-entry {
+  padding:clamp(1rem,4vw,2rem);
+  border:1px solid var(--panel-edge);
+  border-radius:var(--sp-radius);
+  background:var(--panel-heading),var(--panel-surface);
+  box-shadow:var(--sp-shadow);
+}
+#cc166-content .cc458-support-entry > button {
+  min-height:44px;
+  max-width:100%;
+}
+
+html[data-cc-theme] #cc398-support-dialog {
+  --support-bg:var(--sp-bg);
+  --support-alt:var(--sp-surface);
+  --support-ink:var(--sp-text);
+  --support-line:var(--sp-line);
+  --support-accent:var(--sp-accent);
+  box-shadow:0 16px 48px #020b1440;
+}
+html[data-cc-theme] #cc398-support-dialog > header {
+  background:var(--panel-heading),var(--support-bg);
+}
+#cc398-support-dialog > header strong {color:var(--sp-muted)}
+#cc398-support-dialog .cc398-support-note {color:var(--sp-muted)}
+#cc398-support-dialog .cc398-support-content > nav {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+#cc398-support-dialog :is(button,input,textarea,select) {border-radius:12px}
+#cc398-support-dialog :is([type=submit],[data-support=new]):not(:disabled) {
+  background:var(--sp-action);
+  color:var(--sp-action-ink);
+  border-color:transparent;
+}
+#cc398-support-dialog [aria-pressed=true] {
+  background:var(--panel-tint);
+  color:var(--support-ink);
+  border-color:var(--support-accent);
+}
+#cc398-support-dialog .cc398-support-list button {
+  background:var(--panel-surface);
+  padding:12px 14px;
+}
+#cc398-support-dialog :is(button,input,textarea,select):focus-visible,
+#cc166-panel.cc176-admin :is(.cc166-navitem,.cc308-more-button):focus-visible {
+  outline:2px solid var(--sp-accent);
+  outline-offset:2px;
+}
+
+html[data-cc-theme=dark] #cc166-panel.cc176-admin:not(.sb389-mode) .cc166-workspace {
+  background:linear-gradient(140deg,#07111bec 25%,#07111bbd 100%),
+    url("/assets/panel-stream-dunas-v451.webp") center top / cover no-repeat;
+}
+html[data-cc-theme=dark] #cc166-panel.cc176-admin:not(.sb389-mode) #cc166-content {
+  background:transparent;
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  #cc166-panel.cc176-admin :is(.cc166-navitem,.cc308-more-button),
+  #cc398-support-dialog button {
+    transition:background-color .16s ease,border-color .16s ease,color .16s ease;
+  }
+}
