@@ -90,3 +90,7 @@ Las pantallas secundarias comparten superficies, bordes, sombras y color de foco
 ## Extensión a Cobra Ya, Mi Cochera y Mi Alquiler
 
 Los tres módulos usan cabeceras con el mismo tratamiento visual de Stream Bull’s, buscadores redondeados y tarjetas de cifras con el color de cada negocio y sus estados. También se armonizaron pestañas, encabezados de tablas y formularios existentes. Estos ajustes se limitan a CSS y conservan la disposición operativa y los permisos de cada módulo.
+
+## Paisajes de los paneles
+
+Los cuatro negocios recuperan el protagonismo de los fondos de la V451. Cobra Ya usa los Andes con aurora violeta, Mi Cochera la costa azul con tormenta, Mi Alquiler un halo solar sobre el valle y Stream Bull’s un halo dorado entre dunas. Los paneles comparten el degradado por tema y el catálogo recupera el paisaje de Stream Bull’s. No se añadieron descargas de imágenes nuevas.

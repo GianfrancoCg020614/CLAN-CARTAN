@@ -50,14 +50,6 @@ html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin {
   --ui-accent:var(--sp-accent);
 }
 
-html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-workspace {
-  background:
-    radial-gradient(ellipse at 92% 0%,color-mix(in srgb,var(--sp-accent) 15%,transparent),transparent 42rem),
-    linear-gradient(180deg,color-mix(in srgb,var(--sp-bg) 82%,transparent),var(--sp-bg) 34rem),
-    url('../assets/panel-stream-dunas-v451.webp') 65% top/100% auto no-repeat,
-    var(--sp-bg)!important;
-}
-
 html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin :is(.cc166-top,.cc166-sidebar) {
   background:linear-gradient(140deg,var(--sp-elevated),var(--sp-bg) 75%)!important;
   border-color:var(--sp-line);
@@ -191,7 +183,7 @@ html[data-cc-theme] body.view-store {
   --cat-muted:var(--sp-muted);
   --cat-accent:var(--sp-accent);
   --cat-gold:var(--sp-gold);
-  --cat-scene-wash:color-mix(in srgb,var(--sp-bg) 78%,transparent);
+  --cat-scene-wash:color-mix(in srgb,var(--sp-bg) var(--cc-landscape-overlay),transparent);
   --cat-action:var(--sp-action);
   --cat-action-ink:var(--sp-action-ink);
 }

@@ -11,8 +11,8 @@
 #cc166-panel.sb389-mode, #cc77home .cc217-stream, html body.view-store {
   --v411-brand:#d8a74f; --v411-second:#f5d896; --v411-accent:#c38e46; --v411-success:#2563EB; --v411-button:#735117;
 }
-html[data-cc-theme=dark] { --v411-tint:20%; --v411-panel-tint:13%; --cc-landscape-overlay:52%; }
-html[data-cc-theme=light] { --v411-tint:11%; --v411-panel-tint:7%; --cc-landscape-overlay:67%; }
+html[data-cc-theme=dark] { --v411-tint:20%; --v411-panel-tint:13%; --cc-landscape-overlay:31%; }
+html[data-cc-theme=light] { --v411-tint:11%; --v411-panel-tint:7%; --cc-landscape-overlay:60%; }
 
 html[data-cc-theme] :is(#mc158layer,#mc158dialog) {
   --ui-accent:#215e9b;
@@ -23,10 +23,10 @@ html[data-cc-theme] :is(#ma1611layer,#ma1612dialog,#ma3dialog) {
   --brand-vivid:var(--v-green);
 }
 
-#cy53layer.cy371-layer { --cc-panel-landscape:url('../assets/panel-cobra-andes-v451.webp'); }
+#cy53layer.cy371-layer { --cc-panel-landscape:url('../assets/panel-cobra-andes-v451.webp'); --cc-landscape-focus:47%; }
 #mc158layer.mc373-layer { --cc-panel-landscape:url('../assets/panel-cochera-costa-v451.webp'); --cc-landscape-focus:74%; }
-#ma1611layer.ma388-layer { --cc-panel-landscape:url('../assets/panel-alquiler-valle-v451.webp'); }
-#cc166-panel.sb389-mode { --cc-panel-landscape:url('../assets/panel-stream-dunas-v451.webp'); }
+#ma1611layer.ma388-layer { --cc-panel-landscape:url('../assets/panel-alquiler-valle-v451.webp'); --cc-landscape-focus:52%; }
+#cc166-panel.sb389-mode { --cc-panel-landscape:url('../assets/panel-stream-dunas-v451.webp'); --cc-landscape-focus:55%; }
 
 html[data-cc-theme] #cy53layer.cy371-layer .cy371-main,
 html[data-cc-theme] #mc158layer.mc373-layer .mc158main,
@@ -34,8 +34,9 @@ html[data-cc-theme] #ma1611layer.ma388-layer .ma1611-content,
 html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-workspace {
   background:
     linear-gradient(180deg,color-mix(in srgb,var(--ui-bg) var(--cc-landscape-overlay),transparent),
-      var(--ui-bg) clamp(380px,44vw,650px)) center top/100% 100% no-repeat,
-    var(--cc-panel-landscape) var(--cc-landscape-focus,50%) top/max(100%,1050px) auto no-repeat,
+      color-mix(in srgb,var(--ui-bg) 72%,transparent) clamp(250px,31vw,410px),
+      var(--ui-bg) clamp(470px,52vw,790px)) center top/100% 100% no-repeat,
+    var(--cc-panel-landscape) var(--cc-landscape-focus,50%) top/max(100%,840px) auto no-repeat,
     var(--ui-bg)!important;
 }
 html[data-cc-theme] body.view-store #app .cc399-catalog {
