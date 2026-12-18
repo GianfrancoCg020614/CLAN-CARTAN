@@ -2558,6 +2558,8 @@ function externalControl(page,target=null){
  const attention=make('section','cc443-attention');
  attention.setAttribute('aria-label','Perfiles que requieren atención');
  const filter=make('select','');filter.setAttribute('aria-label','Estado de la cuenta o perfil');
+ const quickFilters=make('div','sp-account-filters');
+ quickFilters.setAttribute('role','group');quickFilters.setAttribute('aria-label','Filtros rápidos de cuentas');
  const signals=[
   ['profiles-today','Vencen hoy','due_today','red'],
   ['profiles-next-7','Próximos 7 días','due_soon','amber'],
@@ -2566,7 +2568,9 @@ function externalControl(page,target=null){
   ['profiles-date-conflicts','Perfiles que vencen después de su cuenta','date_conflicts','amber']
  ];
  function pickStatus(value){
-  accountStatus=value;filter.value=value;offset=0;void refresh(null,true);
+  accountStatus=value;filter.value=value;offset=0;
+  for(const chip of quickFilters.children)chip.setAttribute('aria-pressed',String(chip.dataset.status===value));
+  void refresh(null,true);
  }
  if(!admin){
   const searchForm=make('form','cc166-form cc431-search');
@@ -2588,8 +2592,18 @@ function externalControl(page,target=null){
    attention.append(tile);
   }
   filter.addEventListener('change',()=>pickStatus(filter.value));
-  searchForm.append(search,filter,submit);
-  container.insertBefore(searchForm,body);container.insertBefore(serviceTabs,body);container.insertBefore(attention,body);
+  const searchField=make('div','sp-account-search');
+  const searchIcon=window.CCIcons?.node('search');
+  if(searchIcon)searchField.append(searchIcon);
+  searchField.append(search);
+  searchForm.append(searchField,filter,submit);
+  for(const [value,label,icon] of [['all','Todas','grid'],['active','Activas','check'],
+   ['soon','Por vencer','clock'],['expired','Vencidas','close'],['profiles-unpaid','Pagos pendientes','pay']]){
+   const chip=addPanelIcon(button(label,()=>pickStatus(value),'cc166-secondary'),icon);
+   chip.dataset.status=value;chip.setAttribute('aria-pressed',String(accountStatus===value));
+   quickFilters.append(chip);
+  }
+  container.insertBefore(searchForm,body);container.insertBefore(quickFilters,body);container.insertBefore(serviceTabs,body);container.insertBefore(attention,body);
   searchForm.addEventListener('submit',e=>{e.preventDefault();query=search.value.trim();offset=0;void refresh(null,true);});
   search.addEventListener('search',()=>{if(!search.value&&query){query='';offset=0;void refresh(null,true);}});
  }
@@ -3003,6 +3017,7 @@ function externalControl(page,target=null){
       p_target:target.value,p_expected:profile});
      if(current()){
       modal.close();accountStatus='all';filter.value='all';query='';offset=0;
+      for(const chip of quickFilters.children)chip.setAttribute('aria-pressed',String(chip.dataset.status===accountStatus));
       const search=container.querySelector('input[type=search]');if(search)search.value='';
       await refresh(id);
       if(current())status.textContent='Perfil trasladado. Puedes consultar el movimiento en el historial.';
@@ -3100,6 +3115,10 @@ function externalControl(page,target=null){
    if(row.description)detail.append(make('p','cc436-description',row.description));
    const futureAccount=row.starts_on&&row.starts_on>today;
    const usable=days>=0&&!futureAccount;
+   item.dataset.accountState=futureAccount?'planned':days<0?'expired':days<=7?'soon':'active';
+   const stateLabel={planned:'Por iniciar',expired:'Vencida',soon:'Por vencer',active:'Activa'}[item.dataset.accountState];
+   const stateChip=make('span','sp-account-state',stateLabel);
+   summary.append(stateChip);
    const soon=usable?profiles.filter(profile=>profileState(profile)[1]==='amber'):[];
    const {reserved,free}=availability(profiles,row.capacity);
    const badges=make('div','cc433-badges');

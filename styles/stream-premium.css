@@ -571,3 +571,59 @@ html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .cc326-wallet
   html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .sb389-logo {grid-row:1/5}
   html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .sp-header-profile {margin-inline-start:auto}
 }
+
+#cc166-content .sp-account-search {position:relative;min-width:0}
+#cc166-content .sp-account-search > svg {
+  position:absolute;inset-inline-start:13px;top:50%;transform:translateY(-50%);
+  color:var(--sp-accent);pointer-events:none;
+}
+#cc166-content .cc431-search .sp-account-search > input {padding-inline-start:40px}
+#cc166-content .sp-account-filters {
+  display:flex;align-items:center;gap:7px;overflow-x:auto;
+  padding:3px 3px 7px;margin:0 0 6px;overscroll-behavior-inline:contain;
+}
+#cc166-content .sp-account-filters button {
+  --sp-filter-tone:var(--sp-accent);
+  display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;
+  min-height:44px;padding:6px 11px;border-radius:999px;
+  color:var(--sp-text)!important;
+  background:color-mix(in srgb,var(--sp-filter-tone) 9%,var(--sp-surface))!important;
+  border-color:color-mix(in srgb,var(--sp-filter-tone) 36%,var(--sp-line))!important;
+}
+#cc166-content .sp-account-filters button[data-status=soon] {--sp-filter-tone:var(--sp-gold)}
+#cc166-content .sp-account-filters button[data-status=expired] {--sp-filter-tone:var(--sp-red)}
+#cc166-content .sp-account-filters button[data-status=profiles-unpaid] {--sp-filter-tone:var(--sp-violet)}
+#cc166-content .sp-account-filters button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--sp-filter-tone) 22%,var(--sp-surface))!important;
+  border-color:var(--sp-filter-tone)!important;
+}
+#cc166-content .cc430-external:has(.cc436-account[data-sp-selected][open]) .sp-account-filters {display:none}
+#cc166-content .cc430-external .cc436-account[data-account-state=planned] {--sp-status:var(--sp-blue)}
+#cc166-content .cc430-external .cc436-account[data-account-state=soon] {--sp-status:var(--sp-gold)}
+#cc166-content .cc430-external .cc436-account[data-account-state=expired] {--sp-status:var(--sp-red)}
+#cc166-content .cc430-external .cc436-account-summary {
+  grid-template-columns:minmax(0,1fr) auto 14px;
+  gap:7px 9px;
+}
+#cc166-content .cc436-account-summary::after {grid-column:3}
+#cc166-content .cc436-account-summary .sp-account-state {
+  grid-column:2;grid-row:1;justify-self:end;
+  font-size:12px;font-weight:700;
+  padding:4px 9px;border-radius:999px;
+  color:var(--sp-status)!important;
+  border:1px solid color-mix(in srgb,var(--sp-status) 54%,var(--sp-line));
+  background:color-mix(in srgb,var(--sp-status) 13%,var(--sp-bg));
+}
+#cc166-content .cc430-external .cc436-account-summary .cc430-expiry {
+  grid-column:1/-1;
+  grid-row:2;
+  padding:0;
+  border:0;
+  background:none;
+  justify-self:start;
+}
+@media(max-width:570px) {
+  #cc166-content .cc431-search .sp-account-search {grid-column:1/-1}
+  #cc166-content .cc430-external .sp-account-identity > .sp-service-mark {width:44px;height:44px}
+  #cc166-content .cc430-external .sp-account-identity > .sp-service-mark svg {width:25px;height:25px}
+}
