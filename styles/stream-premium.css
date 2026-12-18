@@ -511,3 +511,63 @@ html[data-cc-theme] #cc166-content .cc430-external .cc436-account {
   #cc166-content .cc430-external .cc436-account-summary {grid-template-columns:minmax(0,1fr) auto}
   #cc166-content .cc430-external .cc436-account-summary .cc430-expiry {justify-self:start}
 }
+
+/* The banner uses the original logo and a painted arc without an image request. */
+html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top,
+html[data-cc-theme] body.view-store #app .cc117-header {
+  background:
+    radial-gradient(ellipse at 100% -80%,transparent 68%,color-mix(in srgb,var(--sp-accent) 36%,transparent) 69%,transparent 75%),
+    linear-gradient(115deg,var(--sp-bg) 35%,var(--sp-elevated))!important;
+}
+html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top h1 {
+  grid-row:1;
+  color:var(--sp-text)!important;
+  font:800 clamp(17px,2.6vw,23px)/1.15 system-ui,sans-serif;
+  letter-spacing:-.03em;
+}
+html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .sp-header-accent {
+  color:var(--sp-accent);
+  font-style:normal;
+}
+html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top > div:first-child > small {
+  grid-row:2;
+  color:var(--sp-muted)!important;
+  font-size:11px;
+  letter-spacing:0;
+}
+html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .sp-header-profile {
+  display:inline-grid;
+  place-items:center;
+  min-width:44px;
+  min-height:44px;
+  padding:5px;
+  border-radius:12px;
+  color:var(--sp-accent)!important;
+}
+html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .cc326-wallet-summary {
+  background:linear-gradient(130deg,color-mix(in srgb,var(--sp-gold) 23%,var(--sp-bg)),var(--sp-bg));
+  color:var(--sp-text)!important;
+  border-color:color-mix(in srgb,var(--sp-gold) 78%,var(--sp-line));
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:850px) {
+  html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:6px;
+  }
+  html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top > div:first-child {
+    grid-template-columns:48px minmax(0,1fr) auto;
+    column-gap:8px;
+  }
+  html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top > div:first-child > .cc326-wallet-summary {
+    grid-column:3;
+    grid-row:1/5;
+    max-width:97px;
+    padding:4px 7px;
+    text-align:center;
+    justify-self:end;
+  }
+  html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .sb389-logo {grid-row:1/5}
+  html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .sp-header-profile {margin-inline-start:auto}
+}

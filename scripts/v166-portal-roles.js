@@ -362,7 +362,8 @@ function applyStreamShell(top,role,heading){
  if(!streamContext){app.classList.remove('sb389-menu-open');app.querySelector('.sb389-logo')?.remove();app.querySelector('.sb389-scrim')?.remove();sidebar?.removeAttribute('inert');if(brand)brand.innerHTML='◈ <span>CLAN CARTAN<small>Panel de control</small></span>';if(small){const version=document.querySelector('meta[name=cc-deploy-version]')?.content.split('-')[0];small.textContent=['CLAN CARTAN',version,'PANEL ÚNICO'].filter(Boolean).join(' · ');}return;}
  if(brand)brand.textContent='Mi espacio';
  if(!app.querySelector('.sb389-logo')){const logo=make('img','sb389-logo');logo.src='assets/logo-streambulls-v456.webp';logo.alt='STREAM BULL’S · CLAN CARTAN';logo.width=110;logo.height=68;head?.prepend(logo);}
- if(small)small.textContent='STREAM BULL’S · CLAN CARTAN';if(heading)heading.textContent=view==='wallet'?(data.admin?'Supervisión financiera':'Mi billetera'):data.admin?'Supervisión':data.super?'Mi negocio':'Mi espacio';
+ if(small)small.textContent=view==='wallet'?(data.admin?'Supervisión financiera':'Mi billetera'):'Panel de control';
+ if(heading)heading.replaceChildren('STREAM ',make('em','sp-header-accent','BULL’S'));
  role.textContent=(verified?(data.admin?'ADMIN · Supervisión':data.super?'SÚPER RESELLER · Publicaciones y ventas':access('STREAM_BULLS').ok?'RESELLER · Gestión y compras':'AFILIADO · Catálogo y compras'):'VERIFICANDO ACCESOS');
  top.replaceChildren();const menu=button('☰',()=>{if(!matchMedia('(max-width:850px)').matches){const collapsed=app.classList.toggle('sb389-collapsed');menu.setAttribute('aria-expanded',String(!collapsed));return;}const open=app.classList.toggle('sb389-menu-open');sidebar?.toggleAttribute('inert',!open&&matchMedia('(max-width:850px)').matches);menu.setAttribute('aria-expanded',String(open));},'sb389-menu');menu.dataset.sb389Menu='';menu.setAttribute('aria-label','Abrir menú de STREAM BULL’S');menu.setAttribute('aria-expanded',String(matchMedia('(max-width:850px)').matches?app.classList.contains('sb389-menu-open'):!app.classList.contains('sb389-collapsed')));menu.replaceChildren(window.CCIcons?.node('menu')||'☰');top.append(menu);
  if(navigationHistory.length||moduleReturn)el('cc166-content').before(addPanelIcon(button('Atrás',()=>{
@@ -371,6 +372,10 @@ function applyStreamShell(top,role,heading){
  },'cc166-secondary sb389-back cc405-back'),'back'));
  top.append(addPanelIcon(button('Volver a CLAN CARTAN',closeToHome,'cc166-secondary sb389-exit'),'back'));
  const update=addPanelIcon(button('Actualizar',()=>void load(),'cc166-secondary cc414-refresh'),'refresh');update.setAttribute('aria-label','Actualizar datos');top.append(update);
+ const profileShortcut=button('',()=>nav('profile'),'cc166-secondary sp-header-profile');
+ profileShortcut.setAttribute('aria-label','Abrir mi perfil');
+ profileShortcut.append(window.CCIcons?.node('profile')||'♙');
+ top.append(profileShortcut);
  if(!app.querySelector('.sb389-scrim')){const scrim=button('',()=>closePanelMenu(),'sb389-scrim');scrim.setAttribute('aria-label','Cerrar menú de STREAM BULL’S');app.append(scrim);}
  sidebar?.toggleAttribute('inert',matchMedia('(max-width:850px)').matches&&!app.classList.contains('sb389-menu-open'));
 }
