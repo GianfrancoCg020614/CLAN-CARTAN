@@ -66,3 +66,33 @@ La rama local de entrega es `feat/stream-premium-ui`. No se realizó despliegue 
 La barra inferior móvil reutiliza Inicio, Cuentas externas, Catálogo y Perfil. Para ADMIN, conserva Supervisar pedidos en el espacio que corresponde a Catálogo. El menú completo y los filtros existentes siguen disponibles. El catálogo muestra dos tarjetas por fila en móviles de 361 a 620 px si hay más de un resultado y usa el ancho completo para un solo producto.
 
 Los logos también aparecen junto al título de la tarjeta y en la cabecera del detalle. Si una publicación carece de flyer, su portada muestra la marca del servicio. El componente reconoce nombres como Netflix Premium, ChatGPT Plus y Canva Pro sin cambiar el nombre que muestra el sistema. Los filtros de Cuentas externas mantienen sus opciones reales y presentan el logo encima del nombre.
+
+## Cuentas externas y detalle
+
+El listado usa una columna en escritorio y móvil. Cada cuenta agrupa su logo, correo, vencimiento, estados y cupos. Al seleccionar una cuenta se muestra su detalle con los perfiles, acciones e historial existentes. Volver al listado conserva filtros y devuelve el foco a la cuenta. La vigencia y tarifa mensual siguen consultables debajo del listado.
+
+## Revisión de las cuatro referencias
+
+1. Encabezado móvil con marca, saldo y perfil, más accesos inferiores por rol.
+2. Listado en una columna con cursor de detalle, estados, filtros rápidos y pestañas de servicios.
+3. Detalle separado con indicadores calculados a partir de los perfiles, historial real y acceso a las acciones existentes. Los importes de esta ficha representan pagos de sus perfiles.
+4. Catálogo compacto con dos columnas cuando caben, miniaturas de los flyers, títulos junto a los logos, precios y botones existentes. El buscador queda arriba y el acceso al precio distribuidor se presenta como una franja dorada.
+
+Las pantallas secundarias comparten superficies, bordes, sombras y color de foco. Las categorías y los accesos mantienen las opciones reales de la plataforma y los permisos de cada usuario.
+
+## Ajustes tras la comparación
+
+- La tarjeta del catálogo reúne precio y compra en un pie que se sitúa después de la información del producto.
+- En móvil, los controles del encabezado con icono mantienen sus nombres accesibles y ocupan 44 px. El buscador de Cuentas externas comparte línea con Buscar.
+- Inicio muestra los servicios de las cuentas reales, los indicadores operativos existentes y un resumen de cuentas, clientes asignados y posiciones libres. Se mantienen las pestañas y acciones anteriores.
+- La ficha reduce el espacio entre datos y estados de cada perfil. Mantiene a la vista los avisos y permite consultar el historial registrado.
+
+## Extensión a Cobra Ya, Mi Cochera y Mi Alquiler
+
+Los tres módulos usan cabeceras con el mismo tratamiento visual de Stream Bull’s, buscadores redondeados y tarjetas de cifras con el color de cada negocio y sus estados. También se armonizaron pestañas, encabezados de tablas y formularios existentes. Estos ajustes se limitan a CSS y conservan la disposición operativa y los permisos de cada módulo.
+
+## Paisajes de los paneles
+
+Los cuatro negocios recuperan el protagonismo de los fondos de la V451. Cobra Ya usa los Andes con aurora violeta, Mi Cochera la costa azul con tormenta, Mi Alquiler un halo solar sobre el valle y Stream Bull’s un halo dorado entre dunas. Los paneles comparten el degradado por tema y el catálogo recupera el paisaje de Stream Bull’s. No se añadieron descargas de imágenes nuevas.
+
+Las fichas de perfil se organizan en una cuadrícula dentro del detalle de cuenta. Los perfiles que coinciden con un filtro y los que aparecen en «Otros perfiles» conservan sus grupos. Una ficha con «Más acciones» abierto usa toda la fila para dejar espacio a los controles.

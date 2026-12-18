@@ -154,22 +154,23 @@
       byline.append(logo);
     }
     byline.append(text('span','',seller(product)));
-    body.append(meta,byline);
     const heading=text('h3','cc169-offer-title');
     if(serviceMark)heading.append(serviceMark);
     heading.append(button(product.title,()=>openProduct(product),'cc423-title-button'));
-    body.append(heading,text('p','cc423-service-meta','Acceso digital · '+product.duration_days+' días'));
+    body.append(heading,meta,byline,text('p','cc423-service-meta','Acceso digital · '+product.duration_days+' días'));
     const priceBox=text('div','v23-card-price');
     const tier=product.price_tier==='DISTRIBUTOR';
     const amount=text('div','');
     amount.append(text('small','',tier?'Precio distribuidor':'Precio público'));
     amount.append(text('strong','',money(product.price_pen)));
     if(window.cc391Usd)amount.append(window.cc391Usd.amount(product.price_pen));
-    priceBox.append(amount);body.append(priceBox);
+    priceBox.append(amount);
     const actions=text('div','product-actions cc117-one-action');
     actions.append(button(window.CC_V53_SESSION?.jwt?'Comprar':'Ingresar para comprar',
       function(){purchase(product,this)},'btn primary cc169-buy'));
-    card.append(cover,body,actions);
+    const footer=text('div','sp-offer-footer');
+    footer.append(priceBox,actions);
+    card.append(cover,body,footer);
     return card;
   }
   function unifyProfileLink(){
