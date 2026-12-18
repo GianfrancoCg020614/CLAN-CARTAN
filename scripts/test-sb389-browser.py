@@ -125,6 +125,13 @@ with sync_playwright() as p:
     page.keyboard.press('Escape')
     go('Cuentas externas')
     page.locator('.cc436-account-summary').click()
+    back_to_accounts=page.get_by_role('button',name='Volver a cuentas')
+    assert back_to_accounts.is_visible()
+    assert page.locator('.cc441-service-tabs').is_hidden()
+    back_to_accounts.click()
+    assert page.locator('.cc441-service-tabs').is_visible()
+    assert page.locator('.cc436-account-summary').evaluate('(node)=>document.activeElement===node')
+    page.locator('.cc436-account-summary').click()
     page.get_by_role('button',name='Modificar cuenta',exact=True).click()
     method=page.get_by_label('Método de pago para renovaciones')
     assert method.input_value()=='dale'

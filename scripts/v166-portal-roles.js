@@ -2577,11 +2577,14 @@ function externalControl(page,target=null){
    const tile=button('',()=>pickStatus(accountStatus===value?'all':value),'cc443-tile');
    tile.dataset.key=key;tile.dataset.state=value;tile.dataset.tone=tone;
    tile.hidden=key==='date_conflicts';
-   tile.append(make('strong','','0'),make('span','',label));attention.append(tile);
+   tile.append(make('strong','','0'),make('span','',label));
+   const icon=window.CCIcons?.node(({red:'document',amber:'clock',violet:'pay',blue:'help'})[tone]);
+   if(icon)tile.append(icon);
+   attention.append(tile);
   }
   filter.addEventListener('change',()=>pickStatus(filter.value));
   searchForm.append(search,filter,submit);
-  container.insertBefore(serviceTabs,body);container.insertBefore(attention,body);container.insertBefore(searchForm,body);
+  container.insertBefore(searchForm,body);container.insertBefore(serviceTabs,body);container.insertBefore(attention,body);
   searchForm.addEventListener('submit',e=>{e.preventDefault();query=search.value.trim();offset=0;void refresh(null,true);});
   search.addEventListener('search',()=>{if(!search.value&&query){query='';offset=0;void refresh(null,true);}});
  }
@@ -2687,8 +2690,9 @@ function externalControl(page,target=null){
   const tiles=make('div','cc430-tiles');
   tiles.append(metric('Vigencia',access.active_until?safeDate(access.active_until):'Sin activar',access.active?'green':'amber'),
    metric('Tarifa mensual',price(access.amount_pen),'blue'));
-  body.append(tiles);
-  if(courtesy)body.append(make('p','cc166-note','Tienes una cortesía vigente.'));
+  const plan=make('section','sp-external-plan');
+  plan.append(tiles);
+  if(courtesy)plan.append(make('p','cc166-note','Tienes una cortesía vigente.'));
   else{
    const label=paid?'Renovar':'Activar';
    const pay=button(label,async()=>{
@@ -2702,7 +2706,7 @@ function externalControl(page,target=null){
     }catch(e){report(e);}
     finally{pay.disabled=false;}
    },'cc166-primary');
-   body.append(pay);
+   plan.append(pay);
   }
   const editor=make('div','');
   const services=['YouTube','ChatGPT','Netflix','Disney+','Prime Video','HBO Max','Spotify','Google One','Canva','Crunchyroll','CapCut'];
@@ -3046,26 +3050,48 @@ function externalControl(page,target=null){
    });
   }
   if(access.active){
-   const register=button('Registrar cuenta',()=>edit(null,register),'cc166-primary');body.append(register);
+   const register=button('Registrar cuenta',()=>edit(null,register),'cc166-primary sp-register-account');body.append(register);
   }
   else body.append(make('p','cc166-note','Activa el módulo para añadir o editar tus cuentas.'));
   body.append(editor);
   const list=make('div','cc430-list');
+  const listTitle=make('h3','sp-account-list-title','Cuentas');
+  body.append(listTitle);
   for(const row of rows.slice(0,20)){
    const item=make('details','cc166-card cc431-account cc436-account');
    const summary=make('summary','cc436-account-summary');
    const detail=make('div','cc436-account-details');
+   const back=addPanelIcon(button('Volver a cuentas',()=>{
+    item.open=false;
+    delete item.dataset.spSelected;
+    summary.focus();
+   },'cc166-secondary'),'back');
+   const detailTitle=make('div','sp-account-detail-title');
+   detailTitle.append(back,make('h3','','Detalle de cuenta'));
    item.append(summary,detail);
+   function openAccount(){
+    item.open=true;
+    item.dataset.spSelected='';
+   }
+   summary.addEventListener('click',event=>{
+    if(item.hasAttribute('data-sp-selected'))return;
+    event.preventDefault();
+    openAccount();
+    back.focus();
+   });
+   item.addEventListener('toggle',()=>{if(!item.open)delete item.dataset.spSelected;});
    const profiles=row.profiles||[];
    const days=Math.round((Date.parse(row.expires_on)-Date.parse(today))/86400000);
    const identity=make('span','sp-account-identity');
    const serviceMark=window.CCStreamVisual?.serviceMark(row.service);
    if(serviceMark)identity.append(serviceMark);
-   identity.append(make('strong','cc436-account-name',row.service+' · '+row.client));
+   const accountText=make('span','sp-account-text');
+   accountText.append(make('strong','cc436-account-name',row.service+' · '+row.client));
+   if(row.account_email)accountText.append(make('small','sp-account-email',row.account_email));
+   identity.append(accountText);
    summary.append(identity,
     showRemaining(make('span','cc430-expiry'+(days<0?' cc430-overdue':days<=7?' cc431-soon':'')),row.expires_on,row.starts_on));
    detail.append(make('p','cc166-note',[row.starts_on?'Desde '+displayDate(row.starts_on):'','Hasta '+displayDate(row.expires_on)+' 23:59:59 (Perú)'].filter(Boolean).join(' · ')));
-   if(row.account_email)detail.append(make('p','cc166-note',row.account_email));
    if(row.description)detail.append(make('p','cc436-description',row.description));
    const futureAccount=row.starts_on&&row.starts_on>today;
    const usable=days>=0&&!futureAccount;
@@ -3330,7 +3356,8 @@ function externalControl(page,target=null){
      ()=>profileDialog(row,add),'cc166-secondary');
     detail.append(add);
    }
-   if(row.id===reopenId||['profiles-soon',...signals.map(([value])=>value)].includes(accountStatus))item.open=true;
+   if(row.id===reopenId)openAccount();
+   else if(focusStatus)item.open=true;
    const history=make('details','cc440-history');
    history.append(make('summary','','Historial de perfiles'));
    const entries=make('div','');history.append(entries);detail.append(history);
@@ -3381,12 +3408,15 @@ function externalControl(page,target=null){
    if(access.active){
     const modify=button('Modificar cuenta',()=>edit(row,modify),'cc166-secondary');detail.append(modify);
    }
-   list.append(item);
+   const account=make('section','sp-external-account');
+   account.append(detailTitle,item);
+   list.append(account);
   }
   if(!rows.length)list.append(make('p','cc166-note',query||serviceFilter||accountStatus!=='all'?'No se encontraron cuentas.':'Aún no tienes cuentas registradas.'));
   body.append(list);
   if(offset)body.append(button('Anterior',()=>{offset-=20;void refresh(null,true);},'cc166-secondary'));
   if(rows.length>20)body.append(button('Siguiente',()=>{offset+=20;void refresh(null,true);},'cc166-secondary'));
+  body.append(plan);
  }
  function countdownLabel(lastDay){
   const cutoff=Date.parse(lastDay+'T00:00:00-05:00')+dayMs;
