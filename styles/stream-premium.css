@@ -477,7 +477,7 @@ html[data-cc-theme] #cc166-content .cc430-external .cc436-account {
 }
 .sp-account-detail-title {display:none}
 .cc430-external:has(.cc436-account[data-sp-selected][open]) > :is(h2,.cc430-external > p:not([role=status]),.cc431-search,.cc441-service-tabs,.cc443-attention),
-.cc430-external:has(.cc436-account[data-sp-selected][open]) :is(.sp-external-plan,.sp-register-account,.sp-account-list-title),
+.cc430-external:has(.cc436-account[data-sp-selected][open]) :is(.sp-external-plan,.sp-register-account,.sp-account-list-title,.sp-account-pages),
 .cc430-external:has(.cc436-account[data-sp-selected][open]) .sp-external-account:not(:has(.cc436-account[data-sp-selected][open])) {
   display:none!important;
 }

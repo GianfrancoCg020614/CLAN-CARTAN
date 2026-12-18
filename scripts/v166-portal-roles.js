@@ -3470,8 +3470,13 @@ function externalControl(page,target=null){
   }
   if(!rows.length)list.append(make('p','cc166-note',query||serviceFilter||accountStatus!=='all'?'No se encontraron cuentas.':'Aún no tienes cuentas registradas.'));
   body.append(list);
-  if(offset)body.append(button('Anterior',()=>{offset-=20;void refresh(null,true);},'cc166-secondary'));
-  if(rows.length>20)body.append(button('Siguiente',()=>{offset+=20;void refresh(null,true);},'cc166-secondary'));
+  if(offset||rows.length>20){
+   const paging=make('nav','sp-account-pages');
+   paging.setAttribute('aria-label','Páginas de cuentas externas');
+   if(offset)paging.append(button('Anterior',()=>{offset-=20;void refresh(null,true);},'cc166-secondary'));
+   if(rows.length>20)paging.append(button('Siguiente',()=>{offset+=20;void refresh(null,true);},'cc166-secondary'));
+   body.append(paging);
+  }
   body.append(plan);
  }
  function countdownLabel(lastDay){
