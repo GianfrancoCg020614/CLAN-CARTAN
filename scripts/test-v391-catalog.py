@@ -82,9 +82,25 @@ with sync_playwright() as p:
    page.evaluate('cc169OpenCatalog()');page.wait_for_function("document.querySelector('.cc169-offer .cc391-usd')?.textContent.includes('US$')");page.wait_for_timeout(100)
    card=page.locator('.cc169-offer:not(.cc169-example)').first;expected='5.00' if paid else '10.00';assert card.locator('.cc391-usd').inner_text()=='≈ US$ '+expected
    assert ('Precio distribuidor' if paid else 'Precio público') in card.inner_text();assert len(fx)==1;assert page.locator('.cc391-rate-note a').first.get_attribute('href')=='https://www.exchangerate-api.com';assert 'Referencial' in page.locator('.cc391-rate-note').first.inner_text();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+   if width>620:
+    assert card.bounding_box()['width']<=481
    page.screenshot(path=str(OUT/(role+'-'+str(width)+'.png')))
    card.locator('.v23-card-price').scroll_into_view_if_needed();page.screenshot(path=str(OUT/(role+'-'+str(width)+'-price.png')))
    if logged:
+    panel=page.locator('#cc166-panel')
+    page.locator('.cc117-header .cc117-register').click()
+    expect(panel.locator('#cc169-profile-form')).to_be_visible()
+    expect(panel.locator('.sb389-logo')).to_be_visible()
+    panel.locator('.sb389-back').click()
+    expect(panel).to_be_hidden()
+    expect(card).to_be_visible()
+
+    page.evaluate("cc166OpenWallet('manual')")
+    expect(panel.locator('.sb389-logo')).to_be_visible()
+    panel.locator('.sb389-back').click()
+    expect(panel).to_be_hidden()
+    expect(card).to_be_visible()
+
     card.locator('.cc169-buy').click();page.wait_for_timeout(100);assert quotes and any('por S/ '+('17.00' if paid else '34.00') in x for x in confirmed);assert not any('US$' in x for x in confirmed)
    if role=='super':
     page.evaluate('cc166ReturnToBusinesses()');page.locator('.cc167-tab').first.click()

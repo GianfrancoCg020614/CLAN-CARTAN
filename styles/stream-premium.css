@@ -660,7 +660,21 @@ html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .cc326-wallet
   .sp-account-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* Compact catalogue, with a square flyer thumbnail and full image in the detail. */
+/* Store layout. Keep the landscape behind the controls and the offers readable. */
+html[data-cc-theme=dark] body.view-store #app .cc399-catalog {
+  background:
+    linear-gradient(180deg,#07111b88 0%,#07111be8 430px,var(--sp-bg) 780px),
+    url('../assets/panel-stream-dunas-v451.webp') 55% top / max(100%,900px) auto no-repeat,
+    var(--sp-bg) !important;
+}
+html[data-cc-theme] body.view-store #app .cc117-header {
+  border-bottom:1px solid color-mix(in srgb,var(--sp-line) 75%,transparent);
+  box-shadow:none;
+}
+html[data-cc-theme] body.view-store #app .cc117-actions-top :is(button,a) {
+  border-radius:12px;
+  box-shadow:none !important;
+}
 html body.view-store #app #productos .v23-catalog-section {
   display:grid;
   grid-template-columns:minmax(0,1fr);
@@ -668,8 +682,18 @@ html body.view-store #app #productos .v23-catalog-section {
 }
 html body.view-store #app #productos .v23-catalog-section .section-head {display:contents!important}
 html body.view-store #app #productos .section-head h1 {grid-row:1;margin:0}
-html body.view-store #app #productos .cc117-search-section {grid-row:2;margin:0}
-html body.view-store #app #productos .cc117-searchbar {border-radius:999px;min-height:49px}
+html body.view-store #app #productos .cc117-search-section {
+  grid-row:2;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+  margin:0;
+}
+html body.view-store #app #productos .cc117-searchbar {
+  border-radius:14px;
+  min-height:49px;
+  background:color-mix(in srgb,var(--sp-surface) 90%,var(--sp-bg)) !important;
+  box-shadow:none;
+}
 html body.view-store #app #productos .section-head .cc326-distributor-cta {
   grid-row:3;
   min-height:50px;
@@ -684,14 +708,14 @@ html body.view-store #app #productos .cc117-category-item {
   align-items:center;
   justify-content:center;
   gap:6px;
+  min-height:42px;
+  border-radius:12px;
+  box-shadow:none !important;
 }
 html body.view-store #app #productos .cc117-category-item svg {width:17px;height:17px}
 html body.view-store #app #productos .cc169-verified-grid {
   grid-template-columns:repeat(2,minmax(0,1fr))!important;
   gap:12px;
-}
-html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:only-child) {
-  grid-template-columns:minmax(0,1fr)!important;
 }
 html body.view-store #app #productos .cc169-verified-grid > .cc169-offer {
   display:grid!important;
@@ -700,7 +724,9 @@ html body.view-store #app #productos .cc169-verified-grid > .cc169-offer {
   column-gap:10px;
   row-gap:7px;
   padding:10px!important;
-  border-color:color-mix(in srgb,var(--sp-product-tone,var(--sp-accent)) 32%,var(--sp-line))!important;
+  border-radius:var(--sp-radius);
+  box-shadow:var(--sp-shadow);
+  border-color:color-mix(in srgb,var(--sp-product-tone,var(--sp-accent)) 26%,var(--sp-line))!important;
   background:linear-gradient(135deg,color-mix(in srgb,var(--sp-product-tone,var(--sp-accent)) 11%,var(--sp-bg)),var(--sp-surface) 65%)!important;
 }
 html body.view-store #app #productos .cc169-verified-grid > .cc169-offer .cc169-offer-cover {
@@ -727,6 +753,22 @@ html body.view-store #app #productos .cc169-verified-grid > .cc169-offer .produc
 html body.view-store #app #productos .cc169-offer .cc169-buy {border-radius:999px!important}
 html body.view-store #app #productos .cc169-offer-title .sp-service-mark {width:23px;height:23px;border-radius:7px}
 html body.view-store #app #productos .cc169-offer-title .sp-service-mark svg {width:15px;height:15px}
+@media(min-width:621px) {
+  html body.view-store #app #productos .cc169-verified-grid {
+    grid-template-columns:repeat(auto-fill,minmax(min(100%, 325px), 1fr)) !important;
+  }
+  html body.view-store #app #productos .cc169-verified-grid > .cc169-offer {
+    grid-template-columns:104px minmax(0,1fr);
+    max-inline-size:480px;
+    gap:12px;
+    padding:14px !important;
+  }
+}
+@media(max-width:620px) {
+  html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:only-child) {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+}
 @media(max-width:420px) {
   html body.view-store #app #productos .cc169-verified-grid > .cc169-offer {column-gap:7px;grid-template-columns:45px minmax(0,1fr)}
   html body.view-store #app #productos .cc169-offer-title {gap:4px}
