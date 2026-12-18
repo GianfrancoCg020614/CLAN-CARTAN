@@ -154,11 +154,10 @@
       byline.append(logo);
     }
     byline.append(text('span','',seller(product)));
-    body.append(meta,byline);
     const heading=text('h3','cc169-offer-title');
     if(serviceMark)heading.append(serviceMark);
     heading.append(button(product.title,()=>openProduct(product),'cc423-title-button'));
-    body.append(heading,text('p','cc423-service-meta','Acceso digital · '+product.duration_days+' días'));
+    body.append(heading,meta,byline,text('p','cc423-service-meta','Acceso digital · '+product.duration_days+' días'));
     const priceBox=text('div','v23-card-price');
     const tier=product.price_tier==='DISTRIBUTOR';
     const amount=text('div','');

@@ -70,3 +70,12 @@ Los logos también aparecen junto al título de la tarjeta y en la cabecera del 
 ## Cuentas externas y detalle
 
 El listado usa una columna en escritorio y móvil. Cada cuenta agrupa su logo, correo, vencimiento, estados y cupos. Al seleccionar una cuenta se muestra su detalle con los perfiles, acciones e historial existentes. Volver al listado conserva filtros y devuelve el foco a la cuenta. La vigencia y tarifa mensual siguen consultables debajo del listado.
+
+## Revisión de las cuatro referencias
+
+1. Encabezado móvil con marca, saldo y perfil, más accesos inferiores por rol.
+2. Listado en una columna con cursor de detalle, estados, filtros rápidos y pestañas de servicios.
+3. Detalle separado con indicadores calculados a partir de los perfiles, historial real y acceso a las acciones existentes. Los importes de esta ficha representan pagos de sus perfiles.
+4. Catálogo compacto con dos columnas cuando caben, miniaturas de los flyers, títulos junto a los logos, precios y botones existentes. El buscador queda arriba y el acceso al precio distribuidor se presenta como una franja dorada.
+
+Las pantallas secundarias comparten superficies, bordes, sombras y color de foco. Las categorías y los accesos mantienen las opciones reales de la plataforma y los permisos de cada usuario.

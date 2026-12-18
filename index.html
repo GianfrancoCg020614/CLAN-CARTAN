@@ -2545,7 +2545,7 @@ body.light .ccc-v50-maker-divider{background:#d7dce2}
 </style>
 <link rel="stylesheet" href="styles/v246-admin-users.css?v=316">
 <link rel="stylesheet" href="styles/v260-all-business-ui.css?v=389">
-<link rel="stylesheet" href="styles/v389-stream-premium.css?v=789">
+<link rel="stylesheet" href="styles/v389-stream-premium.css?v=889">
 </head>
 <body>
 <div id="app"></div>
@@ -3170,7 +3170,8 @@ function searchStore(input){
 function categories(){return ['Todos',...new Set(db.products.filter(p=>p.approved).map(p=>p.category))]}
 function cc117SelectCategory(category){ui.storeCategory=category;ui.selectedProduct=null;if(ui.face==='store'&&document.getElementById('cc117-search')){for(const b of document.querySelectorAll('.cc117-category-item')){const active=b.dataset.category===category;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}document.dispatchEvent(new Event('cc399-catalog-filter'));return;}render();}
 function cc117CategoryButton(category){
-  return '<button type="button" class="cc117-category-item'+(ui.storeCategory===category?' active':'')+'" data-category="'+esc(category)+'" onclick="cc117SelectCategory('+esc(JSON.stringify(category))+')" aria-pressed="'+(ui.storeCategory===category)+'">'+esc(category)+'</button>';
+  const icon=window.CCIcons?.svg(({Todos:'grid',Streaming:'screen',Recursos:'box'})[category])||'';
+  return '<button type="button" class="cc117-category-item'+(ui.storeCategory===category?' active':'')+'" data-category="'+esc(category)+'" onclick="cc117SelectCategory('+esc(JSON.stringify(category))+')" aria-pressed="'+(ui.storeCategory===category)+'">'+icon+esc(category)+'</button>';
 }
 function filteredProducts(){return db.products.filter(p=>p.approved).filter(p=>ui.storeCategory==='Todos'||p.category===ui.storeCategory).filter(p=>p.name.toLowerCase().includes(ui.storeSearch.toLowerCase())||p.category.toLowerCase().includes(ui.storeSearch.toLowerCase()))}
 function stats(){return {products:db.products.filter(p=>p.approved).length,accounts:db.accounts.length,activeOrders:db.orders.filter(o=>o.status==='completed').length,pendingRegs:db.registrations.filter(r=>r.status==='pending').length}}
@@ -3189,7 +3190,7 @@ function renderStore(){
 <main class="store-main cc217-stream-catalog" id="inicio">
  <section id="productos" aria-labelledby="cc117-search-title">
   <div class="section-card v23-catalog-section">
-   <div class="section-head cc423-product-heading"><h1 id="cc117-search-title">Productos <span class="v23-count" role="status" aria-live="polite">Consultando productos…</span></h1></div>
+   <div class="section-head cc423-product-heading"><h1 id="cc117-search-title">Catálogo <span class="v23-count" role="status" aria-live="polite">Consultando productos…</span></h1></div>
    <div class="cc117-search-section">
     <div class="cc423-search-controls">
      <label class="cc117-searchbar" for="cc117-search"><span aria-hidden="true">${window.CCIcons?.svg('search')||'⌕'}</span><input id="cc117-search" type="search" autocomplete="off" list="cc423-suggestions" placeholder="Buscar por producto o servicio…" value="${esc(ui.storeSearch)}" oninput="searchStore(this)" aria-label="Buscar productos"></label>
@@ -6134,7 +6135,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <script src="scripts/v223-contacto-portada.js?v=223" defer></script>
 <!-- STREAMBULLS: catálogo unificado y estilos de navegación (carga efectiva). -->
 <link rel="stylesheet" href="styles/v169-catalogo-perfil.css?v=452">
-<script src="scripts/v169-catalogo-unico.js?v=458" defer></script>
+<script src="scripts/v169-catalogo-unico.js?v=463" defer></script>
 
 <!-- V252: estilos críticos inline al final del documento para evitar caché y precedencias históricas. -->
 
@@ -6169,7 +6170,7 @@ body:not(.light) .ccc-v14-panel .table tr:hover td{background:#0a344a55!importan
 <script src="/scripts/cobra-v371.js?v=454" defer></script>
 <link rel="stylesheet" href="styles/v398-business-theme.css?v=450">
 <link rel="stylesheet" href="/styles/v411-platform.css?v=452">
-<link rel="stylesheet" href="/styles/stream-premium.css?v=7">
+<link rel="stylesheet" href="/styles/stream-premium.css?v=8">
 <script defer src="/scripts/stream-premium-visual.js?v=2"></script>
 <link rel="stylesheet" href="styles/v398-support.css?v=402">
 <script src="scripts/v398-support.js?v=419"></script>

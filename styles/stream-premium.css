@@ -667,3 +667,113 @@ html[data-cc-theme] #cc166-panel.sb389-mode.cc176-admin .cc166-top .cc326-wallet
 @media(max-width:550px) {
   .sp-account-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Compact catalogue, with a square flyer thumbnail and full image in the detail. */
+html body.view-store #app #productos .v23-catalog-section {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:14px;
+}
+html body.view-store #app #productos .v23-catalog-section .section-head {display:contents!important}
+html body.view-store #app #productos .section-head h1 {grid-row:1;margin:0}
+html body.view-store #app #productos .cc117-search-section {grid-row:2;margin:0}
+html body.view-store #app #productos .cc117-searchbar {border-radius:999px;min-height:49px}
+html body.view-store #app #productos .section-head .cc326-distributor-cta {
+  grid-row:3;
+  min-height:50px;
+  text-align:start;
+  padding-inline:15px;
+  color:var(--sp-text);
+  border-color:color-mix(in srgb,var(--sp-gold) 65%,var(--sp-line));
+  background:linear-gradient(120deg,color-mix(in srgb,var(--sp-gold) 22%,var(--sp-bg)),var(--sp-surface));
+}
+html body.view-store #app #productos .cc117-category-item {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+}
+html body.view-store #app #productos .cc117-category-item svg {width:17px;height:17px}
+html body.view-store #app #productos .cc169-verified-grid {
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:12px;
+}
+html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:only-child) {
+  grid-template-columns:minmax(0,1fr)!important;
+}
+html body.view-store #app #productos .cc169-verified-grid > .cc169-offer {
+  display:grid!important;
+  grid-template-columns:clamp(52px,16vw,106px) minmax(0,1fr);
+  grid-template-rows:1fr auto;
+  column-gap:10px;
+  row-gap:7px;
+  padding:10px!important;
+  border-color:color-mix(in srgb,var(--sp-product-tone,var(--sp-accent)) 48%,var(--sp-line))!important;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--sp-product-tone,var(--sp-accent)) 11%,var(--sp-bg)),var(--sp-surface) 65%)!important;
+}
+html body.view-store #app #productos .cc169-verified-grid > .cc169-offer .cc169-offer-cover {
+  align-self:start;
+  width:100%;
+  border:1px solid var(--sp-line);
+  border-radius:12px;
+  padding:0;
+}
+html body.view-store #app #productos .cc169-offer-cover .cc170-public-flyer {
+  inset:3px;
+  width:calc(100% - 6px);
+  height:calc(100% - 6px);
+  border-radius:9px;
+}
+html body.view-store #app #productos .cc169-offer-cover .sp-service-mark {inline-size:72%;border:0;background:none}
+html body.view-store #app #productos .cc169-offer-cover :is(.cc169-cover-brand,.cc169-cover-title) {display:none}
+html body.view-store #app #productos .cc169-offer-cover:not(:has(.sp-service-mark)) .cc169-cover-title {display:block;font-size:12px}
+html body.view-store #app #productos .cc169-verified-grid > .cc169-offer .product-body {padding:0!important;gap:4px}
+html body.view-store #app #productos .cc169-verified-grid > .cc169-offer .product-actions {
+  grid-column:1/-1;
+  padding:0!important;
+}
+html body.view-store #app #productos .cc169-offer .cc169-buy {border-radius:999px!important}
+html body.view-store #app #productos .cc169-offer-title .sp-service-mark {width:23px;height:23px;border-radius:7px}
+html body.view-store #app #productos .cc169-offer-title .sp-service-mark svg {width:15px;height:15px}
+@media(max-width:420px) {
+  html body.view-store #app #productos .cc169-verified-grid > .cc169-offer {column-gap:7px;grid-template-columns:45px minmax(0,1fr)}
+  html body.view-store #app #productos .cc169-offer-title {gap:4px}
+  html body.view-store #app #productos .cc423-title-button {line-height:1.18}
+}
+@media(max-width:360px) {
+  html body.view-store #app #productos .cc169-verified-grid {grid-template-columns:minmax(0,1fr)!important}
+}
+
+/* Shared accents for the rest of the panel, including the existing business modules. */
+html[data-cc-theme] :is(#cc166-panel.cc176-admin,#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(.cc166-card,.cc166-metric,.cy371-board,.mc158panel,.ma1612-box,.ma3-card) {
+  border-radius:var(--sp-radius);
+  box-shadow:var(--sp-shadow);
+}
+html[data-cc-theme] :is(#cc166-panel.cc176-admin,#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(button,a,input,select,textarea,summary):focus-visible {outline-color:var(--sp-accent)}
+@media(min-width:361px) and (max-width:620px) {
+  html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:nth-child(2)) > .cc169-offer {
+    grid-template-columns:39px minmax(0,1fr);
+    grid-template-rows:auto;
+    row-gap:5px;
+  }
+  html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:nth-child(2)) > .cc169-offer .product-body {
+    display:contents!important;
+  }
+  html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:nth-child(2)) .cc169-offer-title {
+    grid-column:2;
+    grid-row:1;
+    align-self:center;
+    font-size:14px;
+  }
+  html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:nth-child(2)) .cc169-offer :is(.product-topmeta,.cc423-seller,.cc423-service-meta,.v23-card-price) {
+    grid-column:1/-1;
+    margin:0;
+  }
+  html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:nth-child(2)) .cc169-offer-title .sp-service-mark {
+    width:16px;height:16px;
+  }
+  html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:nth-child(2)) .cc169-offer-title .sp-service-mark svg {width:12px;height:12px}
+  html body.view-store #app #productos .cc169-verified-grid:has(>.cc169-offer:nth-child(2)) .cc169-offer:has(.cc169-offer-cover > .sp-service-mark) .cc169-offer-title .sp-service-mark {display:none}
+}
