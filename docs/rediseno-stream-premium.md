@@ -86,3 +86,7 @@ Las pantallas secundarias comparten superficies, bordes, sombras y color de foco
 - En móvil, los controles del encabezado con icono mantienen sus nombres accesibles y ocupan 44 px. El buscador de Cuentas externas comparte línea con Buscar.
 - Inicio muestra los servicios de las cuentas reales, los indicadores operativos existentes y un resumen de cuentas, clientes asignados y posiciones libres. Se mantienen las pestañas y acciones anteriores.
 - La ficha reduce el espacio entre datos y estados de cada perfil. Mantiene a la vista los avisos y permite consultar el historial registrado.
+
+## Extensión a Cobra Ya, Mi Cochera y Mi Alquiler
+
+Los tres módulos usan cabeceras con el mismo tratamiento visual de Stream Bull’s, buscadores redondeados y tarjetas de cifras con el color de cada negocio y sus estados. También se armonizaron pestañas, encabezados de tablas y formularios existentes. Estos ajustes se limitan a CSS y conservan la disposición operativa y los permisos de cada módulo.

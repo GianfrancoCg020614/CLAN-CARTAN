@@ -865,3 +865,84 @@ html body.view-store #app #productos .cc169-verified-grid .sp-offer-footer .cc16
     flex:none;
   }
 }
+
+/* Shared workspace styling for Cobra Ya, Mi Cochera and Mi Alquiler. */
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(.cy371-header,.mc158head,.ma1611-head) {
+  background:
+    radial-gradient(ellipse at 100% -120%,transparent 68%,
+      color-mix(in srgb,var(--v411-brand) 26%,transparent) 69%,transparent 77%),
+    linear-gradient(110deg,var(--sp-bg) 30%,var(--sp-elevated))!important;
+  border-bottom:1px solid color-mix(in srgb,var(--v411-brand) 46%,var(--sp-line));
+  box-shadow:0 7px 22px #020b141a;
+}
+
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(.cy371-search > label,.mc373-search,.ma388-search) {
+  border-radius:999px;
+  border-color:color-mix(in srgb,var(--v411-brand) 40%,var(--sp-line));
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(.cy371-search > label,.mc373-search,.ma388-search):focus-within {
+  border-color:var(--sp-accent);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--sp-accent) 18%,transparent);
+}
+
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(.cy371-balances article,.mc396-overview > article,.ma398-overview article) {
+  border-radius:var(--sp-radius);
+  box-shadow:var(--sp-shadow);
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(.cy371-stats button,.mc158kpi,.ma398-stats button) {
+  background:linear-gradient(130deg,color-mix(in srgb,var(--card-tone,var(--v411-brand)) 22%,var(--sp-bg)),var(--sp-surface))!important;
+  border-color:color-mix(in srgb,var(--card-tone,var(--v411-brand)) 48%,var(--sp-line))!important;
+  border-radius:14px;
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(.cy371-actions button,.ma398-quick button) {
+  border-radius:12px;
+  min-height:44px;
+}
+
+html[data-cc-theme] :is(#cy53layer.cy371-layer .cy371-dialog,#mc158dialog > section,#ma1612dialog > section,#ma3dialog > section) {
+  border-radius:var(--sp-radius);
+  border-color:var(--sp-line);
+  box-shadow:0 18px 55px #020b1460;
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer .cy371-dialog,#mc158dialog,#ma1612dialog,#ma3dialog) > :is(header,section > header) {
+  background:linear-gradient(120deg,var(--sp-elevated),var(--sp-surface));
+  border-bottom-color:var(--sp-line);
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer .cy371-dialog,#mc158dialog,#ma1612dialog,#ma3dialog)
+:is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  border-radius:10px;
+}
+@media(max-width:600px) {
+  html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+  :is(.cy371-balances,.mc396-overview,.ma398-overview,.cy371-stats,.ma398-stats) {gap:8px}
+  html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+  :is(.cy371-balances article,.mc396-overview > article,.ma398-overview article) {padding-inline:10px}
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(.cy371-tabs,.mc396-tabs,.ma1611-nav) :is(button,a) {
+  border-radius:999px;
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
+:is(.cy371-tabs,.mc396-tabs,.ma1611-nav) :is([aria-current=page],[aria-selected=true],.active) {
+  border-color:color-mix(in srgb,var(--v411-brand) 62%,var(--sp-line))!important;
+  background:color-mix(in srgb,var(--v411-brand) 19%,var(--sp-surface))!important;
+  color:var(--sp-text)!important;
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer .cy371-table-wrap,#mc158layer.mc373-layer .mc158table) {
+  border-radius:12px;
+  border-color:var(--sp-line);
+}
+html[data-cc-theme] :is(#cy53layer.cy371-layer .cy371-table,#mc158layer.mc373-layer .mc158table) th {
+  background:var(--sp-elevated);
+  color:var(--sp-text);
+}
+html[data-cc-theme] :is(#ma1611layer.ma388-layer,#ma1612dialog,#ma3dialog) :is(.ma4-row,.ma1612-line) {
+  border-radius:12px;
+  background:var(--sp-surface);
+}
