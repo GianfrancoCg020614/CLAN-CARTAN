@@ -1193,3 +1193,31 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy462-loan-dialog {
   #cy53layer.cy371-layer .cy462-chart > div {grid-template-columns:1fr auto}
   #cy53layer.cy371-layer .cy462-chart meter {grid-column:1/-1;grid-row:2}
 }
+
+#cy53layer.cy371-layer #cy464-client-search {
+  display:flex;
+  gap:8px;
+  align-items:end;
+  flex:1 1 16rem;
+}
+#cy53layer.cy371-layer #cy464-client-search label {flex:1;min-width:0}
+#cy53layer.cy371-layer #cy464-client-search input {width:100%;min-height:44px;border-radius:12px}
+html[data-cc-theme] #cy53layer.cy371-layer .cy464-client-heading {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+  padding:12px;
+  border:1px solid var(--sp-line);
+  border-radius:14px;
+  background:var(--sp-elevated);
+}
+#cy53layer.cy371-layer .cy464-client-heading > .cy371-detail-actions {margin-inline-start:auto}
+#cy53layer.cy371-layer .cy464-client-heading p {margin:0}
+html[data-cc-theme] #cy53layer.cy371-layer .cy464-payment-form .cy371-detail-summary {
+  padding:14px;
+  border:1px solid color-mix(in srgb,var(--cobra-green) 54%,var(--sp-line));
+  background:color-mix(in srgb,var(--cobra-green) 12%,var(--sp-surface));
+  border-radius:14px;
+}
+#cy53layer.cy371-layer .cy464-payment-form .cy371-submit {min-height:44px;border-radius:12px}

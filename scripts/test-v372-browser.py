@@ -164,6 +164,10 @@ with sync_playwright() as p:
 
     page.locator('.cy371-sidebar [data-action="nav:clients"]').click()
     page.wait_for_selector('.cy371-table tbody tr')
+    client_search = page.locator('#cy464-client-search')
+    client_search.get_by_role('searchbox').fill('Ana Agenda')
+    client_search.get_by_role('button', name='Buscar').click()
+    page.wait_for_function("document.querySelectorAll('.cy371-table tbody tr').length === 1 && document.querySelector('.cy371-table tbody tr').textContent.includes('Ana Agenda')")
     page.locator('.cy371-table [data-action^="client:"]').first.click()
     for tab in ['loans','payments','schedule','collateral','history','general']:
         page.locator(f'.cy371-dialog [data-action$=":{tab}"]').click()
