@@ -1038,3 +1038,103 @@ html[data-cc-theme] #cc166-content .cc430-external .sp-profile-grid .cc445-actio
     transform:none!important;
   }
 }
+
+/* Cobra Ya visual foundation. Theme tokens are local to the lending module. */
+#cy53layer.cy371-layer {
+  --cobra-gold:#e5b752;
+  --cobra-blue:#408fff;
+  --cobra-purple:#a76bf4;
+  --cobra-green:#38c790;
+  --cobra-amber:#f4a45c;
+  --cobra-red:#f36e88;
+}
+html[data-cc-theme=light] #cy53layer.cy371-layer {
+  --cobra-gold:#966319;
+  --cobra-blue:#215cb0;
+  --cobra-purple:#6936ad;
+  --cobra-green:#12714d;
+  --cobra-amber:#995218;
+  --cobra-red:#a32c48;
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy371-sidebar {
+  background:linear-gradient(170deg,var(--sp-elevated),var(--sp-bg) 55%) !important;
+  border-color:var(--sp-line);
+}
+#cy53layer.cy371-layer .cy461-brand {
+  display:block;
+  margin:0 auto 12px;
+  width:86px;
+  height:86px;
+  max-width:100%;
+  object-fit:contain;
+}
+#cy53layer.cy371-layer .sidebar-collapsed .cy461-brand {width:44px;height:44px}
+html[data-cc-theme] #cy53layer.cy371-layer .cy371-sidebar button {
+  gap:12px;
+  min-height:44px;
+  padding-block:8px;
+  border-radius:12px;
+  box-shadow:none;
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy371-sidebar button svg {
+  width:21px;
+  height:21px;
+  flex:none;
+  color:var(--cobra-gold);
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy371-sidebar button.active {
+  color:var(--sp-text) !important;
+  border-color:color-mix(in srgb,var(--cobra-gold) 60%,var(--sp-line)) !important;
+  background:linear-gradient(120deg,color-mix(in srgb,var(--cobra-gold) 25%,var(--sp-surface)),var(--sp-surface)) !important;
+}
+html[data-cc-theme] #cy53layer.cy371-layer :is(.cy371-balances article,.cy371-stats button) {
+  background:linear-gradient(135deg,color-mix(in srgb,var(--cobra-tone) 23%,var(--sp-surface)),var(--sp-surface) 78%) !important;
+  border-color:color-mix(in srgb,var(--cobra-tone) 50%,var(--sp-line)) !important;
+  box-shadow:var(--sp-shadow);
+}
+#cy53layer.cy371-layer .cy371-portfolio {--cobra-tone:var(--cobra-gold)}
+#cy53layer.cy371-layer .cy371-wallet {--cobra-tone:var(--cobra-blue)}
+#cy53layer.cy371-layer .cy371-stats .clients {--cobra-tone:var(--cobra-purple)}
+#cy53layer.cy371-layer .cy371-stats .loans {--cobra-tone:var(--cobra-green)}
+#cy53layer.cy371-layer .cy371-stats .today {--cobra-tone:var(--cobra-amber)}
+#cy53layer.cy371-layer .cy371-stats .late {--cobra-tone:var(--cobra-red)}
+html[data-cc-theme] #cy53layer.cy371-layer :is(.cy371-balances article,.cy371-stats button) > svg:first-child {
+  color:var(--cobra-tone);
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy371-loan-heading {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px;
+  border:1px solid var(--sp-line);
+  border-radius:14px;
+  background:var(--sp-elevated);
+}
+#cy53layer.cy371-layer .cy371-loan-heading .cy371-avatar {
+  width:44px;
+  height:44px;
+  flex:none;
+}
+#cy53layer.cy371-layer .cy461-loan-state {
+  display:inline-flex;
+  padding:3px 9px;
+  border-radius:99px;
+  color:var(--sp-text);
+  background:var(--sp-surface);
+  font-size:.8rem;
+}
+#cy53layer.cy371-layer .cy461-loan-state:is([data-tone=active],[data-tone=paid]) {
+  color:var(--cobra-green);
+}
+@media(max-height:670px) {
+  #cy53layer.cy371-layer .cy461-brand {height:52px;margin-bottom:6px}
+}
+
+#cy53layer.cy371-layer .cy371-stats .soon {--cobra-tone:var(--cobra-amber)}
+#cy53layer.cy371-layer .cy371-stats .paid {--cobra-tone:var(--cobra-green)}
+#cy53layer.cy371-layer .cy461-loan-state[data-tone=late] {color:var(--cobra-red)}
+@media(min-width:1001px) {
+  #cy53layer.cy371-layer .cy371-stats:has(>.paid) {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+}
