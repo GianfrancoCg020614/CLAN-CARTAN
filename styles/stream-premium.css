@@ -1774,3 +1774,69 @@ html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy462-loan-dialog details 
 #cy53layer.cy371-layer .cy462-loan-dialog details > summary {
   min-height:30px;
 }
+
+/* Portfolio table and loan detail typography. */
+#cy53layer.cy371-layer .cy471-loan-id {
+  display:inline-block;
+  border-radius:7px;
+  padding:4px 8px;
+  color:var(--sp-text);
+  background:color-mix(in srgb,var(--cobra-blue) 18%,var(--sp-surface));
+  font-weight:700;
+}
+#cy53layer.cy371-layer #cy371pages:not(:empty) {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:8px 12px;
+  border-top:1px solid var(--sp-line);
+  font-size:12px;
+}
+#cy53layer.cy371-layer .cy471-pagination {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+#cy53layer.cy371-layer .cy471-pagination button {
+  min-height:34px;
+  padding:4px 8px;
+  font-size:12px;
+}
+#cy53layer.cy371-layer .cy471-pagination [aria-current] {
+  display:grid;
+  place-items:center;
+  min-width:30px;
+  min-height:30px;
+  border:1px solid var(--cobra-purple);
+  border-radius:8px;
+  color:var(--sp-text);
+  background:color-mix(in srgb,var(--cobra-purple) 24%,var(--sp-surface));
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy371-table .cy371-balance {
+  background:#123f36 !important;
+  color:#e3fff2 !important;
+  border:1px solid #297459;
+  box-shadow:none;
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy371-table :is(td,th) {border-bottom-color:#263856}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy371-table th {background:#1b2b48 !important}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy371-table tbody tr:nth-child(even) {background:#13233d}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > div > dd {
+  font-size:clamp(15px,1.52vw,21px);
+  font-variant-numeric:tabular-nums;
+}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > div > svg {
+  width:clamp(21px,2.1vw,31px);
+  height:clamp(21px,2.1vw,31px);
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy462-loan-dialog .cy466-loan-facts svg {
+  color:#79bcff !important;
+}
+#cy53layer.cy371-layer .cy462-loan-dialog details > summary::after {margin-inline-start:auto !important}
+@media(min-width:1160px) {
+  #cy53layer.cy371-layer .cy371-table th {font-size:12px}
+  #cy53layer.cy371-layer .cy371-table td {padding-block:8px}
+  #cy53layer.cy371-layer .cy371-table-wrap {padding-inline:10px}
+}
