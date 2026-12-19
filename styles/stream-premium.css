@@ -1583,3 +1583,85 @@ html[data-cc-theme="dark"] body #cy53layer.cy371-layer :is(.cy371-actions,.cy462
   #cy53layer.cy371-layer .cy371-sidebar {top:76px;height:calc(100dvh - 76px)}
   #cy53layer.cy371-layer .cy371-main > .cc398-theme-bar {margin-block-end:0}
 }
+
+/* Keep the portfolio table high on desktop and preserve all filters. */
+#cy53layer.cy371-layer .cy469-list-chips {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:5px;
+}
+#cy53layer.cy371-layer .cy469-list-chips button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:38px;
+  padding:4px 9px;
+  border:1px solid var(--sp-line);
+  border-radius:100px;
+  background:var(--sp-surface);
+  color:var(--sp-text);
+  font-size:12px;
+}
+#cy53layer.cy371-layer .cy469-list-chips svg {width:15px;height:15px;color:var(--cobra-purple)}
+html[data-cc-theme] #cy53layer.cy371-layer .cy469-list-chips button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--cobra-purple) 23%,var(--sp-surface)) !important;
+  border-color:var(--cobra-purple);
+  color:var(--sp-text) !important;
+}
+#cy53layer.cy371-layer .cy469-loan-code {color:var(--cobra-gold) !important}
+#cy53layer.cy371-layer .cy462-loan-dialog details > summary {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+#cy53layer.cy371-layer .cy462-loan-dialog summary svg {width:18px;height:18px;color:var(--cobra-blue)}
+#cy53layer.cy371-layer .cy462-loan-dialog summary::after {
+  content:"";
+  width:7px;
+  height:7px;
+  margin-inline-start:auto;
+  border:solid currentColor;
+  border-width:0 1px 1px 0;
+  transform:rotate(45deg);
+}
+#cy53layer.cy371-layer .cy462-loan-dialog details[open] summary::after {transform:rotate(225deg)}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy462-loan-dialog details {
+  border-color:#2d5888 !important;
+  background:linear-gradient(110deg,#122845,#0f1e37) !important;
+}
+@media(min-width:1160px) {
+  #cy53layer.cy371-layer .cy371-layout:not(.sidebar-collapsed) {grid-template-columns:165px minmax(0,1fr)}
+  #cy53layer.cy371-layer .cy371-sidebar {padding:14px 8px}
+  #cy53layer.cy371-layer .cy371-sidebar button {gap:9px;padding-inline:8px;font-size:13px}
+  #cy53layer.cy371-layer .cy371-sidebar button svg {width:18px;height:18px}
+  #cy53layer.cy371-layer .cy371-main > .cc398-theme-bar {min-height:36px}
+  #cy53layer.cy371-layer .cy466-portfolio-heading {min-height:68px;margin-block-end:8px}
+  #cy53layer.cy371-layer .cy466-portfolio-heading img {
+    position:absolute;
+    inset-inline-end:8px;
+    inset-block-end:0;
+    max-height:104px;
+    filter:drop-shadow(0 0 22px #ce8e3b55);
+  }
+  #cy53layer.cy371-layer .cy371-balances article {min-height:92px}
+  #cy53layer.cy371-layer .cy371-stats:not(.cy466-stats-secondary) {margin:10px 0;gap:10px}
+  #cy53layer.cy371-layer .cy371-stats.cy466-stats-secondary {margin:0 0 8px}
+  #cy53layer.cy371-layer .cy371-actions {margin-block:8px 12px}
+  #cy53layer.cy371-layer .cy371-list-controls:has(.cy469-list-chips) {padding-block:5px;gap:6px}
+}
+
+html[data-cc-theme=dark] body #cy53layer.cy371-layer :is(.cy469-list-chips button,.cy371-row-actions button) {
+  background:#172944 !important;
+  border-color:#344d70 !important;
+  color:#f1f6ff !important;
+  transition:border-color .14s ease !important;
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy469-list-chips button[aria-pressed=true] {
+  background:#492e72 !important;
+  border-color:#9369ce !important;
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > div {
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--cobra-tone) 40%,transparent),0 4px 10px #03091b50 !important;
+}

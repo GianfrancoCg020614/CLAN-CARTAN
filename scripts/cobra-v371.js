@@ -48,12 +48,12 @@ function closeModal(){
  if(!modal&&opened&&!access?.allowed)void checkAccess();
 }
 function clearModals(){while(modal)closeModal();}
-function dialog(title,body,variant=''){
- const replacing=modal?.querySelector('h2')?.textContent===title;
+function dialog(title,body,variant='',titleAccent=''){
+ const replacing=modal?.querySelector('h2')?.textContent===[title,titleAccent].filter(Boolean).join(' ');
  if(modal){modal.close();modal.remove();if(!replacing)modalHistory.push({node:modal,focus:returnFocus});}
  if(!replacing)returnFocus=document.activeElement;
  modal=document.createElement('dialog');modal.className=['cy371-dialog',variant].filter(Boolean).join(' ');modal.setAttribute('aria-labelledby','cy371dialogTitle');
- modal.innerHTML=`<header>${variant==='cy462-loan-dialog'?'<img class="cy466-dialog-brand" src="/assets/clan-cartan-wordmark-original.webp" width="148" height="42" alt="Clan Cartan">':''}<h2 id="cy371dialogTitle">${esc(title)}</h2><div class="cy371-dialog-nav">${modalHistory.length?button('← Atrás','previous-modal','cc405-back'):''}${button(icon('close'),'close-modal','cy371-icon')}</div></header><div class="cy371-dialog-body">${body}</div>`;
+ modal.innerHTML=`<header>${variant==='cy462-loan-dialog'?'<img class="cy466-dialog-brand" src="/assets/clan-cartan-wordmark-original.webp" width="148" height="42" alt="Clan Cartan">':''}<h2 id="cy371dialogTitle">${esc(title)}${titleAccent?' <span class="cy469-loan-code">'+esc(titleAccent)+'</span>':''}</h2><div class="cy371-dialog-nav">${modalHistory.length?button('← Atrás','previous-modal','cc405-back'):''}${button(icon('close'),'close-modal','cy371-icon')}</div></header><div class="cy371-dialog-body">${body}</div>`;
  layer.append(modal);modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});modal.addEventListener('cancel',e=>{e.preventDefault();closeModal();});modal.showModal();return modal;
 }
 const field=(label,name,value='',extra='',type='text')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
@@ -238,7 +238,10 @@ async function loadList(){
  if(view==='due'){await loadAgenda(seq);return;}if(view==='settings'){renderSettings();return;}if(view==='reports'){await reports();return;}
  $('cy371content').innerHTML='<div class="cy371-empty">Cargando registros…</div>';
  const clients=view==='clients',payments=view==='payments';
- $('cy371controls').innerHTML=`<div class="cy371-list-controls">${view==='home'?'':`<h2>${esc(labels[view])}</h2>`}${clients?`<form id="cy464-client-search" role="search"><label>Buscar clientes<input name="query" type="search" maxlength="120" placeholder="Nombre o DNI" value="${esc(query)}"></label><button type="submit">Buscar</button></form>`:payments?button('Registrar abono','new-payment','green'):''}${!clients&&!payments?`<select id="cy371filter" aria-label="Filtrar préstamos">${[['active','Activos'],['today','Vencen hoy'],['late','Vencidos'],['soon','Próximos 7 días'],['paid','Pagados'],['all','Todos']].map(([v,l])=>`<option value="${v}" ${filter===v?'selected':''}>${l}</option>`).join('')}</select>`:''}<select id="cy371sort" aria-label="Ordenar"><option value="recent">Más recientes</option><option value="name">Nombre</option>${!clients&&!payments?'<option value="due">Próximo pago</option>':''}</select>${!clients?`<select id="cy371listCurrency" aria-label="Moneda del listado"><option value="">Todas las monedas</option>${(summary.currencies||summary.portfolios.map(p=>p.currency)).map(c=>`<option value="${esc(c)}" ${c===currency?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}</div>`;
+ const quickFilters=view==='home'?[['all','grid','Todos'],['active','check','Activos'],['late','alert','Vencidos']].map(([state,glyph,label])=>
+  `<button type="button" data-action="loan-filter:${state}" aria-pressed="${filter===state}">${icon(glyph)}${label}</button>`
+ ).join(''):'';
+ $('cy371controls').innerHTML=`<div class="cy371-list-controls">${quickFilters?`<div class="cy469-list-chips" role="group" aria-label="Filtros rápidos de préstamos">${quickFilters}</div>`:''}${view==='home'?'':`<h2>${esc(labels[view])}</h2>`}${clients?`<form id="cy464-client-search" role="search"><label>Buscar clientes<input name="query" type="search" maxlength="120" placeholder="Nombre o DNI" value="${esc(query)}"></label><button type="submit">Buscar</button></form>`:payments?button('Registrar abono','new-payment','green'):''}${!clients&&!payments?`<select id="cy371filter" aria-label="Filtrar préstamos">${[['active','Activos'],['today','Vencen hoy'],['late','Vencidos'],['soon','Próximos 7 días'],['paid','Pagados'],['all','Todos']].map(([v,l])=>`<option value="${v}" ${filter===v?'selected':''}>${l}</option>`).join('')}</select>`:''}<select id="cy371sort" aria-label="Ordenar"><option value="recent">Más recientes</option><option value="name">Nombre</option>${!clients&&!payments?'<option value="due">Próximo pago</option>':''}</select>${!clients?`<select id="cy371listCurrency" aria-label="Moneda del listado"><option value="">Todas las monedas</option>${(summary.currencies||summary.portfolios.map(p=>p.currency)).map(c=>`<option value="${esc(c)}" ${c===currency?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}</div>`;
  const clientSearch=$('cy464-client-search');
  if(clientSearch)clientSearch.onsubmit=e=>{
   e.preventDefault();query=clientSearch.elements.query.value.trim();page=0;
@@ -461,19 +464,19 @@ async function loanDetail(id){
  const state=loanState(l,l.status==='ACTIVE'&&l.next_due&&l.next_due<today());
  const amounts=loanAmounts(l);
  const total=amounts.find(([, ,tone])=>tone==='total')[1];
- dialog('Préstamo '+code(l),`<div class="cy371-loan-heading"><span class="cy371-avatar" aria-hidden="true">${esc(initials(l.full_name))}</span><div><h3>${esc(l.full_name)}</h3><span class="cy461-loan-state" data-tone="${state.tone}">${state.label}</span></div></div><dl class="cy371-facts cy415-loan-amounts">${amounts.filter(([, ,tone])=>tone!=='total').map(([label,value,tone])=>`<div data-tone="${tone}">${icon(({capital:'loan',interest:'report',total:'document',paid:'pay',balance:'wallet'})[tone])}<dt>${label}</dt><dd>${esc(value)}</dd>${tone==='balance'?`<small>Total pactado · ${esc(total)}</small>`:''}</div>`).join('')}</dl>
+ dialog('Préstamo',`<div class="cy371-loan-heading"><span class="cy371-avatar" aria-hidden="true">${esc(initials(l.full_name))}</span><div><h3>${esc(l.full_name)}</h3><span class="cy461-loan-state" data-tone="${state.tone}">${state.label}</span></div></div><dl class="cy371-facts cy415-loan-amounts">${amounts.filter(([, ,tone])=>tone!=='total').map(([label,value,tone])=>`<div data-tone="${tone}">${icon(({capital:'loan',interest:'report',total:'document',paid:'pay',balance:'wallet'})[tone])}<dt>${label}</dt><dd>${esc(value)}</dd>${tone==='balance'?`<small>Total pactado · ${esc(total)}</small>`:''}</div>`).join('')}</dl>
  <div class="cy466-loan-core"><div class="cy466-loan-emblem"><img src="/assets/logo-cobraya-v304.avif" alt="Cobra Ya" width="100" height="72"></div><div>
  <dl class="cy371-facts cy466-loan-facts">${[['Inicio',date(l.issued_on),'calendar'],['Plazo',l.months+' meses','calendar'],['Cuotas',l.installments.length,'document'],['Moneda',l.currency,'wallet'],['Interés mensual',l.monthly_rate+'%','report'],['Vencimiento',date(l.final_due),'calendar']].map(([k,v,i])=>`<div>${icon(i)}<dt>${k}</dt><dd>${k==='Moneda'?currencyBadge(v):esc(v)}</dd></div>`).join('')}</dl>
  <div class="cy371-detail-actions cy462-primary-actions">${active?button(icon('pay')+'Registrar abono','payment:'+id,'blue')+button(icon('chat')+'Avisar por WhatsApp','whatsapp:'+id,'cc420-notify'):
  l.status==='ACTIVE'&&decimal(l.balance)===0n?button('Finalizar préstamo pagado','finish:'+id,'green'):''}
  ${button(icon('document')+'Resumen para el cliente','summary:'+id,'purple')}</div></div></div>
- <details class="cc446-disclosure"><summary>Más acciones</summary><div class="cy371-detail-actions">
+ <details class="cc446-disclosure"><summary>${icon('more')}<span>Más acciones</span></summary><div class="cy371-detail-actions">
  ${active?button('Corregir préstamo','correct:'+id,'cy417-correct')+button('Ampliar 1 mes o más','extend:'+id):''}
  ${button('Ficha del cliente','client:'+l.client_id)}${button('Imprimir / guardar PDF','print')}</div></details>
- <details open><summary>Cronograma de pagos</summary><div class="cy371-modal-table"><table><thead><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr></thead><tbody>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</tbody></table></div></details>
+ <details><summary>${icon('calendar')}<span>Cronograma de pagos</span></summary><div class="cy371-modal-table"><table><thead><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr></thead><tbody>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</tbody></table></div></details>
  <details><summary>Pagos y abonos (${l.payments.length})</summary>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · <strong>${esc(money(p.amount,l.currency))}</strong> · ${esc(p.payment_method||'No indicado')}<br>${esc(p.memo||'')} ${button('Comprobante','receipt:'+p.id)}</p>`).join('')||'<p>Sin abonos registrados.</p>'}</details>
  <details><summary>Garantía y observaciones</summary><p>${esc(l.collateral||'Sin garantía registrada.')}</p><p>${esc(l.notes||'Sin observaciones.')}</p></details>
- <details><summary>Historial y correcciones</summary>${l.extensions.map(x=>`<p>${date(x.created_at)} · Ampliación: ${esc(x.old_months)} → ${esc(x.new_months)} meses · ${date(x.old_due_on)} → ${date(x.new_due_on)} · ${esc(x.reason||'')}</p>`).join('')}${l.corrections.map(x=>`<p>${date(x.created_at)} · Corrección: ${esc(x.reason)}${x.revised_issued_on?' · Inicio: '+esc(date(x.previous_issued_on))+' → '+esc(date(x.revised_issued_on)):''} · Total ${esc(money(x.total_due,l.currency))}</p>`).join('')||(!l.extensions.length?'<p>Sin cambios registrados.</p>':'')}</details>`,'cy462-loan-dialog');
+ <details><summary>Historial y correcciones</summary>${l.extensions.map(x=>`<p>${date(x.created_at)} · Ampliación: ${esc(x.old_months)} → ${esc(x.new_months)} meses · ${date(x.old_due_on)} → ${date(x.new_due_on)} · ${esc(x.reason||'')}</p>`).join('')}${l.corrections.map(x=>`<p>${date(x.created_at)} · Corrección: ${esc(x.reason)}${x.revised_issued_on?' · Inicio: '+esc(date(x.previous_issued_on))+' → '+esc(date(x.revised_issued_on)):''} · Total ${esc(money(x.total_due,l.currency))}</p>`).join('')||(!l.extensions.length?'<p>Sin cambios registrados.</p>':'')}</details>`,'cy462-loan-dialog',code(l));
 }
 async function loanActions(id){
  const l=await api('cy371_loan',{p_id:id});
@@ -593,6 +596,12 @@ async function handle(e){
   else if(action==='refresh'){
    b.disabled=true;b.setAttribute('aria-busy','true');
    try{await reload();}finally{b.disabled=false;b.removeAttribute('aria-busy');}
+  }
+  else if(action==='loan-filter'){
+   if(a===filter)return;
+   filter=a;page=0;
+   await loadList();
+   layer.querySelector('[data-action="loan-filter:'+a+'"]')?.focus({preventScroll:true});
   }
   else if(action==='prev'){page--;await loadList();}
   else if(action==='next'){page++;await loadList();}
