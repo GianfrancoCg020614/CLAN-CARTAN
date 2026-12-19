@@ -1066,6 +1066,9 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy371-sidebar {
   width:86px;
   height:86px;
   max-width:100%;
+  padding:6px;
+  border-radius:14px;
+  background:#0c1726;
   object-fit:contain;
 }
 #cy53layer.cy371-layer .sidebar-collapsed .cy461-brand {width:44px;height:44px}
