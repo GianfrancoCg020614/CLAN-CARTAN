@@ -1,0 +1,21 @@
+# Acceso privado para Admin y Súper Reseller
+
+## Auditoría
+
+- El ingreso normal vive en `index.html`. Valida correo y contraseña en Supabase Auth, usa el flujo existente de CAPTCHA y verifica la identidad antes de instalar la sesión. OAuth, recuperación, confirmación de correo y refresco de sesión comparten esa infraestructura.
+- El panel compartido obtiene la condición de Admin de `cc_admins`. Para Súper Reseller comprueba el permiso habilitado, la membresía, la suscripción y la vigencia de Stream Bull’s. La etiqueta en el navegador sirve para presentar la interfaz.
+- El checkout auditado carece de un flujo de MFA y de guardas generalizadas de `aal2`. También existen RPC privilegiadas, políticas y funciones Edge con comprobaciones propias. Una pantalla separada puede añadirse sin tocar el inicio de sesión normal, pero la exclusividad exige cubrir esas rutas de servidor.
+- El correo de confirmación y la recuperación existentes tienen propósitos distintos y no se usarán como segundo factor. Supabase Auth documenta MFA con TOTP y, según la configuración del proyecto, por teléfono. El prototipo SQL prueba el nivel de sesión y el rol, sin crear un emisor de códigos.
+
+## Implementación por etapas
+
+1. Rutas directas `/auth/admin-login` y `/auth/superreseller-login`, fuera de los menús y con directiva de no indexación. Las URLs pueden compartirse con usuarios autorizados. La autorización depende de Supabase.
+2. Pantallas propias de CLAN CARTAN con degradados azul y violeta, detalle dorado para Súper Reseller, dos columnas adaptables y dos pasos. Mantener los factores y los tokens preliminares fuera de la sesión de la aplicación hasta completar la comprobación autorizada.
+3. Con el flujo existente de Supabase Auth y CAPTCHA, iniciar sesión por contraseña y completar un desafío del factor inscrito. Instalar el token elevado solo tras verificar el rol. Los controles de expiración, intentos y frecuencia deben estar en el servidor. El temporizador de interfaz refleja ese estado. Con TOTP se pide el código de la app autenticadora y no se muestra reenvío.
+4. Inventariar operaciones privilegiadas del portal y aplicar el mismo requisito en RPC, RLS y funciones Edge. Conservar las reglas de roles existentes. La comprobación de admisión en `supabase/patches/privileged-panel-authorization.sql` es una base, separada de las migraciones de producción hasta cubrir todos los puntos de entrada.
+5. Antes de activar en producción, inscribir y probar los factores de los usuarios privilegiados y acordar el procedimiento de recuperación. Validar rol equivocado, sesión de un solo factor, token vencido, revocación de rol y continuidad de usuarios convencionales.
+6. Agregar auditoría de eventos, alertas y administración de sesiones mediante las capacidades verificadas del proyecto. Definir retención y acceso a IP y dispositivo. Mostrar solo las funciones realmente habilitadas y comprobar la revocación en servidor, incluido el comportamiento durante la vigencia de un token.
+
+Documentación: https://supabase.com/docs/guides/auth/auth-mfa
+
+La referencia del segundo paso pide un campo de seis dígitos, una ventana centrada y un estado de reenvío. La interfaz deberá permitir pegar el código completo y usar autocompletado de código de un solo uso cuando el canal lo admita. El reenvío y su cuenta regresiva solo se mostrarán para un canal de envío verificado por el servidor. La validación SQL local comprobó que se rechazan las sesiones de un solo factor, el rol equivocado y el acceso anónimo.
