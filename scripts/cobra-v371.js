@@ -48,11 +48,11 @@ function closeModal(){
  if(!modal&&opened&&!access?.allowed)void checkAccess();
 }
 function clearModals(){while(modal)closeModal();}
-function dialog(title,body){
+function dialog(title,body,variant=''){
  const replacing=modal?.querySelector('h2')?.textContent===title;
  if(modal){modal.close();modal.remove();if(!replacing)modalHistory.push({node:modal,focus:returnFocus});}
  if(!replacing)returnFocus=document.activeElement;
- modal=document.createElement('dialog');modal.className='cy371-dialog';modal.setAttribute('aria-labelledby','cy371dialogTitle');
+ modal=document.createElement('dialog');modal.className=['cy371-dialog',variant].filter(Boolean).join(' ');modal.setAttribute('aria-labelledby','cy371dialogTitle');
  modal.innerHTML=`<header><h2 id="cy371dialogTitle">${esc(title)}</h2><div class="cy371-dialog-nav">${modalHistory.length?button('← Atrás','previous-modal','cc405-back'):''}${button(icon('close'),'close-modal','cy371-icon')}</div></header><div class="cy371-dialog-body">${body}</div>`;
  layer.append(modal);modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});modal.addEventListener('cancel',e=>{e.preventDefault();closeModal();});modal.showModal();return modal;
 }
@@ -227,11 +227,13 @@ function markNav(){layer.querySelectorAll('[data-action^="nav:"]').forEach(b=>{c
 async function loadList(){
  if(!access?.allowed)return;
  const seq=++loadSeq,generation=epoch;markNav();
+ const homeTab=layer.querySelector('.cy371-tabs [data-action="nav:home"] span');
+ if(homeTab&&view==='home')homeTab.textContent=filter==='active'?'Préstamos activos ('+summary.active+')':'Cartera de préstamos';
  shell.querySelector('[data-action=previous-view]').hidden=!viewHistory.length;
  if(view==='due'){await loadAgenda(seq);return;}if(view==='settings'){renderSettings();return;}if(view==='reports'){await reports();return;}
  $('cy371content').innerHTML='<div class="cy371-empty">Cargando registros…</div>';
  const clients=view==='clients',payments=view==='payments';
- $('cy371controls').innerHTML=view==='home'?'':`<div class="cy371-list-controls"><h2>${esc(labels[view])}</h2>${!clients&&!payments?`<select id="cy371filter" aria-label="Filtrar préstamos">${[['active','Activos'],['today','Vencen hoy'],['late','Vencidos'],['soon','Próximos 7 días'],['paid','Pagados'],['all','Todos']].map(([v,l])=>`<option value="${v}" ${filter===v?'selected':''}>${l}</option>`).join('')}</select>`:''}<select id="cy371sort" aria-label="Ordenar"><option value="recent">Más recientes</option><option value="name">Nombre</option>${!clients&&!payments?'<option value="due">Próximo pago</option>':''}</select>${!clients?`<select id="cy371listCurrency" aria-label="Moneda del listado"><option value="">Todas las monedas</option>${(summary.currencies||summary.portfolios.map(p=>p.currency)).map(c=>`<option value="${esc(c)}" ${c===currency?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}</div>`;
+ $('cy371controls').innerHTML=`<div class="cy371-list-controls">${view==='home'?'':`<h2>${esc(labels[view])}</h2>`}${!clients&&!payments?`<select id="cy371filter" aria-label="Filtrar préstamos">${[['active','Activos'],['today','Vencen hoy'],['late','Vencidos'],['soon','Próximos 7 días'],['paid','Pagados'],['all','Todos']].map(([v,l])=>`<option value="${v}" ${filter===v?'selected':''}>${l}</option>`).join('')}</select>`:''}<select id="cy371sort" aria-label="Ordenar"><option value="recent">Más recientes</option><option value="name">Nombre</option>${!clients&&!payments?'<option value="due">Próximo pago</option>':''}</select>${!clients?`<select id="cy371listCurrency" aria-label="Moneda del listado"><option value="">Todas las monedas</option>${(summary.currencies||summary.portfolios.map(p=>p.currency)).map(c=>`<option value="${esc(c)}" ${c===currency?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}</div>`;
  if($('cy371listCurrency'))$('cy371listCurrency').onchange=e=>{currency=e.target.value;page=0;void loadList();};
  if($('cy371sort')){$('cy371sort').value=sort;$('cy371sort').onchange=e=>{sort=e.target.value;page=0;void loadList();};}if($('cy371filter'))$('cy371filter').onchange=e=>{filter=e.target.value;page=0;void loadList();};
  try{
@@ -281,9 +283,18 @@ async function reports(){
   renderFinancialReport(r);
  }catch(e){if(seq===loadSeq&&generation===epoch&&request===reportSeq){$('cy371content').innerHTML='<div class="cy371-empty">No se pudo consultar el reporte. Reintenta con «Consultar periodo».</div>';fail(e);}}
 }
+function financialChart(row){
+ const series=[['Capital prestado',row.principal,'blue'],['Interés pactado',row.interest_agreed,'purple'],
+  ['Saldo pendiente',row.balance,'gold'],['Cobros del periodo',row.collected,'green']];
+ const max=Math.max(...series.map(([,value])=>Number(value)));
+ if(!Number.isFinite(max)||max<=0)return '';
+ return `<figure class="cy462-chart"><figcaption>Comparación de importes · ${esc(row.currency)}</figcaption>${series.map(([label,value,tone])=>
+  `<div data-tone="${tone}"><span>${label}</span><meter aria-hidden="true" min="0" max="${max}" value="${Number(value)}"></meter><strong>${esc(money(value,row.currency))}</strong></div>`
+ ).join('')}</figure>`;
+}
 function renderFinancialReport(r){
  if(!r.rows.some(x=>x.currency===reportCurrency))reportCurrency=r.rows[0]?.currency||'';
- $('cy371content').innerHTML=`<div class="cy371-report"><p>Condiciones vigentes por moneda. Los abonos del periodo son cobros registrados, no intereses proyectados.</p><label>Moneda del reporte<select id="cy372reportcurrency">${r.rows.map(x=>`<option value="${esc(x.currency)}" ${x.currency===reportCurrency?'selected':''}>${esc(x.currency)}</option>`).join('')}</select></label><div class="cy372-financials">${r.rows.filter(x=>x.currency===reportCurrency).map(x=>`<article><h3>${esc(x.currency)}</h3><dl class="cy371-facts">${[['Capital prestado (registrado)',money(x.principal,x.currency)],['Intereses pactados',money(x.interest_agreed,x.currency)],['Abonos acumulados',money(x.payments_total,x.currency)],['Saldo total pendiente',money(x.balance,x.currency)],['Cuotas vencidas',x.overdue_count+' · '+money(x.overdue_amount,x.currency)],['Cobros del periodo',money(x.collected,x.currency)+' · '+x.payment_count+' abonos']].map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}<div><dt>Capital recuperado / pendiente</dt><dd>Sin desglose registrado</dd></div><div><dt>Intereses efectivamente cobrados</dt><dd>Sin desglose registrado</dd></div></dl></article>`).join('')||'<p>Sin préstamos registrados.</p>'}</div><p>El sistema actual aplica abonos a cuotas sin separar capital e intereses. Ese desglose requiere una regla aprobada; no se calcula por suposición. El capital y los intereses pactados reflejan las condiciones registradas y sus correcciones.</p>${button('Descargar resumen CSV','export')}<p>Zona horaria: ${esc(r.timezone)}. La billetera CLAN CARTAN se consulta por separado.</p></div>`;
+ $('cy371content').innerHTML=`<div class="cy371-report"><p>Condiciones vigentes por moneda. Los abonos del periodo son cobros registrados, no intereses proyectados.</p><label>Moneda del reporte<select id="cy372reportcurrency">${r.rows.map(x=>`<option value="${esc(x.currency)}" ${x.currency===reportCurrency?'selected':''}>${esc(x.currency)}</option>`).join('')}</select></label><div class="cy372-financials">${r.rows.filter(x=>x.currency===reportCurrency).map(x=>`<article><h3>${esc(x.currency)}</h3>${financialChart(x)}<dl class="cy371-facts">${[['Capital prestado (registrado)',money(x.principal,x.currency)],['Intereses pactados',money(x.interest_agreed,x.currency)],['Abonos acumulados',money(x.payments_total,x.currency)],['Saldo total pendiente',money(x.balance,x.currency)],['Cuotas vencidas',x.overdue_count+' · '+money(x.overdue_amount,x.currency)],['Cobros del periodo',money(x.collected,x.currency)+' · '+x.payment_count+' abonos']].map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}<div><dt>Capital recuperado / pendiente</dt><dd>Sin desglose registrado</dd></div><div><dt>Intereses efectivamente cobrados</dt><dd>Sin desglose registrado</dd></div></dl></article>`).join('')||'<p>Sin préstamos registrados.</p>'}</div><p>El sistema actual aplica abonos a cuotas sin separar capital e intereses. Ese desglose requiere una regla aprobada; no se calcula por suposición. El capital y los intereses pactados reflejan las condiciones registradas y sus correcciones.</p>${button('Descargar resumen CSV','export')}<p>Zona horaria: ${esc(r.timezone)}. La billetera CLAN CARTAN se consulta por separado.</p></div>`;
  $('cy372reportcurrency').onchange=e=>{reportCurrency=e.target.value;renderFinancialReport(r);};
 }
 function exportReport(){
@@ -419,19 +430,19 @@ function loanState(loan,late=false){
 async function loanDetail(id){
  const l=await api('cy371_loan',{p_id:id});currentLoan=l;
  const active=l.status==='ACTIVE'&&decimal(l.balance)>0n;
- const state=loanState(l);
- dialog('Préstamo '+code(l),`<div class="cy371-loan-heading"><span class="cy371-avatar" aria-hidden="true">${esc(initials(l.full_name))}</span><div><h3>${esc(l.full_name)}</h3><span class="cy461-loan-state" data-tone="${state.tone}">${state.label}</span></div></div><dl class="cy371-facts cy415-loan-amounts">${loanAmounts(l).map(([label,value,tone])=>`<div data-tone="${tone}"><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+ const state=loanState(l,l.status==='ACTIVE'&&l.next_due&&l.next_due<today());
+ dialog('Préstamo '+code(l),`<div class="cy371-loan-heading"><span class="cy371-avatar" aria-hidden="true">${esc(initials(l.full_name))}</span><div><h3>${esc(l.full_name)}</h3><span class="cy461-loan-state" data-tone="${state.tone}">${state.label}</span></div></div><dl class="cy371-facts cy415-loan-amounts">${loanAmounts(l).map(([label,value,tone])=>`<div data-tone="${tone}">${icon(({capital:'loan',interest:'report',total:'document',paid:'pay',balance:'wallet'})[tone])}<dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
  <dl class="cy371-facts">${[['Interés mensual',l.monthly_rate+'%'],['Plazo',l.months+' meses'],['Cuotas',l.installments.length],['Moneda',l.currency],['Inicio',date(l.issued_on)],['Vencimiento',date(l.final_due)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
- <div class="cy371-detail-actions">${active?button('Registrar abono','payment:'+id,'green')+button('Avisar por WhatsApp','whatsapp:'+id,'cc420-notify'):
+ <div class="cy371-detail-actions cy462-primary-actions">${active?button(icon('pay')+'Registrar abono','payment:'+id,'blue')+button(icon('chat')+'Avisar por WhatsApp','whatsapp:'+id,'cc420-notify'):
  l.status==='ACTIVE'&&decimal(l.balance)===0n?button('Finalizar préstamo pagado','finish:'+id,'green'):''}
- ${button('Resumen para el cliente','summary:'+id)}</div>
+ ${button(icon('document')+'Resumen para el cliente','summary:'+id,'purple')}</div>
  <details class="cc446-disclosure"><summary>Más acciones</summary><div class="cy371-detail-actions">
  ${active?button('Corregir préstamo','correct:'+id,'cy417-correct')+button('Ampliar 1 mes o más','extend:'+id):''}
  ${button('Ficha del cliente','client:'+l.client_id)}${button('Imprimir / guardar PDF','print')}</div></details>
  <details open><summary>Cronograma de pagos</summary><div class="cy371-modal-table"><table><thead><tr><th>Cuota</th><th>Fecha</th><th>Importe</th><th>Abonado</th></tr></thead><tbody>${l.installments.map(i=>`<tr><td>${i.installment_number}</td><td>${date(i.due_on)}</td><td>${esc(money(i.amount,l.currency))}</td><td>${esc(money(i.paid_total,l.currency))}</td></tr>`).join('')}</tbody></table></div></details>
  <details><summary>Pagos y abonos (${l.payments.length})</summary>${l.payments.map(p=>`<p>${date(p.paid_on||p.created_at)} · <strong>${esc(money(p.amount,l.currency))}</strong> · ${esc(p.payment_method||'No indicado')}<br>${esc(p.memo||'')} ${button('Comprobante','receipt:'+p.id)}</p>`).join('')||'<p>Sin abonos registrados.</p>'}</details>
  <details><summary>Garantía y observaciones</summary><p>${esc(l.collateral||'Sin garantía registrada.')}</p><p>${esc(l.notes||'Sin observaciones.')}</p></details>
- <details><summary>Historial y correcciones</summary>${l.extensions.map(x=>`<p>${date(x.created_at)} · Ampliación: ${esc(x.old_months)} → ${esc(x.new_months)} meses · ${date(x.old_due_on)} → ${date(x.new_due_on)} · ${esc(x.reason||'')}</p>`).join('')}${l.corrections.map(x=>`<p>${date(x.created_at)} · Corrección: ${esc(x.reason)}${x.revised_issued_on?' · Inicio: '+esc(date(x.previous_issued_on))+' → '+esc(date(x.revised_issued_on)):''} · Total ${esc(money(x.total_due,l.currency))}</p>`).join('')||(!l.extensions.length?'<p>Sin cambios registrados.</p>':'')}</details>`);
+ <details><summary>Historial y correcciones</summary>${l.extensions.map(x=>`<p>${date(x.created_at)} · Ampliación: ${esc(x.old_months)} → ${esc(x.new_months)} meses · ${date(x.old_due_on)} → ${date(x.new_due_on)} · ${esc(x.reason||'')}</p>`).join('')}${l.corrections.map(x=>`<p>${date(x.created_at)} · Corrección: ${esc(x.reason)}${x.revised_issued_on?' · Inicio: '+esc(date(x.previous_issued_on))+' → '+esc(date(x.revised_issued_on)):''} · Total ${esc(money(x.total_due,l.currency))}</p>`).join('')||(!l.extensions.length?'<p>Sin cambios registrados.</p>':'')}</details>`,'cy462-loan-dialog');
 }
 async function loanActions(id){
  const l=await api('cy371_loan',{p_id:id});

@@ -1141,3 +1141,55 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy371-loan-heading {
     grid-template-columns:repeat(3,minmax(0,1fr));
   }
 }
+
+html[data-cc-theme] #cy53layer.cy371-layer .cy462-loan-dialog {
+  width:min(880px,calc(100% - 24px));
+}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > div {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  column-gap:8px;
+}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > div > svg {
+  width:22px;
+  height:22px;
+  align-self:center;
+  grid-row:span 2;
+  color:var(--v415-tone,var(--cobra-blue));
+}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > [data-tone=balance] {
+  grid-column:1/-1;
+}
+#cy53layer.cy371-layer .cy462-primary-actions > button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:44px;
+  border-radius:12px;
+}
+#cy53layer.cy371-layer .cy462-primary-actions svg {width:18px;height:18px;flex:none}
+#cy53layer.cy371-layer .cy462-chart {margin:0 0 16px;display:grid;gap:8px}
+#cy53layer.cy371-layer .cy462-chart figcaption {font-weight:700}
+#cy53layer.cy371-layer .cy462-chart > div {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;
+  align-items:center;
+  gap:8px;
+}
+#cy53layer.cy371-layer .cy462-chart meter {width:100%;accent-color:var(--chart-tone)}
+#cy53layer.cy371-layer .cy462-chart meter::-webkit-meter-optimum-value {background:var(--chart-tone)}
+#cy53layer.cy371-layer .cy462-chart meter::-moz-meter-bar {background:var(--chart-tone)}
+#cy53layer.cy371-layer .cy462-chart [data-tone=blue] {--chart-tone:var(--cobra-blue)}
+#cy53layer.cy371-layer .cy462-chart [data-tone=purple] {--chart-tone:var(--cobra-purple)}
+#cy53layer.cy371-layer .cy462-chart [data-tone=gold] {--chart-tone:var(--cobra-gold)}
+#cy53layer.cy371-layer .cy462-chart [data-tone=green] {--chart-tone:var(--cobra-green)}
+@media(min-width:760px) {
+  #cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+}
+@media(max-width:480px) {
+  #cy53layer.cy371-layer .cy462-chart > div {grid-template-columns:1fr auto}
+  #cy53layer.cy371-layer .cy462-chart meter {grid-column:1/-1;grid-row:2}
+}
