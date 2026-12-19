@@ -1665,3 +1665,112 @@ html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy469-list-chips button[ar
 html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > div {
   box-shadow:inset 0 1px 0 color-mix(in srgb,var(--cobra-tone) 40%,transparent),0 4px 10px #03091b50 !important;
 }
+
+/* Cobra's premium surfaces use luminous edges and a quiet, dark base. */
+html[data-cc-theme=dark] body #cy53layer.cy371-layer :is(
+  .cy371-balances article,.cy371-stats:not(.cy466-stats-secondary) button,
+  .cy462-loan-dialog .cy415-loan-amounts > div
+) {
+  background:
+    radial-gradient(ellipse at 22% 0%,color-mix(in srgb,var(--cobra-tone) 53%,transparent),transparent 76%),
+    linear-gradient(132deg,color-mix(in srgb,var(--cobra-tone) 21%,#0b1026),#111b32 90%) !important;
+  border-color:color-mix(in srgb,var(--cobra-tone) 77%,#8392ac) !important;
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--cobra-tone) 64%,#fff),
+    inset 0 0 15px color-mix(in srgb,var(--cobra-tone) 24%,transparent),
+    0 0 14px color-mix(in srgb,var(--cobra-tone) 17%,transparent) !important;
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer :is(.cy371-actions,.cy462-primary-actions) > button {
+  background:linear-gradient(158deg,color-mix(in srgb,var(--cobra-action) 89%,white),var(--cobra-action) 52%,#192746) !important;
+  border-color:color-mix(in srgb,var(--cobra-action) 65%,#b9d9f1) !important;
+  box-shadow:inset 0 1px 0 #ffffff20,0 4px 12px #03081e55;
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy371-sidebar button.active {
+  background:linear-gradient(115deg,#815817,#473319 80%) !important;
+  border-color:#c89544 !important;
+  color:#fff1cf !important;
+}
+#cy53layer.cy371-layer .cy466-portfolio-heading img {
+  width:clamp(88px,20vw,210px);
+  max-height:158px;
+  filter:drop-shadow(0 4px 10px #a7652266);
+}
+#cy53layer.cy371-layer .cy466-loan-emblem img:not(.cy470-brandmark) {
+  width:min(100%,178px);
+  max-height:190px;
+  object-fit:contain;
+}
+#cy53layer.cy371-layer .cy466-loan-emblem .cy470-brandmark {
+  width:min(100%,132px);
+  height:37px;
+  object-fit:contain;
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy462-loan-dialog .cy371-loan-heading {
+  background:linear-gradient(120deg,#162e54,#101e37 72%) !important;
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy462-loan-dialog details {
+  box-shadow:inset 0 1px #4893d81f;
+}
+@media(min-width:1160px) {
+  #cy53layer.cy371-layer .cy371-header:has(>.cc420-identity) {min-height:72px;padding-block:4px}
+  #cy53layer.cy371-layer .cy371-header .cy371-logo {height:54px;width:66px;object-fit:contain}
+  #cy53layer.cy371-layer .cy371-header .cy371-back {min-height:40px;padding:6px 12px;font-size:12px;gap:8px}
+  #cy53layer.cy371-layer .cy371-sidebar {top:72px;height:calc(100dvh - 72px)}
+  #cy53layer.cy371-layer .cy371-sidebar button {min-height:43px}
+  #cy53layer.cy371-layer .cy371-main {position:relative;padding-top:12px}
+  #cy53layer.cy371-layer .cy371-main > .cc398-theme-bar {
+    position:absolute;
+    inset-inline-end:16px;
+    inset-block-start:8px;
+    z-index:2;
+  }
+  #cy53layer.cy371-layer .cy371-main > .cc398-theme-bar button {min-height:36px;padding-block:4px;font-size:12px}
+  #cy53layer.cy371-layer .cy466-portfolio-heading {min-height:79px;margin-bottom:8px}
+  #cy53layer.cy371-layer .cy466-portfolio-heading img {
+    inset-block-end:-9px;
+    inset-inline-end:calc(24% + 8px);
+    width:190px;
+    max-height:114px;
+    object-position:center 38%;
+  }
+  #cy53layer.cy371-layer .cy371-balances article {padding:8px 18px;gap:14px;min-height:89px}
+  #cy53layer.cy371-layer .cy371-balances article > svg {width:48px;height:48px}
+  #cy53layer.cy371-layer .cy371-balances article h2 {font-size:14px;margin-bottom:1px}
+  #cy53layer.cy371-layer .cy371-balances article small {font-size:13px}
+  #cy53layer.cy371-layer .cy371-stats:not(.cy466-stats-secondary) > button {min-height:61px}
+  #cy53layer.cy371-layer .cy371-stats strong {font-size:25px}
+  #cy53layer.cy371-layer .cy371-stats small {font-size:13px}
+  #cy53layer.cy371-layer .cy466-stats-secondary button {min-height:33px;padding-block:3px}
+  #cy53layer.cy371-layer .cy371-tabs {min-height:45px;padding-block:4px}
+  #cy53layer.cy371-layer .cy371-tabs button {min-height:38px;font-size:14px}
+  #cy53layer.cy371-layer .cy371-tabs svg {width:21px;height:21px}
+}
+@media(min-width:1160px) {
+  #cy53layer.cy371-layer .cy466-portfolio-heading > div {max-width:45%}
+  #cy53layer.cy371-layer .cy466-portfolio-heading img {
+    inset-inline-end:10px;
+    inset-block-end:-4px;
+    max-height:112px;
+    width:170px;
+    object-position:right center;
+  }
+  #cy53layer.cy371-layer .cy371-stats.cy466-stats-secondary {
+    position:absolute;
+    inset-inline-end:150px;
+    inset-block-start:70px;
+    z-index:1;
+  }
+  #cy53layer.cy371-layer .cy466-stats-secondary button {
+    padding:4px 7px;
+    gap:5px;
+  }
+  #cy53layer.cy371-layer .cy466-stats-secondary button > svg:last-child {display:none}
+  html[data-cc-theme=dark] #cy53layer.cy371-layer .cy371-layout:not(.sidebar-collapsed) .cy371-sidebar {
+    background:
+      url("/assets/cobra-ornamento-dorado.webp") center calc(100% - 48px) / 85px auto no-repeat,
+      linear-gradient(170deg,#0b172b 45%,#151b42 100%) !important;
+  }
+}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy462-primary-actions > button {flex:1 1 auto}
+#cy53layer.cy371-layer .cy462-loan-dialog details > summary {
+  min-height:30px;
+}
