@@ -1238,3 +1238,174 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy464-payment-form .cy371-detail-sum
 @media(max-width:480px) {
   #cy53layer.cy371-layer .cy465-monthly section > div {grid-template-columns:1fr auto}
 }
+
+/* Dashboard and loan card composition based on Cobra Ya's design reference. */
+#cy53layer.cy371-layer .cy466-portfolio-heading {
+  position:relative;
+  isolation:isolate;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  min-height:90px;
+  margin-bottom:12px;
+  padding:4px 12px;
+}
+#cy53layer.cy371-layer .cy466-portfolio-heading h1 {
+  font-size:clamp(26px,4vw,40px);
+  line-height:1.1;
+  letter-spacing:-.035em;
+  margin:0 0 5px;
+}
+#cy53layer.cy371-layer .cy466-portfolio-heading p {margin:0}
+#cy53layer.cy371-layer .cy466-portfolio-heading img {
+  width:clamp(70px,13vw,150px);
+  height:auto;
+  object-fit:contain;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy371-main {
+  background:
+    radial-gradient(ellipse 68% 21rem at 70% 0%,#5421ae82,transparent),
+    linear-gradient(180deg,#071023a0,#071124 28rem),
+    var(--cc-panel-landscape) center top / cover no-repeat,#071124 !important;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy371-header {
+  background:linear-gradient(110deg,#070e23,#101d3a 72%,#241644) !important;
+  box-shadow:none;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer :is(.cy371-balances article,.cy371-stats button,.cy462-loan-dialog .cy415-loan-amounts > div) {
+  background:linear-gradient(145deg,color-mix(in srgb,var(--cobra-tone) 42%,#0a1730),#0d1931 82%) !important;
+  border-color:color-mix(in srgb,var(--cobra-tone) 76%,#7186ad) !important;
+  box-shadow:inset 0 1px 9px color-mix(in srgb,var(--cobra-tone) 26%,transparent),0 4px 14px #02061166;
+}
+#cy53layer.cy371-layer .cy371-balances {grid-template-columns:repeat(2,minmax(0,1fr))}
+#cy53layer.cy371-layer .cy371-stats.cy466-stats-secondary {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:-7px 0 12px;
+}
+#cy53layer.cy371-layer .cy466-stats-secondary:empty {display:none}
+#cy53layer.cy371-layer .cy466-stats-secondary button {
+  padding:5px 12px;
+  min-height:42px;
+  border-radius:10px;
+}
+#cy53layer.cy371-layer .cy466-stats-secondary button span {display:flex;align-items:center;gap:6px}
+#cy53layer.cy371-layer .cy466-stats-secondary button strong {font-size:15px}
+#cy53layer.cy371-layer .cy466-stats-secondary button small {font-size:12px}
+#cy53layer.cy371-layer .cy466-stats-secondary button > svg:first-child {width:18px;height:18px}
+#cy53layer.cy371-layer .cy371-board {overflow:hidden}
+#cy53layer.cy371-layer .cy462-loan-dialog {width:min(950px,calc(100% - 28px));}
+#cy53layer.cy371-layer .cy462-loan-dialog > header {
+  justify-content:flex-start;
+  gap:clamp(8px,2vw,22px);
+}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy371-dialog-nav {margin-inline-start:auto}
+#cy53layer.cy371-layer .cy466-dialog-brand {
+  width:clamp(68px,16vw,148px);
+  height:42px;
+  object-fit:contain;
+  padding-inline-end:12px;
+  border-inline-end:1px solid var(--sp-line);
+}
+html[data-cc-theme=light] #cy53layer.cy371-layer .cy466-dialog-brand {
+  background:#0c1726;
+  border-radius:8px;
+  padding:4px;
+}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > [data-tone=capital] {--cobra-tone:var(--cobra-blue)}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > [data-tone=interest] {--cobra-tone:var(--cobra-green)}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > [data-tone=paid] {--cobra-tone:var(--cobra-purple)}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > [data-tone=balance] {
+  --cobra-tone:var(--cobra-amber);
+  grid-column:auto;
+}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts small {grid-column:2;font-size:10px}
+#cy53layer.cy371-layer .cy466-loan-core {
+  display:grid;
+  grid-template-columns:minmax(110px,25%) minmax(0,1fr);
+  gap:14px;
+  align-items:center;
+  min-width:0;
+}
+#cy53layer.cy371-layer .cy466-loan-emblem img {
+  display:block;
+  width:min(100%,190px);
+  height:auto;
+  margin:auto;
+}
+#cy53layer.cy371-layer .cy466-loan-facts > div {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  column-gap:10px;
+}
+#cy53layer.cy371-layer .cy466-loan-facts svg {
+  grid-row:span 2;
+  align-self:center;
+  color:var(--cobra-blue);
+  width:22px;
+  height:22px;
+}
+#cy53layer.cy371-layer .cy466-loan-core .cy462-primary-actions {margin-top:10px}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy462-loan-dialog > header {
+  background:linear-gradient(115deg,#142844,#071127);
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy462-loan-dialog {
+  color:#edf5ff;
+  background:linear-gradient(150deg,#0d1d39,#08152b);
+  border-color:#3d5780;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy462-loan-dialog details {
+  border-color:#315b90;
+  background:#10213d;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy462-primary-actions > button {
+  background:linear-gradient(155deg,var(--cobra-action),#111f43 115%) !important;
+  border-color:color-mix(in srgb,var(--cobra-action) 65%,#c4e3ff) !important;
+  color:#fff !important;
+}
+#cy53layer.cy371-layer .cy462-primary-actions .blue {--cobra-action:#1463ca}
+#cy53layer.cy371-layer .cy462-primary-actions .cc420-notify {--cobra-action:#08764f}
+#cy53layer.cy371-layer .cy462-primary-actions .purple {--cobra-action:#6d31be}
+#cy53layer.cy371-layer .cy462-primary-actions .green {--cobra-action:#08764f}
+@media(max-width:760px) {
+  #cy53layer.cy371-layer .cy466-loan-core {grid-template-columns:minmax(0,1fr)}
+  #cy53layer.cy371-layer .cy466-loan-emblem {display:none}
+}
+@media(max-width:620px) {
+  #cy53layer.cy371-layer .cy371-balances {grid-template-columns:minmax(0,1fr)}
+}
+
+#cy53layer.cy371-layer .cy466-portfolio-heading img {max-height:88px}
+#cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > [data-tone=balance] {
+  grid-column:auto !important;
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy462-loan-dialog .cy415-loan-amounts > div > svg {
+  color:var(--cobra-tone) !important;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer :is(.cy371-header button,.cc398-theme-bar button,.cy371-wallet .cy371-icon) {
+  background:#142443 !important;
+  border-color:#39537b !important;
+  color:#edf5ff !important;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy371-header .cy371-search input {
+  background:transparent !important;
+  color:#edf5ff !important;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy462-loan-dialog,
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy462-loan-dialog > header {
+  background:linear-gradient(145deg,#10213c,#08142a) !important;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy462-loan-dialog .cy461-loan-state[data-tone=active] {
+  background:#11583f;
+  color:#e5fff2 !important;
+}
+@media(min-width:1001px) {
+  #cy53layer.cy371-layer .cy371-main {padding-top:12px}
+  #cy53layer.cy371-layer .cy371-balances article {min-height:100px;padding-block:12px}
+  #cy53layer.cy371-layer .cy371-stats:not(.cy466-stats-secondary) button {min-height:72px}
+  #cy53layer.cy371-layer .cy462-loan-dialog {width:min(950px,calc(100% - 28px)) !important}
+  #cy53layer.cy371-layer .cy462-loan-dialog .cy371-dialog-body {gap:10px;padding:14px 18px}
+  #cy53layer.cy371-layer .cy462-loan-dialog .cy466-loan-core .cy462-primary-actions {gap:7px}
+  #cy53layer.cy371-layer .cy462-primary-actions > button {font-size:12px;padding-inline:8px}
+}

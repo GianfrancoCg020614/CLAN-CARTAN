@@ -53,7 +53,7 @@ function dialog(title,body,variant=''){
  if(modal){modal.close();modal.remove();if(!replacing)modalHistory.push({node:modal,focus:returnFocus});}
  if(!replacing)returnFocus=document.activeElement;
  modal=document.createElement('dialog');modal.className=['cy371-dialog',variant].filter(Boolean).join(' ');modal.setAttribute('aria-labelledby','cy371dialogTitle');
- modal.innerHTML=`<header><h2 id="cy371dialogTitle">${esc(title)}</h2><div class="cy371-dialog-nav">${modalHistory.length?button('← Atrás','previous-modal','cc405-back'):''}${button(icon('close'),'close-modal','cy371-icon')}</div></header><div class="cy371-dialog-body">${body}</div>`;
+ modal.innerHTML=`<header>${variant==='cy462-loan-dialog'?'<img class="cy466-dialog-brand" src="/assets/clan-cartan-wordmark-original.webp" width="148" height="42" alt="Clan Cartan">':''}<h2 id="cy371dialogTitle">${esc(title)}</h2><div class="cy371-dialog-nav">${modalHistory.length?button('← Atrás','previous-modal','cc405-back'):''}${button(icon('close'),'close-modal','cy371-icon')}</div></header><div class="cy371-dialog-body">${body}</div>`;
  layer.append(modal);modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});modal.addEventListener('cancel',e=>{e.preventDefault();closeModal();});modal.showModal();return modal;
 }
 const field=(label,name,value='',extra='',type='text')=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
@@ -208,9 +208,12 @@ async function reload(){
 function renderSummary(wallet){
  const portfolios=summary.portfolios,selected=portfolios.find(p=>p.currency===portfolioCurrency)||portfolios[0];
  if(selected)portfolioCurrency=selected.currency;
- $('cy371summary').innerHTML=`<div class="cy371-balances"><article class="cy371-portfolio">${icon('wallet')}<div><h1>Mi Cartera</h1><strong class="${selected?'':'cy371-no-balance'}">${selected?esc(money(selected.amount,selected.currency)):'Sin saldos pendientes'}</strong><small>Total por cobrar${selected?' · '+esc(selected.currency):''}</small></div>${portfolios.length>1?`<label class="cy371-currency"><span>Moneda</span><select id="cy371currency" aria-label="Moneda de la cartera">${portfolios.map(p=>`<option value="${esc(p.currency)}" ${p.currency===portfolioCurrency?'selected':''}>${esc(p.currency)}</option>`).join('')}</select></label>`:''}</article>
+ $('cy371summary').innerHTML=`<div class="cy466-portfolio-heading"><div><h1>Mi Cartera</h1><p>Resumen general de tu cartera de préstamos</p></div><img src="/assets/logo-cobraya-v304.avif" width="100" height="72" alt=""></div><div class="cy371-balances"><article class="cy371-portfolio">${icon('loan')}<div><strong class="${selected?'':'cy371-no-balance'}">${selected?esc(money(selected.amount,selected.currency)):'Sin saldos pendientes'}</strong><small>Total por cobrar${selected?' · '+esc(selected.currency):''}</small></div>${portfolios.length>1?`<label class="cy371-currency"><span>Moneda</span><select id="cy371currency" aria-label="Moneda de la cartera">${portfolios.map(p=>`<option value="${esc(p.currency)}" ${p.currency===portfolioCurrency?'selected':''}>${esc(p.currency)}</option>`).join('')}</select></label>`:''}</article>
  <article class="cy371-wallet">${icon('wallet')}<div><h2>Billetera</h2><strong class="${wallet?.available_pen!=null?'':'cy371-no-balance'}">${wallet?.available_pen!=null?esc(money(wallet.available_pen)):'Saldo sin verificar'}</strong><small>CLAN CARTAN · PEN</small></div>${button(icon('plus'),'wallet','cy371-icon')}</article></div>
- <div class="cy371-stats">${[['clients','clients',summary.clients,'Clientes'],['loans','loan',summary.active,'Préstamos'],['today','calendar',summary.today,'Vencen hoy'],['late','alert',summary.late,'Vencidos'],['soon','calendar',summary.soon,'Próximos 7 días'],['paid','pay',summary.paid,'Pagados']].filter(([, ,count])=>Number.isInteger(count)).map(([key,i,n,text])=>button(icon(i)+`<span><strong>${n}</strong><small>${text}</small></span>`+icon('chevron'),'stat:'+key,key)).join('')}</div>`;
+ ${[['cy371-stats',[['clients','clients',summary.clients,'Clientes'],['loans','loan',summary.active,'Préstamos'],['today','calendar',summary.today,'Vencen hoy'],['late','alert',summary.late,'Vencidos']]],
+ ['cy371-stats cy466-stats-secondary',[['soon','calendar',summary.soon,'Próximos 7 días'],['paid','pay',summary.paid,'Pagados']]]].map(([className,stats])=>
+  `<div class="${className}">${stats.filter(([, ,count])=>Number.isInteger(count)).map(([key,i,n,text])=>button(icon(i)+`<span><strong>${n}</strong><small>${text}</small></span>`+icon('chevron'),'stat:'+key,key)).join('')}</div>`
+ ).join('')}`;
  $('cy371currency')?.addEventListener('change',e=>{portfolioCurrency=e.target.value;currency=e.target.value;page=0;renderSummary(wallet);void loadList();});
  const tab=layer.querySelector('.cy371-tabs [data-action="nav:home"] span');if(tab)tab.textContent='Préstamos activos ('+summary.active+')';
  const badge=$('cy371bellCount'),count=summary.attention;badge.textContent=count;badge.hidden=!count;
@@ -451,11 +454,14 @@ async function loanDetail(id){
  const l=await api('cy371_loan',{p_id:id});currentLoan=l;
  const active=l.status==='ACTIVE'&&decimal(l.balance)>0n;
  const state=loanState(l,l.status==='ACTIVE'&&l.next_due&&l.next_due<today());
- dialog('Préstamo '+code(l),`<div class="cy371-loan-heading"><span class="cy371-avatar" aria-hidden="true">${esc(initials(l.full_name))}</span><div><h3>${esc(l.full_name)}</h3><span class="cy461-loan-state" data-tone="${state.tone}">${state.label}</span></div></div><dl class="cy371-facts cy415-loan-amounts">${loanAmounts(l).map(([label,value,tone])=>`<div data-tone="${tone}">${icon(({capital:'loan',interest:'report',total:'document',paid:'pay',balance:'wallet'})[tone])}<dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
- <dl class="cy371-facts">${[['Interés mensual',l.monthly_rate+'%'],['Plazo',l.months+' meses'],['Cuotas',l.installments.length],['Moneda',l.currency],['Inicio',date(l.issued_on)],['Vencimiento',date(l.final_due)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+ const amounts=loanAmounts(l);
+ const total=amounts.find(([, ,tone])=>tone==='total')[1];
+ dialog('Préstamo '+code(l),`<div class="cy371-loan-heading"><span class="cy371-avatar" aria-hidden="true">${esc(initials(l.full_name))}</span><div><h3>${esc(l.full_name)}</h3><span class="cy461-loan-state" data-tone="${state.tone}">${state.label}</span></div></div><dl class="cy371-facts cy415-loan-amounts">${amounts.filter(([, ,tone])=>tone!=='total').map(([label,value,tone])=>`<div data-tone="${tone}">${icon(({capital:'loan',interest:'report',total:'document',paid:'pay',balance:'wallet'})[tone])}<dt>${label}</dt><dd>${esc(value)}</dd>${tone==='balance'?`<small>Total pactado · ${esc(total)}</small>`:''}</div>`).join('')}</dl>
+ <div class="cy466-loan-core"><div class="cy466-loan-emblem"><img src="/assets/logo-cobraya-v304.avif" alt="Cobra Ya" width="100" height="72"></div><div>
+ <dl class="cy371-facts cy466-loan-facts">${[['Inicio',date(l.issued_on),'calendar'],['Plazo',l.months+' meses','calendar'],['Cuotas',l.installments.length,'document'],['Moneda',flag(l.currency)+' '+l.currency,'wallet'],['Interés mensual',l.monthly_rate+'%','report'],['Vencimiento',date(l.final_due),'calendar']].map(([k,v,i])=>`<div>${icon(i)}<dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
  <div class="cy371-detail-actions cy462-primary-actions">${active?button(icon('pay')+'Registrar abono','payment:'+id,'blue')+button(icon('chat')+'Avisar por WhatsApp','whatsapp:'+id,'cc420-notify'):
  l.status==='ACTIVE'&&decimal(l.balance)===0n?button('Finalizar préstamo pagado','finish:'+id,'green'):''}
- ${button(icon('document')+'Resumen para el cliente','summary:'+id,'purple')}</div>
+ ${button(icon('document')+'Resumen para el cliente','summary:'+id,'purple')}</div></div></div>
  <details class="cc446-disclosure"><summary>Más acciones</summary><div class="cy371-detail-actions">
  ${active?button('Corregir préstamo','correct:'+id,'cy417-correct')+button('Ampliar 1 mes o más','extend:'+id):''}
  ${button('Ficha del cliente','client:'+l.client_id)}${button('Imprimir / guardar PDF','print')}</div></details>
