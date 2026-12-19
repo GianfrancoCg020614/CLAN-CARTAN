@@ -27,3 +27,9 @@ El segundo paso será un código de seis dígitos dirigido al correo confirmado 
 `supabase/patches/privileged-panel-email-otp.sql` prepara la emisión y consumo serializados del desafío para el servidor. Está fuera de las migraciones de despliegue. Expira en cinco minutos, admite cinco intentos acumulados y exige esperar 60 segundos antes de reenviar en la misma sesión. El servidor de envío deberá aplicar además un límite por usuario y por IP, incluso si se abre otra sesión. No se almacenan códigos en claro. Un nuevo inicio de sesión crea un identificador distinto y requiere su propio código.
 
 Falta conectar un canal de correo transaccional cuyo acceso desde el backend esté confirmado, implementar el envío y el desafío en las rutas privadas y aplicar la comprobación a todas las operaciones privilegiadas. Hasta entonces, la función de admisión AAL2 anterior queda como referencia de la auditoría y no habilita el flujo por correo.
+
+## Transporte identificado: Brevo
+
+El [registro de configuración de correo](BREVO-AUTENTICACION-V106-2026-10-18.md) documenta Brevo como remitente de Supabase Auth y la dirección `no-reply@clancartan.com`. Para el segundo paso se reutiliza el proveedor y el remitente mediante la API transaccional de Brevo. El SMTP de registro lo administra Supabase Auth y permanece separado del desafío de ingreso.
+
+`supabase/functions/_shared/privileged-email-delivery.mjs` prepara el mensaje en el servidor. El servicio que lo llame debe recibir la clave de API `BREVO_API_KEY` desde un gestor de secretos y obtener el correo confirmado de Supabase Auth. No debe aceptar el destinatario del navegador. El adaptador ya se probó con respuestas controladas y sin enviar correos. La entrega real depende de que exista una clave autorizada para este remitente en el entorno del servicio. Sigue pendiente conectar las rutas privadas y las guardas de sus operaciones.
