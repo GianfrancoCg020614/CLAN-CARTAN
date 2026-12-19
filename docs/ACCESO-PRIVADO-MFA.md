@@ -35,3 +35,7 @@ El [registro de configuración de correo](BREVO-AUTENTICACION-V106-2026-10-18.md
 `supabase/functions/_shared/privileged-email-delivery.mjs` prepara el mensaje en el servidor. El servicio que lo llame debe recibir la clave de API `BREVO_API_KEY` desde un gestor de secretos y obtener el correo confirmado de Supabase Auth. No debe aceptar el destinatario del navegador. El adaptador ya se probó con respuestas controladas y sin enviar correos. La entrega real depende de que exista una clave autorizada para este remitente en el entorno del servicio. Sigue pendiente conectar las rutas privadas y las guardas de sus operaciones.
 
 El borrador agrega un límite por usuario compartido entre sesiones: tres envíos y diez intentos por ventana de 15 minutos. Los límites por IP y el control de todas las operaciones privilegiadas siguen siendo necesarios antes de activar estas rutas.
+
+## Ventana de verificación
+
+`scripts/privileged-email-step.mjs` y `styles/privileged-email-step.css` preparan el paso 2. El montaje requiere la confirmación del primer envío y utiliza el tiempo de reenvío devuelto por el servidor. El componente acepta pegado y autocompletado de seis dígitos mediante un solo campo accesible. No inicia una sesión por su cuenta. Todavía no se carga desde el portal, porque queda por conectar la operación real y verificar su control de acceso.

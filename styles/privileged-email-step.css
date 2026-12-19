@@ -1,0 +1,63 @@
+.cc-private-email {
+  box-sizing:border-box;
+  width:min(30rem,calc(100% - 2rem));
+  max-height:calc(100dvh - 2rem);
+  padding:clamp(1.25rem,5vw,2.5rem);
+  border:1px solid #48618a;
+  border-radius:20px;
+  background:radial-gradient(ellipse at top,#22396d,#111b32 68%);
+  color:#f1f6ff;
+  color-scheme:dark;
+  font:1rem/1.5 system-ui,sans-serif;
+  box-shadow:0 24px 80px #0009;
+  text-align:center;
+}
+.cc-private-email::backdrop {background:#040913bd}
+.cc-private-email-close {
+  position:absolute;
+  inset-block-start:10px;
+  inset-inline-end:10px;
+  width:44px;
+  min-height:44px;
+  border:0;
+  border-radius:12px;
+  background:#20345a;
+  color:#f1f6ff;
+  font-size:1.45rem;
+}
+.cc-private-email h2 {margin:0;font-size:clamp(1.45rem,5vw,2rem)}
+.cc-private-email-step {
+  display:inline-block;
+  margin:0 0 .75rem;
+  padding:.2rem .7rem;
+  border:1px solid #6c89c3;
+  border-radius:999px;
+  font-size:.82rem;
+  color:#deebff;
+}
+.cc-private-email-form {display:grid;gap:.65rem;margin:1.25rem 0 .65rem}
+.cc-private-email-form input {
+  box-sizing:border-box;
+  width:100%;
+  min-height:54px;
+  padding:.5rem .7rem;
+  border:1px solid #708bc0;
+  border-radius:12px;
+  background:#10213c;
+  color:#fff;
+  text-align:center;
+  font:700 clamp(1.1rem,5vw,1.65rem)/1.2 ui-monospace,monospace;
+  letter-spacing:.48em;
+}
+.cc-private-email-form button,.cc-private-email-resend {
+  min-height:44px;
+  border:1px solid #7991d3;
+  border-radius:12px;
+  color:#f1f6ff;
+  font-weight:650;
+}
+.cc-private-email-form button {background:linear-gradient(105deg,#214cae,#5536a5)}
+.cc-private-email-resend {padding:0 .85rem;background:#213353}
+.cc-private-email button:disabled {opacity:.7}
+.cc-private-email :focus-visible {outline:2px solid #9ac7ff;outline-offset:3px}
+.cc-private-email-status {min-height:1.5rem;margin:.6rem 0 0;color:#c9dcff}
