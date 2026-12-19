@@ -80,7 +80,9 @@ with sync_playwright() as p:
     page.wait_for_selector('.cy371-layout:not([hidden])')
     page.wait_for_selector('.cy371-table tbody tr')
     assert page.locator('.cy371-header').count()==1
-    page.screenshot(path=str(OUT/'debug-desktop.png'));print('Module images:',page.locator('#cy53layer img').evaluate_all('(els)=>els.map(e=>({src:e.src.slice(0,100),parent:e.parentElement.className,visible:!!e.getClientRects().length}))'));assert page.locator('#cy53layer img:visible').count()==1
+    page.screenshot(path=str(OUT/'debug-desktop.png'))
+    assert page.locator('.cy371-header .cy371-logo:visible').count()==1
+    assert page.locator('.cy371-sidebar .cy461-brand:visible').count()==1
     assert page.locator('#cy368board,#cc154CobraBrand,.cy75quick').count()==0
     assert page.locator('.cy371-main').evaluate('(e)=>e.scrollWidth<=e.clientWidth')
     print('PASS desktop structure and multimoneda')
@@ -162,6 +164,10 @@ with sync_playwright() as p:
 
     page.locator('.cy371-sidebar [data-action="nav:clients"]').click()
     page.wait_for_selector('.cy371-table tbody tr')
+    client_search = page.locator('#cy464-client-search')
+    client_search.get_by_role('searchbox').fill('Ana Agenda')
+    client_search.get_by_role('button', name='Buscar').click()
+    page.wait_for_function("document.querySelectorAll('.cy371-table tbody tr').length === 1 && document.querySelector('.cy371-table tbody tr').textContent.includes('Ana Agenda')")
     page.locator('.cy371-table [data-action^="client:"]').first.click()
     for tab in ['loans','payments','schedule','collateral','history','general']:
         page.locator(f'.cy371-dialog [data-action$=":{tab}"]').click()
