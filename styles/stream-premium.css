@@ -1975,3 +1975,13 @@ html[data-cc-theme] #cc166-content .cc441-profile-dialog .cc431-editor > h3 {
   height:34px;
   flex:none;
 }
+
+#cc166-content .cc441-profile-dialog .cc461-second-connection {
+  grid-column:1/-1;
+  min-width:0;
+}
+#cc166-content .cc461-second-connection > summary {
+  padding:.55rem 0;
+  cursor:pointer;
+  color:var(--sp-accent);
+}

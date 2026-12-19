@@ -2763,10 +2763,12 @@ function externalControl(page,target=null){
   }
   const profileFields=group=>{
    const [name,slot,phone,pin,amount,paid,from,,end]=group.querySelectorAll('input:not(.cc420-phone input)');
-   const connectionDate=group.querySelector('.cc439-connection-date').value;
-   const connectionTime=group.querySelector('.cc439-connection-time').value;
+   const [first,second]=Array.from(group.querySelectorAll('.cc439-connection'),connection=>{
+    const [date,time]=connection.querySelectorAll('input');
+    return {device:connection.querySelector('select').value||null,at:date.value&&time.value?date.value+'T'+time.value:null};
+   });
    return {name:name.value.trim(),slot:Number(slot.value),phone:phone.value.trim()||null,pin:pin.value||null,
-    connected_at:connectionDate&&connectionTime?connectionDate+'T'+connectionTime:null,
+    connected_at:first.at,connection_device:first.device,second_connected_at:second.at,second_connection_device:second.device,
     amount_pen:amount.value===""?null:amount.valueAsNumber,paid:paid.checked,
     profile_id:group.dataset.profileId,start:from.value||null,end:end.value||null};
   };
@@ -2793,7 +2795,7 @@ function externalControl(page,target=null){
    inferDays();
    return {start,end};
   }
-  function makeProfile(profile,available,service){
+  function makeProfile(profile,available){
    const group=make('fieldset','cc431-profile');
    group.dataset.profileId=profile.profile_id||crypto.randomUUID();
    const legend=make('legend','','');
@@ -2811,17 +2813,32 @@ function externalControl(page,target=null){
    const paymentState=()=>{amount.required=paid.checked;};
    paid.addEventListener('change',paymentState);paymentState();
    dateFields(group,'del perfil',profile.start||'',profile.end||'',false);
-   const connection=make('div','cc439-connection');
-   const [connectionDate='',connectionTime='']=(profile.connected_at||'').split('T');
-   field(connection,'Fecha de conexión','date',{value:connectionDate,lang:'es-PE'}).classList.add('cc439-connection-date');
-   field(connection,'Hora de conexión (24 h, Perú)','text',{value:connectionTime,placeholder:'HH:MM',maxLength:5,
-    pattern:'(?:[01][0-9]|2[0-3]):[0-5][0-9]'}).classList.add('cc439-connection-time');
-   group.append(connection);
-   connection.hidden=service.trim().toLowerCase()!=='chatgpt';
-   const [date,time]=connection.querySelectorAll('input');
-   date.disabled=connection.hidden;time.disabled=connection.hidden;
-   const syncConnection=()=>{date.required=!!time.value;time.required=!!date.value;};
-   connection.addEventListener('input',syncConnection);syncConnection();
+   const secondConnection=make('details','cc461-second-connection');
+   secondConnection.append(make('summary','','Segundo dispositivo'));
+   secondConnection.open=!!(profile.second_connected_at||profile.second_connection_device);
+   for(const [parent,suffix,savedDate,savedDevice] of [
+    [group,'',profile.connected_at,profile.connection_device],
+    [secondConnection,' del segundo dispositivo',profile.second_connected_at,profile.second_connection_device]
+   ]){
+    const connection=make('div','cc439-connection');
+    const deviceLabel=suffix?'Dispositivo secundario':'Dispositivo';
+    const label=make('label','',deviceLabel);
+    const device=make('select');
+    device.setAttribute('aria-label',deviceLabel);
+    for(const [value,caption] of [['','Seleccionar'],['TV','TV'],['CELULAR','Celular'],['LAPTOP','Laptop'],['TABLET','Tablet'],['OTRO','Otro']]){
+     device.append(new Option(caption,value));
+    }
+    device.value=savedDevice||'';label.append(device);connection.append(label);
+    const [connectionDate='',connectionTime='']=(savedDate||'').split('T');
+    const date=field(connection,'Fecha de conexión'+suffix,'date',{value:connectionDate,lang:'es-PE'});
+    const time=field(connection,'Hora de conexión'+suffix+' (24 h, Perú)','text',{value:connectionTime,placeholder:'HH:MM',maxLength:5,
+     pattern:'(?:[01][0-9]|2[0-3]):[0-5][0-9]'});
+    const syncConnection=()=>{date.required=!!time.value;time.required=!!date.value;};
+    connection.addEventListener('input',syncConnection);syncConnection();
+    parent.append(connection);
+   }
+   secondConnection.addEventListener('invalid',()=>{secondConnection.open=true;},true);
+   group.append(secondConnection);
    window.CCContactPhone?.mount(phone);
    return {group,name};
   }
@@ -2955,7 +2972,7 @@ function externalControl(page,target=null){
     const paid=field(form,'Pago recibido','checkbox',{checked:true});
     fields=()=>({amount_pen:amount.valueAsNumber,paid:paid.checked});focus=amount;
    }else{
-    const {group,name}=makeProfile(profile||{},available,row.service);
+    const {group,name}=makeProfile(profile||{},available);
     form.append(group);
     const dateWarning=make('p','cc444-date-warning');dateWarning.setAttribute('role','status');
     const checkDates=()=>{
@@ -3210,9 +3227,11 @@ function externalControl(page,target=null){
     if(profile.start)dates.append(make('span','cc166-note','Inicio: '+displayDate(profile.start)));
     if(profile.end)dates.append(showRemaining(make('span','cc166-note'),profile.end,profile.start),
      make('span','cc166-note','Hasta '+displayDate(profile.end)+' 23:59:59'));
-    if(row.service.trim().toLowerCase()==='chatgpt'&&profile.connected_at){
-     const [date,time]=profile.connected_at.split('T');
-     dates.append(make('span','cc166-note','Conexión: '+displayDate(date)+' · '+time+' (Perú)'));
+    const devices={TV:'TV',CELULAR:'Celular',LAPTOP:'Laptop',TABLET:'Tablet',OTRO:'Otro'};
+    for(const [device,at] of [[profile.connection_device,profile.connected_at],[profile.second_connection_device,profile.second_connected_at]]){
+     if(!device&&!at)continue;
+     const [date,time]=at?.split('T')||[];
+     dates.append(make('span','cc166-note',[devices[device]||'Conexión',date&&displayDate(date)+' · '+time+' (Perú)'].filter(Boolean).join(' · ')));
     }
     if(profile.amount_pen!=null)dates.append(make('span','cc166-note','Importe: '+price(profile.amount_pen)));
     line.append(dates);
