@@ -19,3 +19,11 @@
 Documentación: https://supabase.com/docs/guides/auth/auth-mfa
 
 La referencia del segundo paso pide un campo de seis dígitos, una ventana centrada y un estado de reenvío. La interfaz deberá permitir pegar el código completo y usar autocompletado de código de un solo uso cuando el canal lo admita. El reenvío y su cuenta regresiva solo se mostrarán para un canal de envío verificado por el servidor. La validación SQL local comprobó que se rechazan las sesiones de un solo factor, el rol equivocado y el acceso anónimo.
+
+## Decisión del propietario: OTP por correo en cada ingreso
+
+El segundo paso será un código de seis dígitos dirigido al correo confirmado de la identidad que el servidor acaba de autenticar. El destinatario no sale de un campo editable del cliente. La verificación de registro actual usa `type: signup`; ese desafío no aprueba un ingreso posterior. Supabase Auth no documenta el OTP de correo como un factor nativo que eleve esta sesión a `aal2`. Por ello el código de correo requiere una autorización de sesión propia, verificada por cada operación privilegiada. No debe fabricar ni modificar claims de Supabase.
+
+`supabase/patches/privileged-panel-email-otp.sql` prepara la emisión y consumo serializados del desafío para el servidor. Está fuera de las migraciones de despliegue. Expira en cinco minutos, admite cinco intentos acumulados y exige esperar 60 segundos antes de reenviar en la misma sesión. El servidor de envío deberá aplicar además un límite por usuario y por IP, incluso si se abre otra sesión. No se almacenan códigos en claro. Un nuevo inicio de sesión crea un identificador distinto y requiere su propio código.
+
+Falta conectar un canal de correo transaccional cuyo acceso desde el backend esté confirmado, implementar el envío y el desafío en las rutas privadas y aplicar la comprobación a todas las operaciones privilegiadas. Hasta entonces, la función de admisión AAL2 anterior queda como referencia de la auditoría y no habilita el flujo por correo.
