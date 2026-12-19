@@ -1409,3 +1409,103 @@ html[data-cc-theme=dark] #cy53layer.cy371-layer .cy462-loan-dialog .cy461-loan-s
   #cy53layer.cy371-layer .cy462-loan-dialog .cy466-loan-core .cy462-primary-actions {gap:7px}
   #cy53layer.cy371-layer .cy462-primary-actions > button {font-size:12px;padding-inline:8px}
 }
+
+#cy53layer.cy371-layer .cy467-currency {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:3px 7px;
+  border:1px solid var(--sp-line);
+  border-radius:8px;
+  background:var(--sp-surface);
+  color:var(--sp-text);
+  font:700 11px/1.15 system-ui,sans-serif;
+  white-space:nowrap;
+}
+#cy53layer.cy371-layer img.cy467-flag {
+  width:22px;
+  height:15px;
+  border-radius:3px;
+  object-fit:cover;
+  flex:none;
+}
+#cy53layer.cy371-layer .cy371-currency {
+  position:relative;
+}
+#cy53layer.cy371-layer .cy371-currency .cy467-flag {
+  position:absolute;
+  inset-inline-start:8px;
+  inset-block-end:11px;
+  pointer-events:none;
+}
+#cy53layer.cy371-layer .cy371-currency:has(.cy467-flag) select {padding-inline-start:36px}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy371-main {
+  background:
+    radial-gradient(ellipse 74% 21rem at 70% 0%,#6525c66b,transparent),
+    linear-gradient(180deg,#07102349,#071124 34rem),
+    var(--cc-panel-landscape) center top / max(100%,800px) auto no-repeat,#071124 !important;
+}
+html[data-cc-theme] #cy53layer.cy371-layer .cy466-portfolio-heading img {
+  width:clamp(84px,16vw,156px);
+  max-height:106px;
+  object-fit:contain;
+  filter:drop-shadow(0 5px 15px #050a1766);
+}
+#cy53layer.cy371-layer .cy466-loan-emblem img {
+  filter:drop-shadow(0 8px 15px #050a174d);
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy371-sidebar {
+  background:
+    linear-gradient(180deg,#0c1726 48%,#102044e6 82%,#0a1428),
+    var(--cc-panel-landscape) 46% bottom / auto 320px no-repeat !important;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy371-actions > button {
+  background:linear-gradient(155deg,var(--cobra-action),#172645) !important;
+  border-color:color-mix(in srgb,var(--cobra-action) 75%,#c3e2ff) !important;
+  color:#fff !important;
+  box-shadow:0 3px 10px #02061555;
+}
+#cy53layer.cy371-layer .cy371-actions > .purple {--cobra-action:#792fcb}
+#cy53layer.cy371-layer .cy371-actions > .blue {--cobra-action:#1263c1}
+#cy53layer.cy371-layer .cy371-actions > .green {--cobra-action:#15764e}
+#cy53layer.cy371-layer .cy371-actions > button {font-size:clamp(12px,1.3vw,16px)}
+#cy53layer.cy371-layer .cy371-actions > button svg {width:23px;height:23px;flex:none}
+#cy53layer.cy371-layer .cy462-loan-dialog summary {color:var(--sp-text);font-weight:650}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  #cy53layer.cy371-layer :is(.cy371-actions,.cy462-primary-actions) > button {
+    transition:filter .16s ease,box-shadow .16s ease;
+  }
+  #cy53layer.cy371-layer :is(.cy371-actions,.cy462-primary-actions) > button:hover {
+    filter:brightness(1.12);
+  }
+}
+
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy371-loan-heading {
+  background:
+    linear-gradient(100deg,#122847 42%,#11213de3),
+    url("/assets/logo-cobraya-v304.avif") right 12px center / 78px auto no-repeat,
+    #122847 !important;
+}
+html[data-cc-theme=dark] #cy53layer.cy371-layer .cy466-loan-emblem {
+  padding:10px 0;
+  border-radius:18px;
+  background:radial-gradient(ellipse at center,#a773241e,transparent 72%);
+}
+
+/* Keep the shared toolbar controls aligned with Cobra's dark surface. */
+html[data-cc-theme=dark] body #cy53layer.cy371-layer {
+  --ui-surface:#122440;
+  --ui-alt:#182b4a;
+  --ui-text:#eef5ff;
+  --ui-muted:#b3c4db;
+  --ui-line:#39537b;
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy371-header #cy371search {
+  background:transparent !important;
+  border-color:transparent !important;
+}
+html[data-cc-theme=dark] body #cy53layer.cy371-layer .cy371-tabs button.active {
+  background:#49317d !important;
+  border-color:#8f69ce !important;
+  color:#f7efff !important;
+}
