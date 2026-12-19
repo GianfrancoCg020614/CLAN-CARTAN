@@ -1221,3 +1221,20 @@ html[data-cc-theme] #cy53layer.cy371-layer .cy464-payment-form .cy371-detail-sum
   border-radius:14px;
 }
 #cy53layer.cy371-layer .cy464-payment-form .cy371-submit {min-height:44px;border-radius:12px}
+
+#cy53layer.cy371-layer .cy465-monthly section {
+  display:grid;
+  gap:5px;
+  padding:8px 0;
+  border-bottom:1px solid var(--sp-line);
+}
+#cy53layer.cy371-layer .cy465-monthly h4 {margin:0}
+#cy53layer.cy371-layer .cy465-monthly section > div {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;
+  gap:8px;
+  align-items:center;
+}
+@media(max-width:480px) {
+  #cy53layer.cy371-layer .cy465-monthly section > div {grid-template-columns:1fr auto}
+}

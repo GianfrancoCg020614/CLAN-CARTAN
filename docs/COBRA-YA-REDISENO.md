@@ -27,3 +27,11 @@ El portal se sirve como HTML, CSS y JavaScript en Cloudflare Pages. Cobra Ya reu
 11. Publicación. Validaciones aprobadas, despliegue autorizado y verificación en el dominio.
 
 Las pruebas de abonos y permisos se ejecutan únicamente con datos locales de prueba.
+
+## Reporte mensual y medición local
+
+La respuesta de `cy372_financials` agrega una serie de capital por mes de inicio y cobros por mes de abono, dentro del periodo seleccionado y por moneda. Usa los importes de capital vigentes y las fechas registradas. La información permite comparar flujos mensuales. Los saldos históricos de cierre requerirían una fuente contable histórica.
+
+La migración V465 conserva la firma, los permisos, el modo invocador y las reglas de alcance por propietario. No altera tablas ni movimientos. Se debe aplicar antes de activar la versión web para que aparezca la serie mensual.
+
+En PostgreSQL 16 local con datos de prueba, 30 ejecuciones del informe anterior tomaron 1.330 s y el informe con serie mensual tomó 1.402 s. La diferencia observada fue de unos 2,4 ms por consulta. Reportes sigue usando una solicitud por periodo. Esta medición es de base de datos local. El rendimiento del dominio público queda por medir después del despliegue.

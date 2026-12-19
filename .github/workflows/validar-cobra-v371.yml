@@ -2,9 +2,9 @@ name: COBRA YA V372 · datos, cobranza y concurrencia
 on:
   push:
     branches: [main]
-    paths: ['scripts/cobra-v371.js', 'scripts/cobra-v372-tools.js', 'scripts/test-v372-*.mjs', 'scripts/test-v372-browser.py', 'scripts/check-v372-database.sql', 'scripts/v372-test-rls.sql', 'supabase/migrations/*cobra_ya_v372_collections_reads.sql', 'scripts/v371-test-*.sql', 'scripts/check-v371-database.sql', 'scripts/test-v371-concurrency.py', 'scripts/test-v371-dni-navigation.py', 'scripts/v166-portal-roles.js', 'supabase/migrations/*cobra_ya_v371_premium.sql', '.github/workflows/validar-cobra-v371.yml']
+    paths: ['scripts/cobra-v371.js', 'scripts/cobra-v372-tools.js', 'scripts/test-v372-*.mjs', 'scripts/test-v372-browser.py', 'scripts/check-v372-database.sql', 'supabase/migrations/*cobra_monthly_reports_v465.sql', 'scripts/check-v465-monthly.sql', 'scripts/v372-test-rls.sql', 'supabase/migrations/*cobra_ya_v372_collections_reads.sql', 'scripts/v371-test-*.sql', 'scripts/check-v371-database.sql', 'scripts/test-v371-concurrency.py', 'scripts/test-v371-dni-navigation.py', 'scripts/v166-portal-roles.js', 'supabase/migrations/*cobra_ya_v371_premium.sql', '.github/workflows/validar-cobra-v371.yml']
   pull_request:
-    paths: ['scripts/cobra-v371.js', 'scripts/cobra-v372-tools.js', 'scripts/test-v372-*.mjs', 'scripts/test-v372-browser.py', 'scripts/check-v372-database.sql', 'scripts/v372-test-rls.sql', 'supabase/migrations/*cobra_ya_v372_collections_reads.sql', 'scripts/test-v371-dni-navigation.py', 'scripts/v166-portal-roles.js', '.github/workflows/validar-cobra-v371.yml', 'supabase/migrations/*cobra_ya_v371_premium.sql']
+    paths: ['scripts/cobra-v371.js', 'scripts/cobra-v372-tools.js', 'scripts/test-v372-*.mjs', 'scripts/test-v372-browser.py', 'scripts/check-v372-database.sql', 'supabase/migrations/*cobra_monthly_reports_v465.sql', 'scripts/check-v465-monthly.sql', 'scripts/v372-test-rls.sql', 'supabase/migrations/*cobra_ya_v372_collections_reads.sql', 'scripts/test-v371-dni-navigation.py', 'scripts/v166-portal-roles.js', '.github/workflows/validar-cobra-v371.yml', 'supabase/migrations/*cobra_ya_v371_premium.sql']
   workflow_dispatch:
 permissions:
   contents: read
@@ -61,6 +61,9 @@ jobs:
           docker cp supabase/migrations/*_cobra_correct_start_v416.sql "$V371_PG_CONTAINER":/tmp/v416.sql
           docker cp scripts/check-v416-correct-start.sql "$V371_PG_CONTAINER":/tmp/v416-tests.sql
           docker exec "$V371_PG_CONTAINER" psql -U postgres -d v371release -v ON_ERROR_STOP=1 -f /tmp/v416.sql -f /tmp/v416-tests.sql
+          docker cp supabase/migrations/*_cobra_monthly_reports_v465.sql "$V371_PG_CONTAINER":/tmp/v465.sql
+          docker cp scripts/check-v465-monthly.sql "$V371_PG_CONTAINER":/tmp/v465-tests.sql
+          docker exec "$V371_PG_CONTAINER" psql -U postgres -d v371release -v ON_ERROR_STOP=1 -f /tmp/v465.sql -f /tmp/v465-tests.sql
       - name: Probar interfaz, agenda, abonos, WhatsApp y PDF sin producción
         env:
           V371_PG_CONTAINER: ${{ job.services.postgres.id }}
