@@ -192,10 +192,12 @@ function roomCard(id){
  if(!u.id)return;
  const active=currentLease(id),person=active?tenancy(active.tenant_id):null;
  const history=leases.filter(l=>Number(l.unit_id)===Number(id));
- const details='<p>'+esc(prop(u.property_id).name)+' · '+esc(u.floor||'Sin piso registrado')+'</p>'+
-  '<p>Tarifa diaria '+money(u.daily_rate,u.currency)+' · Mensual '+money(u.monthly_rate,u.currency)+'</p>'+
-  (u.observations?'<p class="ma428-observations"><strong>Observaciones</strong><br>'+esc(u.observations)+'</p>':'')+
-  (person?'<p><strong>'+esc(person.full_name)+'</strong> · WhatsApp '+esc(person.whatsapp||'Sin número')+'</p>':'<p>Sin contrato activo.</p>');
+ const details='<div class="ma473-room-summary"><p><strong>'+esc(prop(u.property_id).name)+'</strong><small>'+esc(u.floor||'Sin piso registrado')+'</small></p>'+
+  '<p><strong>'+money(u.monthly_rate,u.currency)+'</strong><small>Tarifa mensual</small></p>'+
+  (person?'<p><strong>'+esc(person.full_name)+'</strong><small>'+esc(person.whatsapp||'Sin número')+'</small></p>':'<p><strong>Sin contrato activo</strong></p>')+'</div>';
+ const roomInfo='<details class="cc446-disclosure"><summary>Datos del cuarto</summary>'+
+  '<p>Tarifa diaria '+money(u.daily_rate,u.currency)+'</p>'+
+  (u.observations?'<p class="ma428-observations"><strong>Observaciones</strong><br>'+esc(u.observations)+'</p>':'')+'</details>';
  const rows=history.map(l=>'<article class="ma1612-line"><div><strong>'+esc(tenancy(l.tenant_id).full_name||'Inquilino')+'</strong><small>'+
   esc(l.start_on)+' → '+esc(l.end_on||l.next_due_on)+' · '+(l.state==='ACTIVE'?'Activo':'Finalizado')+'</small></div>'+
   '<div class="ma1612-actions">'+actionButton('room-history','Movimientos','data-lease="'+esc(l.id)+'"')+
@@ -206,7 +208,7 @@ function roomCard(id){
  dialog(ucode(u)+' · '+u.alias,'<div class="ma427-room">'+details+'<div class="ma1612-actions">'+(active?payment+notice:edit)+'</div>'+
   '<details class="cc446-disclosure"><summary>Más acciones</summary><div class="ma1612-actions">'+
   (active?edit+actionButton('occupants','Ocupantes','data-lease="'+esc(active.id)+'"')+actionButton('services','Luz y agua','data-lease="'+esc(active.id)+'"'):'')+
-  actionButton('unit-revisions','Historial de cambios','data-unit="'+u.id+'"')+'</div></details>'+
+  actionButton('unit-revisions','Historial de cambios','data-unit="'+u.id+'"')+'</div></details>'+roomInfo+
   '<details class="cc446-disclosure"><summary>Historial del cuarto ('+history.length+')</summary><div class="ma1612-list">'+
   (rows||'<p>Aún no hay contratos registrados.</p>')+'</div></details></div>');
 }

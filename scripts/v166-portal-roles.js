@@ -2941,7 +2941,11 @@ function externalControl(page,target=null){
    const modal=make('dialog','cc441-profile-dialog');
    modal.setAttribute('aria-label',paymentOnly?'Registrar pago':profile?'Modificar perfil':'Agregar perfil');
    const form=make('form','cc166-form cc431-editor');
-   form.append(make('h3','',modal.getAttribute('aria-label')));
+   const heading=make('h3','sp-profile-dialog-heading','');
+   const mark=window.CCStreamVisual?.serviceMark(row.service);
+   if(mark)heading.append(mark);
+   heading.append(document.createTextNode(modal.getAttribute('aria-label')));
+   form.append(heading);
    const slots=new Set(row.profiles.map((entry,index)=>entry.slot??index+1));
    let available=1;while(slots.has(available))available+=1;
    let fields,focus;
@@ -3098,7 +3102,6 @@ function externalControl(page,target=null){
    function openAccount(){
     item.open=true;
     item.dataset.spSelected='';
-    history.open=true;
    }
    summary.addEventListener('click',event=>{
     if(item.hasAttribute('data-sp-selected'))return;
@@ -3410,7 +3413,7 @@ function externalControl(page,target=null){
    if(otherGrid.childElementCount)detail.append(otherProfiles);
    if(!profiles.length)detail.append(make('p','cc166-note','Aún no hay perfiles registrados.'));
    if(usable&&access.active&&(free==null||free>0)){
-    const add=button(free==null?'Agregar perfil':(free===1?'1 cupo libre':free+' cupos libres')+' · Agregar perfil',
+    const add=button('Agregar perfil',
      ()=>profileDialog(row,add),'cc166-secondary');
     detail.append(add);
    }
