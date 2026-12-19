@@ -1904,3 +1904,74 @@ html[data-cc-theme] :is(#cc166-panel.sb389-mode.cc176-admin,#ma1611layer.ma388-l
   :is(#cc166-panel.sb389-mode,#ma1611layer.ma388-layer,#mc158layer.mc373-layer)
   :is(.cc166-top,.ma1611-head,.mc158head) button:hover:not(:disabled) {filter:brightness(1.12)}
 }
+
+/* Fichas: carry each business identity into its own window. */
+#mc158dialog {
+  --record-art:url("/assets/logo-cochera-v456.webp");
+  --record-accent:#53a8ee;
+}
+#ma1612dialog,#ma3dialog {
+  --record-art:url("/assets/logo-alquiler-v456.webp");
+  --record-accent:#4ac996;
+}
+html[data-cc-theme] :is(#mc158dialog,#ma1612dialog,#ma3dialog) > section {
+  max-height:calc(100dvh - 20px);
+  border:1px solid color-mix(in srgb,var(--record-accent) 35%,var(--sp-line));
+  border-radius:16px;
+}
+html[data-cc-theme] :is(#mc158dialog,#ma1612dialog,#ma3dialog) > section > header {
+  background:linear-gradient(120deg,color-mix(in srgb,var(--record-accent) 16%,var(--sp-surface)),var(--sp-bg)) !important;
+  border-bottom:1px solid var(--sp-line);
+  gap:9px;
+}
+:is(#mc158dialog,#ma1612dialog,#ma3dialog) > section > header::before {
+  content:"";
+  background:var(--record-art) center / contain no-repeat;
+  width:44px;
+  height:44px;
+  flex:none;
+}
+:is(#mc158dialog,#ma1612dialog,#ma3dialog) > section > header h3 {
+  flex:1;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+:is(#mc158dialog,#ma1612dialog,#ma3dialog) :is(details,summary) {border-radius:10px}
+:is(#mc158dialog,#ma1612dialog,#ma3dialog) summary {min-height:42px;align-content:center;cursor:pointer}
+:is(#mc158dialog,#ma1612dialog,#ma3dialog) details[open] > summary {color:var(--sp-accent)}
+#ma1612dialog .ma473-room-summary {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));
+  gap:8px;
+}
+#ma1612dialog .ma473-room-summary p {
+  margin:0;
+  align-content:center;
+  padding:10px;
+  border:1px solid var(--sp-line);
+  border-radius:10px;
+  background:var(--sp-surface);
+  overflow-wrap:anywhere;
+}
+#ma1612dialog .ma473-room-summary small {display:block;color:var(--sp-muted)}
+html[data-cc-theme] #cc166-content .cc441-profile-dialog {
+  background:var(--sp-bg);
+  border-color:var(--sp-line);
+  border-radius:16px;
+}
+html[data-cc-theme] #cc166-content .cc441-profile-dialog .cc431-editor > h3 {
+  background:linear-gradient(110deg,var(--sp-elevated),var(--sp-surface));
+  border:1px solid var(--sp-line);
+  border-radius:11px;
+  padding:10px 12px;
+}
+#cc166-content .sp-profile-dialog-heading {
+  display:flex;
+  align-items:center;
+  gap:9px;
+}
+#cc166-content .sp-profile-dialog-heading .sp-service-mark {
+  width:34px;
+  height:34px;
+  flex:none;
+}
