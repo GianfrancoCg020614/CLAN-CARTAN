@@ -1,0 +1,90 @@
+html[data-cc-private-panel] body {
+  color-scheme: dark;
+  background: #060a16;
+}
+html[data-cc-private-panel] body > :not(#cc-real-login,.cc-private-email) {
+  visibility: hidden;
+}
+html[data-cc-private-panel] body > .cc-private-email {
+  visibility: visible;
+}
+html[data-cc-private-panel]:not([data-cc-private-ready]) #cc-real-login {
+  visibility: hidden;
+}
+html[data-cc-private-panel] #cc-real-login {
+  align-items: safe center;
+  overflow: auto;
+  background:
+    radial-gradient(circle, #98b9ff2a 1px, transparent 1.5px) 0 0 / 24px 24px,
+    radial-gradient(ellipse at 18% 13%, #1b2861, #0a1025 50%, #050815 84%);
+}
+html[data-cc-private-panel] #cc-real-login .cc-authbox {
+  display: grid;
+  grid-template-columns: minmax(0,1.12fr) minmax(0,.9fr);
+  column-gap: clamp(1.5rem,5vw,3.5rem);
+  max-width: 860px !important;
+  max-height: none;
+  overflow: visible;
+  padding: clamp(1.25rem,5vw,3rem);
+  border: 1px solid #657ca85c;
+  border-radius: 26px;
+  background: linear-gradient(135deg,#172543,#0c1328 62%);
+  box-shadow: 0 24px 90px #050716b5;
+}
+html[data-cc-private-panel] .cc-authbox > :not(.cc-private-brand) {grid-column: 1;}
+html[data-cc-private-panel] .cc-authbox > small {
+  justify-self: start;
+  margin-block-end: .9rem;
+  border: 1px solid #668ac180;
+  border-radius: 999px;
+  padding: .22rem .65rem;
+}
+html[data-cc-private-panel] #cc-real-login h2 {font-size: clamp(1.6rem,4vw,2.45rem);}
+html[data-cc-private-panel] #cc-real-login p {color: #bac8e5;}
+html[data-cc-private-panel] #cc-real-login input {
+  border-radius: 11px;
+  border-color: #667caa;
+  background: #101b33;
+  color: #f3f7ff;
+}
+html[data-cc-private-panel] #cc-real-login #cc-real-button {
+  min-height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(105deg,#2055be,#5841bb) !important;
+  color: #fff !important;
+}
+html[data-cc-private-panel] #cc-real-login :focus-visible {outline: 2px solid #aacaff;outline-offset: 3px;}
+html[data-cc-private-panel] #cc-real-login :is(#cc-register-toggle,#cc86-forgot,#cc90-resend,#cc-register-help,#cc91-confirm,.cc394-social,.cc394-social-state,#cc223-auth-close,#cc-v81-fields) {
+  display: none !important;
+}
+.cc-private-brand {
+  grid-area: 1 / 2 / span 6;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  text-align: center;
+  border-inline-start: 1px solid #6076a247;
+  color: #c9d8ff;
+  padding-inline-start: clamp(1rem,5vw,3rem);
+}
+.cc-private-brand img {width: min(100%,174px);height: auto;}
+.cc-private-back {justify-self: start;color: #b8ccf8;font-size: .875rem;}
+html[data-cc-private-panel=superreseller] .cc-private-brand {color: #f2cf85;}
+html[data-cc-private-panel=superreseller] #cc-real-login .cc-authbox > small {
+  color: #fde0a0 !important;
+  border-color: #c19a5b;
+}
+@media (max-width: 650px) {
+  html[data-cc-private-panel] #cc-real-login .cc-authbox {grid-template-columns: minmax(0,1fr);}
+  .cc-private-brand {
+    grid-area: auto;
+    justify-items: start;
+    padding: 0;
+    border: 0;
+    margin-block-end: .85rem;
+  }
+  .cc-private-brand img {width: 68px;}
+  .cc-private-brand strong {display: none;}
+}

@@ -1,3 +1,4 @@
+import { hasRequiredPrivilegedVerification } from "../_shared/privileged-request.mjs";
 // Entregas comerciales autorizadas. Sin extracción de OTP, TOTP, login o recuperación.
 const ORIGINS = new Set(['https://www.clancartan.com', 'https://clancartan.com', 'https://clan-cartan.pages.dev']);
 const allowedOrigin = origin => ORIGINS.has(origin) || /^https:\/\/[a-f0-9]{8}\.clan-cartan\.pages\.dev$/.test(origin || '');
@@ -159,6 +160,9 @@ export function createHandler({env, fetcher = fetch, clock = () => Date.now(), p
         return json({status:failed?'ERROR':jobs.length?'SUCCESS':'WAITING_FOR_MAILBOX',examined,detected,failed,credited});
       }
       const account = await user(request);
+      if (!await hasRequiredPrivilegedVerification(root, key, `Bearer ${account.jwt}`, fetcher)) {
+        return json({ error: "VERIFICATION_REQUIRED" }, 403);
+      }
       if(paymentMode&&body.action==='binance_quote'){
         if(!binance)return json({error:'BINANCE_UNAVAILABLE'},503);
         try{return json(await binance.quote(account,body));}catch(e){return json({error:['INVALID_QUOTE','BINANCE_UNAVAILABLE','MARKET_UNAVAILABLE','QUOTE_EXPIRED'].includes(e.message)?e.message:'QUOTE_NOT_CREATED'},409);}

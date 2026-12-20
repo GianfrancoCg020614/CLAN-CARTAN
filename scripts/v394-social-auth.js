@@ -1,5 +1,6 @@
 /* Provider availability comes from Supabase, never from a simulated client role. */
 (function(){'use strict';
+if(document.documentElement.dataset.ccPrivatePanel)return;
 const root='https://pqalxtrcyrpmwqdlibqd.supabase.co',key='sb_publishable_nsp19gAqsdRak3JqWpusUg_Qd6mQr0n';
 const gate=document.getElementById('cc-real-login'),form=document.getElementById('cc-real-form'),message=document.getElementById('cc-real-status');if(!gate||!form||!message)return;
 const storageKey='cc394-oauth-pkce',enabled={google:false,apple:false};let busy=false;

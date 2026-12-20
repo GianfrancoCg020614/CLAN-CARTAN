@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { hasRequiredPrivilegedVerification } from "../_shared/privileged-request.mjs";
 const base=Deno.env.get("SUPABASE_URL")||"";
 const anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
 const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
@@ -17,6 +18,7 @@ Deno.serve(async(req:Request)=>{
  if(!userResp?.ok)return respond({status:"unauthorized"},401,origin);
  const user=await userResp.json().catch(()=>null);
  if(!user?.id)return respond({status:"unauthorized"},401,origin);
+ if(!await hasRequiredPrivilegedVerification(base,anon,auth))return respond({status:"verification_required"},403,origin);
  const body=await req.json().catch(()=>({}));
  const dni=String(body.dni||"");
  if(!/^\d{8}$/.test(dni))return respond({status:"invalid_dni"},400,origin);

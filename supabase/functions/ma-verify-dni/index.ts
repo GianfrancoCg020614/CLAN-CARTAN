@@ -1,6 +1,7 @@
 // MI ALQUILER V161.4 · Consulta DNI por backend con sesión CLAN CARTAN.
 // Solo devuelve nombres: NO modifica teléfonos ni crea tenants; permite alta manual.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { hasRequiredPrivilegedVerification } from "../_shared/privileged-request.mjs";
 const base = Deno.env.get('SUPABASE_URL') || '';
 const anon = Deno.env.get('SUPABASE_ANON_KEY') || '';
 const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -24,6 +25,7 @@ Deno.serve(async req=>{
  const userResp=await fetch(base+'/auth/v1/user',{headers:{apikey:anon,Authorization:bearer}}).catch(()=>null);
  const user=userResp?.ok?await userResp.json().catch(()=>null):null;
  if(!user?.id)return answer({status:'unauthorized'},401,origin);
+ if(!await hasRequiredPrivilegedVerification(base,anon,bearer))return answer({status:"verification_required"},403,origin);
  const reqbody=await req.json().catch(()=>({}));
  const dni=clean(reqbody?.dni);
  if(!/^\d{8}$/.test(dni))return answer({status:'invalid_dni'},400,origin);
