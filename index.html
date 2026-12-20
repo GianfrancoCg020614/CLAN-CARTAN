@@ -3,6 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+(() => {
+ const route = /^\/auth\/(admin|superreseller)-login\/?$/.exec(location.pathname);
+ if(!route)return;
+ document.documentElement.dataset.ccPrivatePanel=route[1];
+ const base=document.createElement('base');base.href='/';document.head.append(base);
+ const robots=document.createElement('meta');robots.name='robots';robots.content='noindex, nofollow';document.head.append(robots);
+ for(const href of ['/styles/privileged-login.css','/styles/privileged-email-step.css']){
+  const css=document.createElement('link');css.rel='stylesheet';css.href=href;document.head.append(css);
+ }
+})();
+</script>
 <title>CLAN CARTAN E.I.R.L. | Portal de servicios</title>
 <meta name="author" content="CLAN CARTAN EIRL.">
 <meta name="contact" content="clancartan@gmail.com">
@@ -4790,6 +4802,21 @@ document.getElementById('cc106verify').addEventListener('click',async function()
  finally{this.disabled=false;}
 });
 const gate=document.getElementById('cc-real-login');
+let privatePanel=document.documentElement.dataset.ccPrivatePanel||null;
+let privateLogin=null;
+if(privatePanel){
+ document.addEventListener('DOMContentLoaded',async()=>{
+  try{
+   privateLogin=await import('/scripts/privileged-login.mjs');
+   privateLogin.presentPrivilegedLogin(gate,privatePanel);
+  }catch{
+   gate.style.display='flex';
+   document.documentElement.dataset.ccPrivateReady='';
+   document.getElementById('cc-real-button').disabled=true;
+   document.getElementById('cc-real-status').textContent='No se pudo cargar el acceso privado. Recarga la página.';
+  }
+ },{once:true});
+}
 const form=document.getElementById('cc-real-form');
 const status=document.getElementById('cc-real-status');
 const btn=document.getElementById('cc-real-button');
@@ -4813,11 +4840,16 @@ async function api(path,opts={},jwt=null){
  catch(e){throw Error(e?.name==='AbortError'?'Supabase no respondió en 20 segundos. Vuelve a intentar.':'No se pudo conectar con Supabase. Revisa tu conexión.');}
  finally{clearTimeout(timer);}
  const raw=await resp.text();let data={};try{data=JSON.parse(raw)}catch{}
- if(!resp.ok){const error=Error(data.error_code==='captcha_failed'?'No se pudo validar la verificación de seguridad. Complétala de nuevo y vuelve a intentar.':data.msg||data.error_description||data.message||'Error de autenticación ('+resp.status+')');error.code=data.error_code||data.code;throw error;}
+ if(!resp.ok){const error=Error(data.error_code==='captcha_failed'?'No se pudo validar la verificación de seguridad. Complétala de nuevo y vuelve a intentar.':data.msg||data.error_description||data.message||'Error de autenticación ('+resp.status+')');error.code=data.error_code||data.code;error.details=data.details;throw error;}
  return data;
 }
 // V192 · Sesión persistente para navegador propio. No se guardan contraseñas.
 const CC_SESSION_KEY='cc_v192_refresh_token';
+function ccRequiredPrivilegedPanel(error){
+ return error?.code==='PT403'&&error?.message==='CC_PRIVILEGED_OTP_REQUIRED'&&['admin','superreseller'].includes(error.details)
+  ?error.details:null;
+}
+
 let ccAuthGeneration=0,ccRestorePending=null,ccNextRefreshAt=0;
 function ccReadToken(){try{return localStorage.getItem(CC_SESSION_KEY)||null}catch(_){return null}}
 function ccSaveToken(value){if(!value)return;try{localStorage.setItem(CC_SESSION_KEY,value)}catch(_){}}
@@ -4846,14 +4878,14 @@ async function ccInstallSession(auth,expectedGeneration){
  if(expectedGeneration!==ccAuthGeneration)return false;
  let admins=[];
  try{admins=await api('/rest/v1/cc_admins?select=user_id&user_id=eq.'+encodeURIComponent(me.id),{},jwt)}
- catch(error){console.warn('Sin respuesta de permisos ADMIN:',error?.message||error)}
+ catch(error){if(ccRequiredPrivilegedPanel(error))throw error;console.warn('Sin respuesta de permisos ADMIN:',error?.message||error)}
  if(expectedGeneration!==ccAuthGeneration)return false;
  const isAdmin=Array.isArray(admins)&&admins.some(x=>x.user_id===me.id);
  let authorized=false,commercialRole=null;
  if(!isAdmin){
   let memberships=[];
   try{memberships=await api('/rest/v1/cc_memberships?select=status,role,cc_businesses(code)&user_id=eq.'+encodeURIComponent(me.id),{},jwt)}
-  catch(error){console.warn('No se pudo consultar membresías:',error?.message||error)}
+  catch(error){if(ccRequiredPrivilegedPanel(error))throw error;console.warn('No se pudo consultar membresías:',error?.message||error)}
   if(expectedGeneration!==ccAuthGeneration)return false;
   const active=Array.isArray(memberships)?memberships.filter(m=>m.status==='ACTIVE'):[];
   authorized=active.some(m=>m.cc_businesses?.code==='COBRA_YA'&&m.role==='RESELLER');
@@ -4878,6 +4910,7 @@ async function ccInstallSession(auth,expectedGeneration){
  return true;
 }
 async function ccRestoreSession(){
+ if(privatePanel)return false;
  if(window.CC_V53_SESSION)return true;
  if(ccRestorePending)return ccRestorePending;
  if(!ccReadToken())return false;
@@ -4890,6 +4923,10 @@ async function ccRestoreSession(){
    return await ccInstallSession(auth,gen);
   }catch(error){
    if(gen!==ccAuthGeneration)return false;
+   const requiredPanel=ccRequiredPrivilegedPanel(error);
+   if(requiredPanel){
+    ccEraseToken();location.replace('/auth/'+requiredPanel+'-login');return false;
+   }
    if(ccSessionRevoked(error)){
     ccEraseToken();status.textContent='Esta sesión terminó en el servidor. Inicia sesión nuevamente.';
    }else{
@@ -4930,7 +4967,7 @@ async function refreshSupabaseSession(force=false){
  try{await refreshPending}finally{refreshPending=null}
 }
 window.ccV192RestoreSession=ccRestoreSession;
-window.cc394InstallOAuthSession=auth=>ccInstallSession(auth,++ccAuthGeneration);
+window.cc394InstallOAuthSession=auth=>privatePanel?false:ccInstallSession(auth,++ccAuthGeneration);
 window.ccV192Logout=async function(){
  const old=sessionToken||window.CC_V53_SESSION?.jwt;
  ccAuthGeneration++;ccEraseToken();refreshToken=null;sessionToken=null;verified=false;
@@ -4964,16 +5001,43 @@ async function signIn(event){
  event.preventDefault();
  const gen=++ccAuthGeneration;
  btn.disabled=true;status.dataset.kind='loading';status.textContent='Verificando sesión y autorización…';
+ let auth=null,waitingForCode=false;
  try{
+  if(privatePanel&&!privateLogin)throw Error('No se pudo cargar el acceso privado. Recarga la página.');
   const email=document.getElementById('cc-real-email').value.trim();
   const password=document.getElementById('cc-real-pass').value;
-  const auth=await api('/auth/v1/token?grant_type=password',{
+  auth=await api('/auth/v1/token?grant_type=password',{
    method:'POST',body:JSON.stringify({email,password,gotrue_meta_security:{captcha_token:window.cc123CaptchaToken?.()}})
   });
+  document.getElementById('cc-real-pass').value='';
   if(gen!==ccAuthGeneration)return;
-  await ccInstallSession(auth,gen);
+  if(privatePanel){
+   const cancel=()=>{
+    void api('/auth/v1/logout?scope=local',{method:'POST'},auth.access_token).catch(()=>{});
+    if(gen===ccAuthGeneration){btn.disabled=false;status.textContent='Verificación cancelada. Vuelve a iniciar sesión.';}
+   };
+   await privateLogin.beginPrivilegedLogin({
+    panel:privatePanel,auth,root,key,onCancel:cancel,
+    onVerified:async()=>{
+     if(!await ccInstallSession(auth,gen))throw Error('La sesión cambió. Vuelve a ingresar.');
+     privatePanel=null;
+     delete document.documentElement.dataset.ccPrivatePanel;
+     history.replaceState(null,'','/');
+     window.cc166OpenPanel?.();
+    },
+   });
+   waitingForCode=true;
+   status.textContent='';
+  }else await ccInstallSession(auth,gen);
  }catch(error){
   if(gen!==ccAuthGeneration)return;
+  const requiredPanel=ccRequiredPrivilegedPanel(error);
+  if((privatePanel||requiredPanel)&&auth?.access_token){
+   await api('/auth/v1/logout?scope=local',{method:'POST'},auth.access_token).catch(()=>{});
+  }
+  if(requiredPanel&&!privatePanel){
+   location.assign('/auth/'+requiredPanel+'-login');return;
+  }
   status.dataset.kind='error';
   const err=String(error?.message||'Error de ingreso');
   const pending=/email not confirmed|email_not_confirmed/i.test(err);
@@ -4988,7 +5052,7 @@ async function signIn(event){
  }finally{
   document.getElementById('cc-real-pass').value='';
   window.cc123ResetCaptcha?.('auth');
-  if(gen===ccAuthGeneration)btn.disabled=false;
+  if(gen===ccAuthGeneration&&!waitingForCode)btn.disabled=false;
  }
 }
 // Restaurar automáticamente en cada carga, sin reutilizar la contraseña.

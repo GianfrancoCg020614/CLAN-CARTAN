@@ -1,6 +1,7 @@
 // MI COCHERA V158 · DNI oficial con autorización registrada, cupo y corrección en cartera.
 // No acepta autorización autoafirmada desde el navegador; protege teléfonos existentes.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { hasRequiredPrivilegedVerification } from "../_shared/privileged-request.mjs";
 const base=Deno.env.get("SUPABASE_URL")||"";
 const key=Deno.env.get("SUPABASE_ANON_KEY")||"";
 const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
@@ -19,6 +20,7 @@ Deno.serve(async req=>{
  if(!userRes?.ok)return response({status:"unauthorized"},401,origin);
  const user=await userRes.json().catch(()=>null);
  if(!user?.id)return response({status:"unauthorized"},401,origin);
+ if(!await hasRequiredPrivilegedVerification(base,key,bearer))return response({status:"verification_required"},403,origin);
  const payload=await req.json().catch(()=>({}));
  const dni=String(payload?.dni||"");
  if(!/^\d{8}$/.test(dni))return response({status:"invalid_dni"},400,origin);

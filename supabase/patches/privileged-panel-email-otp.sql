@@ -14,6 +14,20 @@ create table cc_internal.privileged_email_challenges (
 alter table cc_internal.privileged_email_challenges enable row level security;
 revoke all on cc_internal.privileged_email_challenges from public, anon, authenticated;
 
+-- Audit events can outlive the Auth session. The event records the outcome of
+-- code verification, never delivery, the code, an email address or an IP.
+create table cc_internal.privileged_email_audit (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ session_id uuid not null,
+ panel text not null check (panel in ('admin','superreseller')),
+ occurred_at timestamptz not null default statement_timestamp(),
+ verified boolean not null
+);
+create index privileged_email_audit_occurred_idx on cc_internal.privileged_email_audit(occurred_at);
+alter table cc_internal.privileged_email_audit enable row level security;
+revoke all on cc_internal.privileged_email_audit from public,anon,authenticated,service_role;
+grant insert on cc_internal.privileged_email_audit to service_role;
+
 -- Per-user limits also apply when someone opens multiple password sessions.
 create table cc_internal.privileged_email_budget (
  user_id uuid primary key references auth.users(id) on delete cascade,
@@ -50,7 +64,10 @@ create function cc_internal.issue_privileged_email_challenge(
  p_user uuid,p_session uuid,p_panel text,p_challenge uuid,p_digest bytea
 ) returns boolean language plpgsql security definer set search_path='' as $$
 begin
- if not exists(select 1 from auth.sessions s where s.id=p_session and s.user_id=p_user)
+ if not exists(
+  select 1 from auth.sessions s where s.id=p_session and s.user_id=p_user
+   and (s.not_after is null or s.not_after>statement_timestamp())
+ )
  then return false;end if;
  -- Enforce the same lock order for issuance and verification.
  perform pg_advisory_xact_lock(hashtextextended('cc.privileged_email:'||p_user::text,0));
@@ -91,6 +108,10 @@ begin
   and c.challenge_id=p_challenge and c.verified_at is null and c.attempts<5
   and c.expires_at>statement_timestamp()
  returning verified_at is not null into accepted;
+ if found then
+  insert into cc_internal.privileged_email_audit(user_id,session_id,panel,verified)
+  values(p_user,p_session,p_panel,accepted);
+ end if;
  return coalesce(accepted,false);
 end
 $$;
@@ -143,6 +164,7 @@ begin
   join auth.sessions s on s.id=c.session_id and s.user_id=c.user_id
   where s.id=session_claim::uuid and c.user_id=actor
    and c.panel=p_panel and c.verified_at is not null
+   and (s.not_after is null or s.not_after>statement_timestamp())
  );
 end
 $$;

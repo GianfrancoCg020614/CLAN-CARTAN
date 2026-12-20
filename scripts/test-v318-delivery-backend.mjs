@@ -7,6 +7,7 @@ function mock(options={}){
  const respond=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json'}});
  const fetcher=async(url,init={})=>{const u=new URL(url),body=typeof init.body==='string'?JSON.parse(init.body):init.body;calls.push({url,init,body});
  if(u.pathname==='/auth/v1/user')return init.headers.Authorization==='Bearer INVALID'?respond({},401):respond({id:init.headers.Authorization==='Bearer SELLER-JWT'?'seller-fixture':'buyer-fixture'});
+ if(u.pathname==='/rest/v1/rpc/cc_privileged_request_allowed')return respond(!options.requiresVerification);
  if(u.pathname==='/rest/v1/rpc/cc_stream_delivery_manage')return init.headers.Authorization==='Bearer SELLER-JWT'?respond({accounts:[],mailboxes:[]}):respond({},403);
  if(u.pathname==='/rest/v1/rpc/cc_stream_mail_capabilities')return respond({can_connect:init.headers.Authorization==='Bearer SELLER-JWT',mailboxes:[]});
  if(u.pathname==='/rest/v1/rpc/cc_stream_delivery_lookup')return respond(options.result||{status:'AUTOMATIC_PENDING',request_id:'req-fixture'});
@@ -56,3 +57,11 @@ test('Solo buzón dedicado, no redirecciones arbitrarias ni proveedor inyectado'
 test('Desconectar elimina la autorización local y solicita revocación Google',async()=>{const m=mock();const r=await m.handler(request({action:'oauth_disconnect',connection_id:context.connection_id},'SELLER-JWT'));assert.deepEqual(await r.json(),{disconnected:true});assert.ok(m.calls.some(x=>x.url==='https://oauth2.googleapis.com/revoke'));assert.ok(m.calls.some(x=>x.body?.p_action==='mail_disconnect'));});
 
 test('No admite mensajes sin prueba de remitente autenticado',()=>{for(const authentication of ['', 'dkim=fail dmarc=pass header.from=fixture.invalid', 'dkim=pass dmarc=pass header.from=other.invalid'])assert.equal(parseCommercialMessage(commercial({authentication}),context,now),null);});
+
+test('Correo comercial exige OTP del usuario privilegiado antes de las operaciones',async()=>{
+ const m=mock({requiresVerification:true});
+ const result=await m.handler(request({action:'oauth_disconnect',connection_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'},'SELLER-JWT'));
+ assert.equal(result.status,403);
+ assert.deepEqual(await result.json(),{error:'VERIFICATION_REQUIRED'});
+ assert.deepEqual(m.calls.map(({url})=>new URL(url).pathname),['/auth/v1/user','/rest/v1/rpc/cc_privileged_request_allowed']);
+});

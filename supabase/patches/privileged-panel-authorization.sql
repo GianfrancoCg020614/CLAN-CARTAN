@@ -1,38 +1,28 @@
--- Review and test in an isolated database before creating a release migration.
--- Admission only. Each privileged RPC, policy and Edge Function also needs MFA enforcement.
-create or replace function public.cc_privileged_panel_eligible(p_panel text)
-returns boolean language plpgsql stable security invoker set search_path = ''
+-- Validate together with the OTP service and existing authorization in staging.
+-- Supplier tools already treat an enabled grant as privileged, even when the
+-- plan for other Stream Bull's features expires. Keep those entitlement checks
+-- in the existing operations and require OTP for the enabled identity itself.
+create or replace function cc_internal.privileged_panel_for_actor()
+returns text language sql stable security definer set search_path = ''
 as $function$
-declare
- actor uuid := (select auth.uid());
- role_is_admin boolean;
-begin
- if actor is null then
-  return false;
- end if;
+ select case
+  when exists (select 1 from public.cc_admins where user_id=(select auth.uid())) then 'admin'
+  when exists (
+   select 1 from public.cc_portal_super_resellers where user_id=(select auth.uid()) and enabled
+  ) then 'superreseller'
+  else null
+ end
+$function$;
 
- select exists(select 1 from public.cc_admins a where a.user_id=actor)
- into role_is_admin;
+revoke all on function cc_internal.privileged_panel_for_actor() from public,anon,authenticated;
+grant usage on schema cc_internal to authenticated;
+grant execute on function cc_internal.privileged_panel_for_actor() to authenticated;
 
- if p_panel='admin' then return role_is_admin; end if;
- if p_panel is distinct from 'superreseller' or role_is_admin then return false; end if;
-
- return exists(select 1 from public.cc_portal_super_resellers sr where sr.user_id=actor and sr.enabled)
-  and exists(
-   select 1 from public.cc_memberships m
-   join public.cc_businesses b on b.id=m.business_id
-   join public.cc_subscriptions s on s.membership_id=m.id
-   where m.user_id=actor and m.status='ACTIVE' and m.role='SUPER_RESELLER'
-    and b.code='STREAM_BULLS' and s.status='ACTIVE' and s.start_at<=now() and s.end_at>now()
-  )
-  and exists(
-   select 1
-   from jsonb_array_elements(public.cc_portal_my_business_access_v316()->'business_access') as entry(value)
-   where value->>'service'='STREAM_BULLS' and value->>'status'='ACTIVE'
-    and ((value->>'active_until')::timestamptz>now()
-     or (value->>'funding'='COURTESY' and value->>'active_until' is null))
-  );
-end;
+-- Admission to the email challenge grants no business privileges.
+create or replace function public.cc_privileged_panel_eligible(p_panel text)
+returns boolean language sql stable security invoker set search_path = ''
+as $function$
+ select coalesce(cc_internal.privileged_panel_for_actor()=p_panel,false)
 $function$;
 
 revoke all on function public.cc_privileged_panel_eligible(text) from public,anon,authenticated;

@@ -1,3 +1,4 @@
+import { hasRequiredPrivilegedVerification } from "../_shared/privileged-request.mjs";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { callMerchant, exactDecimal } from "../_shared/binance-merchant-client.mjs";
 
@@ -39,6 +40,8 @@ Deno.serve(async req => {
     const token=bearer.slice(7);
     const {data:{user},error:authError}=await auth.auth.getUser(token);
     if(authError||!user) return reply({error:"Sesión inválida"},401,requestOrigin);
+    if(!await hasRequiredPrivilegedVerification(url,publishable,bearer))
+      return reply({error:"Verifica tu ingreso para continuar"},403,requestOrigin);
 
     if(Number(req.headers.get("content-length")||0)>4096) return reply({error:"Solicitud excesiva"},413,requestOrigin);
     const body=await req.json();

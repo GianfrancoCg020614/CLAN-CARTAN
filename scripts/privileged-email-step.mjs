@@ -22,9 +22,11 @@ export function openPrivilegedEmailStep({ resendAfterSeconds, verify, resend, on
   const field = form.querySelector('input');
   const submit = form.querySelector('button');
   const resendButton = dialog.querySelector('.cc-private-email-resend');
+  const closeButton = dialog.querySelector('.cc-private-email-close');
   const status = dialog.querySelector('[role=status]');
   let blockedUntil = 0;
   let busy = false;
+  let installing = false;
   const cancel = new AbortController();
 
   function setWait(seconds) {
@@ -68,8 +70,15 @@ export function openPrivilegedEmailStep({ resendAfterSeconds, verify, resend, on
         status.textContent = 'El código no es válido o ya venció.';
         return;
       }
-      await onVerified(result);
-      if (dialog.open) dialog.close();
+      installing = true;
+      closeButton.disabled = true;
+      try {
+        await onVerified(result);
+        if (dialog.open) dialog.close();
+      } finally {
+        installing = false;
+        closeButton.disabled = false;
+      }
     });
   });
   resendButton.addEventListener('click', () => {
@@ -87,7 +96,10 @@ export function openPrivilegedEmailStep({ resendAfterSeconds, verify, resend, on
       }
     });
   });
-  dialog.querySelector('.cc-private-email-close').addEventListener('click', () => dialog.close());
+  closeButton.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', event => {
+    if (installing) event.preventDefault();
+  });
   dialog.addEventListener('close', () => {
     clearInterval(clock);
     cancel.abort();
