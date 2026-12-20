@@ -121,6 +121,15 @@ do $$ begin
   raise exception 'OTP audit did not record both attempts';
  end if;
 end $$;
+update auth.sessions set not_after=now()-interval '1 second'
+where id=current_setting('test.session')::uuid;
+set role authenticated;
+do $$ begin
+ if cc_privileged_request_allowed() or exists(select 1 from storage.objects) then
+  raise exception 'expired Auth session retained verification';
+ end if;
+end $$;
+reset role;
 delete from auth.sessions where id=current_setting('test.session')::uuid;
 set role authenticated;
 do $$ begin
