@@ -48,7 +48,7 @@ $$;
 -- can be replaced, but failures carry forward across resends.
 create function cc_internal.issue_privileged_email_challenge(
  p_user uuid,p_session uuid,p_panel text,p_challenge uuid,p_digest bytea
-) returns boolean language plpgsql security invoker set search_path='' as $$
+) returns boolean language plpgsql security definer set search_path='' as $$
 begin
  if not exists(select 1 from auth.sessions s where s.id=p_session and s.user_id=p_user)
  then return false;end if;
@@ -97,6 +97,7 @@ $$;
 
 revoke all on function cc_internal.issue_privileged_email_challenge(uuid,uuid,text,uuid,bytea),
  cc_internal.verify_privileged_email_challenge(uuid,uuid,text,uuid,bytea) from public,anon,authenticated;
+grant usage on schema cc_internal to service_role;
 grant select,insert,update on cc_internal.privileged_email_challenges to service_role;
 grant execute on function cc_internal.issue_privileged_email_challenge(uuid,uuid,text,uuid,bytea),
  cc_internal.verify_privileged_email_challenge(uuid,uuid,text,uuid,bytea) to service_role;
@@ -104,3 +105,49 @@ grant execute on function cc_internal.issue_privileged_email_challenge(uuid,uuid
 revoke all on function cc_internal.reserve_privileged_email_budget(uuid,boolean) from public,anon,authenticated;
 grant select,insert,update on cc_internal.privileged_email_budget to service_role;
 grant execute on function cc_internal.reserve_privileged_email_budget(uuid,boolean) to service_role;
+
+-- PostgREST entry point for the Edge Function. The caller must authenticate the
+-- password-session token and check the role before invoking this service RPC.
+create function public.cc_privileged_email_service(
+ p_action text,p_user uuid,p_session uuid,p_panel text,p_challenge uuid,p_digest text
+) returns boolean language plpgsql security invoker set search_path='' as $$
+begin
+ if p_digest is null or p_digest !~ '^[0-9a-f]{64}$' then return false;end if;
+ if p_action='issue' then
+  return cc_internal.issue_privileged_email_challenge(p_user,p_session,p_panel,p_challenge,decode(p_digest,'hex'));
+ end if;
+ if p_action='verify' then
+  return cc_internal.verify_privileged_email_challenge(p_user,p_session,p_panel,p_challenge,decode(p_digest,'hex'));
+ end if;
+ return false;
+end
+$$;
+revoke all on function public.cc_privileged_email_service(text,uuid,uuid,text,uuid,text) from public,anon,authenticated;
+grant execute on function public.cc_privileged_email_service(text,uuid,uuid,text,uuid,text) to service_role;
+
+-- For privileged database operations. Resolve the actor from the caller's JWT,
+-- then recheck the current role and the approval tied to that Auth session.
+create function cc_internal.privileged_email_session_verified(p_panel text)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare
+ actor uuid := (select auth.uid());
+ session_claim text := (select auth.jwt()->>'session_id');
+begin
+ if actor is null or session_claim is null
+  or session_claim !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+  or not public.cc_privileged_panel_eligible(p_panel)
+ then return false;end if;
+
+ return exists (
+  select 1 from cc_internal.privileged_email_challenges c
+  join auth.sessions s on s.id=c.session_id and s.user_id=c.user_id
+  where s.id=session_claim::uuid and c.user_id=actor
+   and c.panel=p_panel and c.verified_at is not null
+ );
+end
+$$;
+revoke all on function cc_internal.privileged_email_session_verified(text) from public,anon,authenticated;
+-- Needed when installed as a guard in a policy evaluated for authenticated users.
+-- cc_internal must remain outside PostgREST's exposed schemas.
+grant usage on schema cc_internal to authenticated;
+grant execute on function cc_internal.privileged_email_session_verified(text) to authenticated;

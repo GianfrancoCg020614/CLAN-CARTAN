@@ -1,13 +1,13 @@
 -- Review and test in an isolated database before creating a release migration.
 -- Admission only. Each privileged RPC, policy and Edge Function also needs MFA enforcement.
-create or replace function public.cc_privileged_panel_allowed(p_panel text)
+create or replace function public.cc_privileged_panel_eligible(p_panel text)
 returns boolean language plpgsql stable security invoker set search_path = ''
 as $function$
 declare
  actor uuid := (select auth.uid());
  role_is_admin boolean;
 begin
- if actor is null or (select auth.jwt()->>'aal') is distinct from 'aal2' then
+ if actor is null then
   return false;
  end if;
 
@@ -35,5 +35,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.cc_privileged_panel_allowed(text) from public, anon, authenticated;
-grant execute on function public.cc_privileged_panel_allowed(text) to authenticated;
+revoke all on function public.cc_privileged_panel_eligible(text) from public,anon,authenticated;
+grant execute on function public.cc_privileged_panel_eligible(text) to authenticated;
