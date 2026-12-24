@@ -15,7 +15,16 @@ export function streamFormsFixture(){let html=businessRolesFixture('STREAM_BULLS
  __mode='defer';send(form);send(form);await wait(10);checks.pendingSingle=__actions.length===2&&form.querySelector('[type=submit]').disabled&&form.getAttribute('aria-busy')==='true';q('#sb317dialog header button').click();addAccount().click();await wait(20);const fresh=q('#sb317dialog form');fresh.elements.code.value='Nuevo borrador';__resolveWrite();await wait(70);checks.oldResultKeepsNew=q('#sb317dialog form')===fresh&&fresh.elements.code.value==='Nuevo borrador';q('#sb317dialog header button').click();
  all('#sb195-attention button').find(b=>b.textContent.includes('AGREGAR CLIENTE')).click();await wait(20);form=q('#sb317dialog form');form.elements.name.value='Cliente nuevo';form.elements.duration.value='30';send(form);await wait(30);checks.cancelConfirmationKeepsForm=q('#sb317dialog form')===form&&__actions.length===2;q('#sb317dialog header button').click();
  q('#sb195-attention details.sb195-fold').open=true;all('#sb195-attention button').find(b=>b.textContent==='Registrar pago realmente recibido').click();await wait(20);form=q('#sb317dialog form');form.elements.amount.value='5';form.elements.reference.value='REF-FICTICIA';__mode='reject';send(form);await wait(30);checks.paymentFailureStays=q('#sb317dialog form')===form&&q('#sb317dialog .sb195-error').textContent.includes('Fallo simulado')&&__actions.at(-1).p==='rpc/sb_oper_record_payment';q('#sb317dialog header button').click();
- addAccount().click();await wait(20);go('Mi perfil');await wait(40);checks.navigationCloses=!q('#sb317dialog');await openModule();addAccount().click();await wait(20);CC_V53_SESSION.jwt='ROTATED-FIXTURE';document.dispatchEvent(new Event('cc192-session-refreshed'));await wait(70);checks.sessionCloses=!q('#sb317dialog');
+ addAccount().click();await wait(20);go('Mi perfil');await wait(40);checks.navigationCloses=!q('#sb317dialog');await openModule();addAccount().click();await wait(20);
+ const draft=q('#sb317dialog form');
+ draft.elements.code.value='Cuenta en edición';
+ CC_V53_SESSION.jwt='ROTATED-FIXTURE';
+ document.dispatchEvent(new Event('cc192-session-refreshed'));await wait(70);
+ checks.renewalKeepsDraft=q('#sb317dialog form')===draft&&draft.elements.code.value==='Cuenta en edición';
+ // A new login, even for the same user, must discard the previous form.
+ window.CC_V53_SESSION={...CC_V53_SESSION,jwt:'NEW-LOGIN-FIXTURE'};
+ document.dispatchEvent(new Event('cc192-session-ready'));await wait(100);
+ checks.sessionCloses=!q('#sb317dialog')&&!draft.isConnected;
  __readFailure=true;await openModule();checks.readFailureRetry=!!all('#sb195-attention button').find(b=>b.textContent==='Volver a consultar');__readFailure=false;all('#sb195-attention button').find(b=>b.textContent==='Volver a consultar').click();await wait(60);checks.retryRestores=all('.sb195-indicators button').length===5&&__actions.length===3;
  addAccount().click();await wait(20);window.CC_V53_SESSION=null;document.dispatchEvent(new Event('cc192-session-ended'));await wait(30);checks.logoutCloses=!q('#sb317dialog');checks.onlySimulated=__actions.length===3;checks.noErrors=__errors.length===0;checks.noOverflow=document.documentElement.scrollWidth<=innerWidth+1;
  }catch(e){checks.error=String(e.stack||e)}const out=document.createElement('output');out.id='cc317-result';out.dataset.status=Object.values(checks).every(v=>v===true)?'pass':'fail';out.textContent=JSON.stringify(checks);document.body.append(out);})();`;

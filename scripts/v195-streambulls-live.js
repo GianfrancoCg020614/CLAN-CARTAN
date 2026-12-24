@@ -66,7 +66,7 @@ function actionPrompt(title,fields,fn,saveLabel='Guardar'){
   finally{saving=false;submit.disabled=false;submit.textContent=saveLabel;form.setAttribute('aria-busy','false');}
  });
  card.append(form);modal.append(card);
- modal.addEventListener('click',e=>{if(e.target===modal)close();});
+ modal.addEventListener('click',e=>{if(!saving&&e.target===modal)close();});
  document.body.append(modal);
  observer=new MutationObserver(()=>{if(!modal.isConnected){observer.disconnect();return;}if(!owner?.isConnected||!guard(uid,login))close();});
  observer.observe(document.body,{childList:true,subtree:true});
@@ -142,17 +142,21 @@ async function loadData(uid,login,root){
  if(keys.some(k=>data[k].length>=1000))throw Error('La consulta alcanzó el límite de 1000 registros. No se mostrarán indicadores ni posiciones libres incompletas. Se necesita consulta del servidor por páginas para esta cartera.');
  return mapData(data);
 }
+const savingBoards=new WeakSet();
 function board(root,s,uid,login){
  root.replaceChildren();
  const {rows,free,raw,now}=s;
  const gate=async(fn,payload,feedback,formOperation=false)=>{
   if(!guard(uid,login)){const error=Error('Sesión vencida. Vuelve a ingresar.');if(formOperation)throw error;alert(error.message);return false;}
+  if(!root.isConnected||savingBoards.has(root))return false;
+  savingBoards.add(root);
   try{
    await api('rpc/'+fn,'POST',payload);
    if(!guard(uid,login))throw Error('La sesión cambió. Actualiza antes de continuar.');
    await refresh(root,uid,login,feedback||'Actualizado.');
    return true;
   }catch(e){if(formOperation)throw e;if(guard(uid,login))alert('Operación no confirmada: '+String(e?.message||e));return false;}
+  finally{savingBoards.delete(root);}
  };
  const formGate=(fn,payload,feedback)=>gate(fn,payload,feedback,true);
  const visible=a=>a.filter(r=>matches([r.account?.code,r.account?.alias,r.account?.account_email,r.account?.service,r.client?.alias,r.client?.email,r.client?.phone_e164,String(r.client?.phone_e164||'').replace(/\D/g,''),'P'+r.slot?.position].join(' ')));
@@ -380,18 +384,24 @@ async function refresh(root,uid,login,feedback){
   if(run===serial&&guard(uid,login)&&root.isConnected)board(root,data,uid,login);
  }catch(e){if(run===serial&&guard(uid,login)&&root.isConnected)root.replaceChildren(E('p','sb195-alert','No se pudo cargar Atención de hoy: '+String(e.message||e)),B('Volver a consultar',()=>void refresh(root,uid,login)));}
 }
+// A page can be reused when navigating back and forth. Only the exact section
+// that requested eligibility can receive the response. Ignore unrelated DOM updates.
+const accessChecks=new WeakMap();
 async function mount(){
  const page=by('cc166-content'),session=window.CC_V53_SESSION;
  if(!page||page.dataset.cc316StreamOperations!=='true'||!session?.userId||!session?.jwt||page.querySelector('#sb195-attention'))return;
  if(page.dataset.sb389Role==='admin'||page.dataset.sb389Verified==='false')return;
- const heading=page.querySelector('.cc166-section-title h2')?.textContent||'';
+ const title=page.querySelector('.cc166-section-title h2');
+ const heading=title?.textContent||'';
  if(!/STREAM BULL['’]?S/.test(heading))return;
- if(page.dataset.sb195Mounting==='1')return;
+ const prior=accessChecks.get(title);
+ if(prior?.login===session&&(prior.busy||Date.now()<prior.retryAt))return;
  const uid=session.userId,login=session;
- page.dataset.sb195Mounting='1';
+ const check={login,busy:true,retryAt:0};
+ accessChecks.set(title,check);
  try{
   const eligible=await api('rpc/sb_oper_has_access_v195','POST',{});
-  if(!guard(uid,login)||!page.isConnected||page.dataset.cc316StreamOperations!=='true'||page.querySelector('.cc166-section-title h2')?.textContent!==heading)return;
+  if(!guard(uid,login)||!page.isConnected||page.dataset.cc316StreamOperations!=='true'||page.querySelector('.cc166-section-title h2')!==title||title.textContent!==heading)return;
   if(eligible!==true)return;
   const root=E('section','sb195-root sb389-board');root.id='sb195-attention';root.tabIndex=-1;
   const priorities=page.querySelector('.cc412-priorities');
@@ -399,7 +409,7 @@ async function mount(){
   else page.replaceChildren(root);
   await refresh(root,uid,login);
  }catch(_){/* Conservar el panel y las membresías existentes si el módulo aún no responde. */ }
- finally{delete page.dataset.sb195Mounting;}
+ finally{check.busy=false;check.retryAt=Date.now()+30000;}
 }
 function init(){
  document.addEventListener('cc192-session-ended',()=>{serial++;search='';tab='due';listPage=0;by('sb317dialog')?.remove();});

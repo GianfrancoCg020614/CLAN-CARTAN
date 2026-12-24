@@ -4,6 +4,8 @@
 "use strict";
 if(window.mc373Loaded)return;window.mc373Loaded=true;
 const $=id=>document.getElementById(id),ses=()=>window.CC_V53_SESSION;
+// Renewal mutates jwt on the same login. A new login always has a new owner.
+const sameLogin=(login,uid)=>ses()===login&&!!login?.jwt&&login.userId===uid;
 const esc=x=>String(x??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const num=x=>Number(x||0);
 const currencyLocales={PEN:"es-PE",USD:"en-US",EUR:"es-ES",COP:"es-CO",MXN:"es-MX",ARS:"es-AR",CLP:"es-CL",BOB:"es-BO",BRL:"pt-BR",UYU:"es-UY",PYG:"es-PY",CRC:"es-CR",DOP:"es-DO",CAD:"en-CA",GBP:"en-GB",GTQ:"es-GT",VES:"es-VE"};
@@ -23,13 +25,15 @@ async function open(){
  if(!ses()?.jwt){if(typeof window.cc77Auth==="function")window.cc77Auth(false);return;}
  const r=host();r.style.display="block";document.documentElement.dataset.ccActiveModule="cochera";const portal=$("cc166-panel");if(portal)portal.hidden=true;if($("cc77home"))$("cc77home").style.display="none";
  $("mc158body").innerHTML='<section class="mc395-loading" role="status"><p>Cargando tu cochera…</p><span aria-hidden="true"></span><span aria-hidden="true"></span></section>';
- const actor=ses()?.userId,jwt=ses()?.jwt,expected=loadSequence+1;
- try{await load();}catch(e){if(ses()?.userId!==actor||ses()?.jwt!==jwt||loadSequence!==expected)return;$("mc158body").innerHTML='<section class="mc158box"><h3>No se pudo abrir MI COCHERA</h3><p id="mc158notice" role="alert">'+esc(String(e.message||e))+'</p><button type="button" data-action="reload">Reintentar</button></section>';}
+ const actor=ses()?.userId,login=ses(),expected=loadSequence+1;
+ try{await load();}catch(e){if(!sameLogin(login,actor)||loadSequence!==expected)return;$("mc158body").innerHTML='<section class="mc158box"><h3>No se pudo abrir MI COCHERA</h3><p id="mc158notice" role="alert">'+esc(String(e.message||e))+'</p><button type="button" data-action="reload">Reintentar</button></section>';}
 }
 async function load(syncRents=true){
- await window.ccLoadBusinessCurrency?.();
  const session=ses(),id=session?.userId,jwt=session?.jwt,seq=++loadSequence;
- if(!id||!jwt)return;const current=()=>ses()?.userId===id&&ses()?.jwt===jwt&&loadSequence===seq;
+ const current=()=>sameLogin(session,id)&&loadSequence===seq;
+ if(!id||!jwt)return;
+ await window.ccLoadBusinessCurrency?.();
+ if(!current())return;
  if(ownerId!==id){clearDialogs();sectionHistory.length=0;ownerId=id;account=null;carts=[];moves=[];people=[];walletAvailable=null;filter='';cartState='ALL';selectedCartId=null;selectedData=null;listPage=0;section='home';workspaceSummary=[];summaryCurrency='';if($('mc158search'))$('mc158search').value='';}
  if(session.isAdmin){account=null;return await loadAdmin(current);}
  const rows=await api('rpc/mc_ensure_account');if(!current())return;
@@ -92,7 +96,7 @@ function host(){let root=$('mc158layer');if(root)return root;root=document.creat
  $('mc158search').oninput=e=>{if(ses()?.isAdmin){const q=normalize(e.target.value);$('mc158body').querySelectorAll('tbody tr').forEach(row=>row.hidden=!normalize(row.textContent).includes(q));return;}const changesSection=!['home','carts','collections','retired_due'].includes(section);if(changesSection)rememberSection();filter=e.target.value;listPage=0;if(changesSection){section='carts';renderList();}else renderRows();clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(root.style.display!=='none')void load(false).catch(err=>note(err.message));},250);};
  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&root.classList.contains('mc373-menu-open')){root.classList.remove('mc373-menu-open');root.querySelector('.mc158sidebar')?.setAttribute('inert','');root.querySelector('[data-action=menu]').setAttribute('aria-expanded','false');}});return root;
 }
-function close(){clearDialogs();clearTimeout(searchTimer);historySequence++;const root=$('mc158layer');if(root){root.style.display='none';root.classList.remove('mc373-menu-open');root.querySelector('.mc158sidebar')?.setAttribute('inert','');}if(document.documentElement.dataset.ccActiveModule==='cochera')delete document.documentElement.dataset.ccActiveModule;if($('cc77home'))$('cc77home').style.display='block';}
+function close(){loadSequence++;clearDialogs();clearTimeout(searchTimer);historySequence++;const root=$('mc158layer');if(root){root.style.display='none';root.classList.remove('mc373-menu-open');root.querySelector('.mc158sidebar')?.setAttribute('inert','');}if(document.documentElement.dataset.ccActiveModule==='cochera')delete document.documentElement.dataset.ccActiveModule;if($('cc77home'))$('cc77home').style.display='block';}
 function navHTML(){return '<button type="button" class="mc373-scrim" data-action="menu" aria-label="Cerrar menú"></button><aside class="mc158sidebar" '+(matchMedia('(max-width:850px)').matches&&!$('mc158layer').classList.contains('mc373-menu-open')?'inert':'')+'><nav aria-label="Secciones MI COCHERA">'+Object.entries(sections).map(([key,[img,label]])=>'<button type="button" data-action="nav" data-view="'+key+'" aria-label="'+label+'" title="'+label+'" class="mc158nav-item '+(section===key?'is-current':'')+'" '+(section===key?'aria-current="page"':'')+'>'+icon(img)+'<span>'+label+'</span></button>').join('')+'</nav><small>MI COCHERA · V398</small></aside>';}
 function balance(id){const c=carts.find(c=>Number(c.id)===Number(id))||(Number(selectedData?.id)===Number(id)?selectedData:null);if(!c||!Number.isFinite(Number(c.balance_local)))throw Error('No se pudo verificar el saldo del carrito. Actualiza antes de registrar un pago.');return Number(c.balance_local);}
 function rowMatches(c){const o=person(c.owner_person_id),w=person(c.worker_person_id),text=normalize([c.alias,c.business_type,o.full_name,o.document_number,o.phone,String(o.phone||'').replace(/\D/g,''),w.full_name,w.document_number,w.phone,String(c.id),'C-'+String(c.id).padStart(3,'0'),'C'+String(c.id).padStart(3,'0')].join(' '));return (section==='retired_due'?c.state==='RETIRED':cartState==='ALL'||c.state===cartState)&&(!['collections','retired_due'].includes(section)||balance(c.id)>0)&&normalize(filter).split(/\s+/).filter(Boolean).every(term=>text.includes(term));}
@@ -172,8 +176,8 @@ function openCartAction(id,kind){
 function openCartPicker(kind){
  if(!active())throw Error('Activa o renueva MI COCHERA para continuar.');
  const modal=drawer(kind==='payment'?'Seleccionar carrito para cobrar':'Seleccionar carrito para producto','<label>Buscar carrito o propietario<input type="search" id="mc396pickSearch" maxlength="120" placeholder="Nombre, alias, DNI, celular o código" autocomplete="off"></label><div id="mc396pickResults" class="mc396-picker"></div>');
- const actor=ses()?.userId,jwt=ses()?.jwt,results=modal.querySelector('#mc396pickResults'),pages=document.createElement('div'),search=modal.querySelector('#mc396pickSearch');let page=0,seq=0,timer;pages.id='mc396pickPages';pages.className='mc373-pages';
- const current=()=>modal.isConnected&&ses()?.userId===actor&&ses()?.jwt===jwt;
+ const actor=ses()?.userId,login=ses(),results=modal.querySelector('#mc396pickResults'),pages=document.createElement('div'),search=modal.querySelector('#mc396pickSearch');let page=0,seq=0,timer;pages.id='mc396pickPages';pages.className='mc373-pages';
+ const current=()=>modal.isConnected&&sameLogin(login,actor);
  async function loadPicker(){
   if(!current())return;const run=++seq;results.textContent='Buscando carritos…';pages.remove();pages.replaceChildren();
   try{
@@ -226,11 +230,11 @@ function mc376Render(cart,rows,month,chosen){
 async function mc376Open(cart){
  const c=carts.find(x=>Number(x.id)===Number(cart))||selectedData;
  const d=drawer('Calendario · '+(c?.alias||'C-'+cart),'<div id="mc376calendar">Consultando pagos…</div>');
- const target=d.querySelector("#mc376calendar"),uid=ses()?.userId,jwt=ses()?.jwt;
+ const target=d.querySelector("#mc376calendar"),uid=ses()?.userId,login=ses();
  try{
  const [rawRows,corrections]=await Promise.all([window.cc80.api('mc_movements?select=id,cart_id,kind,label,occurred_on,amount_local,currency,payment_method,created_at&reseller_id=eq.'+encodeURIComponent(uid)+'&cart_id=eq.'+Number(cart)+'&order=created_at.asc,id.asc&limit=5000'),api('rpc/mc_list_corrections',{p_cart:Number(cart)})]);
  const excluded=new Set(corrections.flatMap(x=>[x.original_id,x.correction_id]));const rows=rawRows.filter(x=>!excluded.has(x.id));
- if(!target.isConnected||ses()?.userId!==uid||ses()?.jwt!==jwt)return;
+ if(!target.isConnected||!sameLogin(login,uid))return;
  if(rawRows.length===5000){target.textContent="Hay demasiados movimientos para mostrar un calendario completo. Consulta el historial.";return;}
  const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/Lima",year:"numeric",month:"2-digit"}).formatToParts(new Date());let month=parts.find(p=>p.type==="year").value+"-"+parts.find(p=>p.type==="month").value,selected=month+"-01";
  const paint=()=>{if(target.isConnected)target.innerHTML=mc376Render(cart,rows,month,selected);};
@@ -239,7 +243,7 @@ async function mc376Open(cart){
  }catch(e){if(target.isConnected)target.textContent="No se pudo consultar el calendario: "+String(e.message||e);}
 }
 async function mc377ReverseOpen(cart){
- const uid=ses()?.userId,jwt=ses()?.jwt;
+ const uid=ses()?.userId,login=ses();
  const d=drawer("Corregir cobros y productos",'<p>Selecciona un registro. Para corregir importe o cantidad, anula el original y registra el valor correcto. Todo queda auditado.</p><div id="mc377items">Cargando…</div>');
  const t=d.querySelector("#mc377items");
  try{
@@ -247,15 +251,15 @@ async function mc377ReverseOpen(cart){
  window.cc80.api('mc_movements?select=id,kind,label,quantity,unit_price,amount_local,currency,created_at&reseller_id=eq.'+encodeURIComponent(uid)+'&cart_id=eq.'+Number(cart)+'&kind=in.(PRODUCT,PAYMENT)&order=created_at.desc&limit=100'),
  api('rpc/mc_list_corrections',{p_cart:Number(cart)})
  ]);
- if(!t.isConnected||ses()?.userId!==uid||ses()?.jwt!==jwt)return;
+ if(!t.isConnected||!sameLogin(login,uid))return;
  const corrected=new Set((Array.isArray(corrections)?corrections:[]).map(x=>x.original_id));
  t.innerHTML=movements.length?'<div class="mc158scroll"><table><thead><tr><th>Registro</th><th>Importe</th><th>Acción</th></tr></thead><tbody>'+movements.map(m=>'<tr><td>'+esc(m.label)+'<small> · '+esc(new Date(m.created_at).toLocaleString("es-PE"))+'</small></td><td>'+currency(Math.abs(m.amount_local),m.currency)+'</td><td>'+(corrected.has(m.id)?'Anulado':'<button type="button" data-action="reverse-item" data-original="'+esc(m.id)+'" data-cart="'+Number(cart)+'">Corregir</button>')+'</td></tr>').join('')+'</tbody></table></div>':'<p>No hay pagos ni productos para corregir.</p>';
  }catch(e){if(t.isConnected)t.textContent="No se pudieron consultar los movimientos: "+String(e.message||e);}
 }
 async function movementPage(cart,page,target,kind=null){
- const uid=ses()?.userId,jwt=ses()?.jwt,seq=++historySequence;
+ const uid=ses()?.userId,login=ses(),seq=++historySequence;
  try{const path='mc_movements?select=id,cart_id,kind,label,occurred_on,amount_local,currency&reseller_id=eq.'+encodeURIComponent(uid)+(cart?'&cart_id=eq.'+cart:'')+(kind?'&kind=eq.'+kind:'')+'&order=created_at.desc,id.desc&limit=21&offset='+(page*20),data=await window.cc80.api(path);
- if(seq!==historySequence||!target.isConnected||ses()?.userId!==uid||ses()?.jwt!==jwt)return;
+ if(seq!==historySequence||!target.isConnected||!sameLogin(login,uid))return;
  target.innerHTML=data.length?'<div class="mc158scroll"><table><thead><tr><th>Fecha</th><th>Carrito</th><th>Movimiento</th><th>Importe</th></tr></thead><tbody>'+data.slice(0,20).map(m=>'<tr><td>'+esc(m.occurred_on||'Sin fecha')+'</td><td>C-'+String(m.cart_id).padStart(3,'0')+'</td><td>'+esc(m.label)+'</td><td>'+currency(m.amount_local,m.currency)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="mc158empty">Sin movimientos registrados.</p>';
  if(page||data.length>20){const controls=document.createElement('div');controls.className='mc373-pages';for(const [label,next,enabled]of[['Anterior',page-1,page>0],['Siguiente',page+1,data.length>20]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!enabled;b.onclick=()=>void movementPage(cart,next,target,kind);controls.append(b);}target.append(controls);}
  }catch(e){if(target.isConnected)target.textContent='No se pudo consultar el historial. Cierra y vuelve a abrir para reintentar.';}
@@ -266,11 +270,11 @@ function finishDialog(form){const root=form.closest('#mc158dialog');if(root===$(
 function dismissDialog(){
  const root=$('mc158dialog');if(!root)return;root.remove();
  const prior=dialogHistory.pop();
- if(prior&&prior.uid===ses()?.userId&&prior.jwt===ses()?.jwt&&$('mc158layer')?.style.display!=='none'){
+ if(prior&&sameLogin(prior.login,prior.uid)&&$('mc158layer')?.style.display!=='none'){
   document.body.append(prior.node);requestAnimationFrame(()=>{if(prior.node.isConnected)prior.focus?.focus({preventScroll:true});});
  }else dialogHistory.length=0;
 }
-function drawer(title,body){const prior=$('mc158dialog');if(prior){if(!busy)dialogHistory.push({node:prior,focus:document.activeElement,uid:ses()?.userId,jwt:ses()?.jwt});prior.remove();}const d=document.createElement("div");d.id="mc158dialog";d.className="mc158dialog";d.innerHTML='<section role="dialog" aria-modal="true"><header><h3>'+esc(title)+'</h3><div class="cc405-dialog-actions">'+(dialogHistory.length?'<button type="button" class="cc405-back" data-action="previous-dialog">← Atrás</button>':'')+'<button type="button" data-action="close-dialog" aria-label="Cerrar ventana" title="Cerrar ventana">✕</button></div></header>'+body+'<p id="mc158dialogStatus" role="status"></p></section>';d.addEventListener("click",click);d.addEventListener("click",dniClick);d.addEventListener("submit",submit);document.body.append(d);return d;}
+function drawer(title,body){const prior=$('mc158dialog');if(prior){if(!busy)dialogHistory.push({node:prior,focus:document.activeElement,uid:ses()?.userId,login:ses()});prior.remove();}const d=document.createElement("div");d.id="mc158dialog";d.className="mc158dialog";d.innerHTML='<section role="dialog" aria-modal="true"><header><h3>'+esc(title)+'</h3><div class="cc405-dialog-actions">'+(dialogHistory.length?'<button type="button" class="cc405-back" data-action="previous-dialog">← Atrás</button>':'')+'<button type="button" data-action="close-dialog" aria-label="Cerrar ventana" title="Cerrar ventana">✕</button></div></header>'+body+'<p id="mc158dialogStatus" role="status"></p></section>';d.addEventListener("click",click);d.addEventListener("click",dniClick);d.addEventListener("submit",submit);document.body.append(d);return d;}
 function fields(prefix,title,optional){
  const name=prefix+"Name",doc=prefix+"Doc",kind=prefix+"Kind",phone=prefix+"Phone";
  return '<fieldset><legend>'+title+(optional?" (opcional)":"")+'</legend><label>Documento primero<select name="'+kind+'"><option value="DNI">DNI peruano</option><option value="CE">Carné de extranjería</option><option value="PASSPORT">Pasaporte</option><option value="CEDULA">Cédula extranjera</option><option value="OTHER">Otro</option></select></label><label>Número de documento<input name="'+doc+'" data-mc-dni="'+prefix+'" '+(optional?"":"required")+' maxlength="40" autocomplete="off"></label><button type="button" data-mc-verify="'+prefix+'">Buscar DNI</button><p id="mc158lookup'+prefix+'" class="mc158look" aria-live="polite">Ingresa 8 dígitos y pulsa Buscar DNI.</p><label>Nombres y apellidos<input name="'+name+'" '+(optional?"":"required")+' maxlength="160"></label><label>Celular<input name="'+phone+'" type="tel" maxlength="30"></label></fieldset>';
@@ -295,7 +299,7 @@ async function lookupDni(input){
  if(kind!=='DNI'||!/^\d{8}$/.test(dni)){info.textContent='Para consultar, selecciona DNI e ingresa exactamente 8 dígitos. Otros documentos se registran manualmente.';return;}
  const s=ses(),uid=s?.userId,jwt=s?.jwt;
  if(!uid||!jwt){info.textContent='Inicia sesión para consultar el DNI.';return;}
- const current=()=>form.isConnected&&ses()?.userId===uid&&ses()?.jwt===jwt&&input.value.trim()===dni&&form.elements.namedItem(prefix+'Kind').value===kind;
+ const current=()=>form.isConnected&&sameLogin(s,uid)&&input.value.trim()===dni&&form.elements.namedItem(prefix+'Kind').value===kind;
  let expectedName=dest.value;info.textContent='Buscando DNI…';
  const fillName=name=>{if(dest.value!==expectedName){info.textContent='Consulta recibida. Se conserva el nombre que editaste; revísalo antes de guardar.';return false;}dest.value=String(name).slice(0,160);expectedName=dest.value;return true;};
  try{
@@ -316,7 +320,7 @@ async function lookupDni(input){
 
 async function submit(e){
  if(!e.target.id?.startsWith("mc158")&&e.target.id!=="mc385history"&&e.target.id!=="mc378retire"&&e.target.id!=="mc377reverse")return;
- e.preventDefault();if(busy)return;const actor=ses()?.userId,jwt=ses()?.jwt,form=e.target;const current=()=>ses()?.userId===actor&&ses()?.jwt===jwt;busy=true;let button=e.target.querySelector('button[type="submit"]');const label=button?.textContent;if(button){button.disabled=true;button.textContent='Guardando…';}form.setAttribute('aria-busy','true');
+ e.preventDefault();if(busy)return;const actor=ses()?.userId,login=ses(),form=e.target;const current=()=>sameLogin(login,actor);busy=true;let button=e.target.querySelector('button[type="submit"]');const label=button?.textContent;if(button){button.disabled=true;button.textContent='Guardando…';}form.setAttribute('aria-busy','true');
  try{
  if(e.target.id==="mc378retire"){
   const f=e.target,adjusted=await api("rpc/mc_retire_cart_retroactive",{p_cart:Number(f.dataset.cart),p_last_day:f.elements.lastDay.value,p_reason:f.elements.reason.value.trim()});
@@ -349,7 +353,7 @@ async function submit(e){
 }
 async function click(e){
  let btn=e.target.closest("[data-action]");if(!btn)return;
- e.preventDefault();const act=btn.dataset.action,id=Number(btn.dataset.cart),actor=ses()?.userId,jwt=ses()?.jwt;
+ e.preventDefault();const act=btn.dataset.action,id=Number(btn.dataset.cart),actor=ses()?.userId,login=ses();
  try{
  if(act==="historical"){mc385History(id);return;}
  if(act==="retire-backdated"){
@@ -396,13 +400,13 @@ async function click(e){
  if(act==="bonuses"){close();window.cc166OpenAdminBonuses?.();return;}
  if(act==="wallet"){close();window.cc166OpenWallet?.("summary",()=>window.mc158Open());return;}
  if(['bonus','retire','reactivate'].includes(act)){
-  if(busy)return;const actor=ses()?.userId,jwt=ses()?.jwt;
+  if(busy)return;const actor=ses()?.userId,login=ses();
   const question=act==='bonus'?'¿Usar S/ 15 del bono ADMIN para activar 30 días?':act==='retire'?'Se detendrán los cargos diarios futuros. La deuda histórica permanecerá.':'¿Reactivar este carrito conservando su historial?';
   if(!confirm(question))return;busy=true;btn.disabled=true;
   try{
    if(act==='bonus')await api('rpc/mc_activate_with_bonus',{p_request:crypto.randomUUID()});
    else await api('rpc/mc_change_cart_state',{p_cart:id,p_new_state:act==='retire'?'RETIRED':'ACTIVE'});
-   if(ses()?.userId!==actor||ses()?.jwt!==jwt)return;await load();
+   if(!sameLogin(login,actor))return;await load();
   }finally{busy=false;btn.disabled=false;}
   return;
  }
@@ -424,21 +428,21 @@ async function click(e){
  if(act==="calendar"){await mc376Open(id);return;}
  if(act==="history"){const c=carts.find(c=>Number(c.id)===id)||selectedData;const d=drawer('Historial · '+(c?.alias||'C-'+id),'<div id="mc373history">Consultando movimientos…</div>');await movementPage(id,0,d.querySelector('#mc373history'));return;}
 
- }catch(e){if(ses()?.userId===actor&&ses()?.jwt===jwt)note("Error: "+String(e.message||e));}
+ }catch(e){if(sameLogin(login,actor))note("Error: "+String(e.message||e));}
 }
 async function refreshHomeWallet(){
  const label=$("mc158-home-wallet"),current=ses();
  if(!label)return;
  label.setAttribute('data-cc-wallet-amount','');
  if(!current?.jwt){label.textContent="S/ --";return;}
- const userId=current.userId,jwt=current.jwt;
+ const userId=current.userId,login=current;
  try{
   const uid=encodeURIComponent(userId);
   const wallet=await api('rpc/cc_finance_wallet');
-  if(ses()?.userId!==userId||ses()?.jwt!==jwt)return;
+  if(!sameLogin(login,userId))return;
   if(wallet?.available_pen==null||!Number.isFinite(Number(wallet.available_pen)))throw Error('Saldo sin verificar');
   label.textContent=currency(Number(wallet.available_pen),'PEN');
- }catch(_){if(ses()?.userId===userId&&ses()?.jwt===jwt)label.textContent="S/ --";}
+ }catch(_){if(sameLogin(login,userId))label.textContent="S/ --";}
 }
 function mountHomeBadge(){
  const host=$("cc95-user");

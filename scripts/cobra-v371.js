@@ -19,6 +19,7 @@ const paths={menu:'M4 6h16M4 12h16M4 18h16',back:'m11 5-7 7 7 7M4 12h17',search:
  plus:'M12 4v16M4 12h16',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',chevron:'m9 5 7 7-7 7',close:'m5 5 14 14M5 19 19 5',more:'M12 4v1M12 11v1M12 18v1'};
 const icon=n=>window.CCIcons?.svg(({clients:"people",calendar:"calendar"})[n]||n)||`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[n]||paths.loan}"/></svg>`;
 let layer,sub,shell,gate,owner='',epoch=0,access=null,summary=null,view='home',filter='active',currency='',portfolioCurrency='',page=0,sort='recent',query='',rows=[],total=0,searchTimer,searchSeq=0,loadSeq=0,opened=false,checking=false,expiryTimer,returnFocus=null,modal=null;
+let connectionPending=false,verifiedUntil=0;
 const mobileLayout=matchMedia('(max-width: 1000px)');let pageSize=mobileLayout.matches?5:15;
 const labels={home:'Inicio',clients:'Clientes',loans:'Préstamos',payments:'Cobros',due:'Vencimientos',reports:'Reportes',settings:'Configuración'};
 const navIcons={home:'home',clients:'clients',loans:'loan',payments:'pay',due:'calendar',reports:'report',settings:'settings'};
@@ -30,8 +31,10 @@ async function api(name,data={},signal){
  const abort=()=>ctl.abort();signal?.addEventListener('abort',abort,{once:true});
  try{
   const r=await fetch(s.root+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:s.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(data),signal:ctl.signal});
-  const body=await r.json();if(session()?.userId!==uid||epoch!==generation)throw Error('La sesión cambió. Vuelve a abrir COBRA YA.');
-  if(!r.ok){const e=new Error(body.message||'No se pudo completar la operación.');e.status=r.status;e.code=body.code;throw e;}
+  // Honor HTTP authorization failures even when a proxy returns plain text.
+  const body=r.ok?await r.json():await r.json().catch(()=>({}));
+  if(session()!==s||session()?.userId!==uid||epoch!==generation)throw Error('La sesión cambió. Vuelve a abrir COBRA YA.');
+  if(!r.ok){const e=new Error(body?.message||'No se pudo completar la operación.');e.status=r.status;e.code=body?.code;throw e;}
   return body;
  }finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort);}
 }
@@ -132,7 +135,7 @@ function setup(){
  document.addEventListener('click',e=>{if(!e.target.closest('.cy371-search'))hideResults();});
  const originalClose=window.cy53.close;
  window.cy53.open=open;
- window.cy53.close=()=>{opened=false;checking=false;epoch++;clearTimeout(expiryTimer);clearModals();hideResults();access=null;summary=null;rows=[];shell.hidden=true;gate.hidden=false;layer.style.display='none';delete document.documentElement.dataset.ccActiveModule;originalClose?.();window.cc166OpenPanel?.();};
+ window.cy53.close=()=>{opened=false;checking=false;connectionPending=false;verifiedUntil=0;epoch++;clearTimeout(expiryTimer);clearModals();hideResults();access=null;summary=null;rows=[];shell.hidden=true;gate.hidden=false;layer.style.display='none';delete document.documentElement.dataset.ccActiveModule;originalClose?.();window.cc166OpenPanel?.();};
  window.cy53.refresh=reload;window.cy53.openDetail=loanDetail;window.cy53.closeDetail=closeModal;window.cy53.printDetail=()=>printLoan(currentLoan);
  window.cy54.refreshAuth=checkAccess;
  if(oldStatus)window.cy55.status=async function(){await oldStatus();if(opened)await checkAccess();};
@@ -140,12 +143,14 @@ function setup(){
  document.addEventListener('cc192-session-ready',()=>{if(opened&&owner!==session()?.userId)void open();});
  document.addEventListener('visibilitychange',()=>{if(opened&&!document.hidden)void checkAccess();});
  window.addEventListener('focus',()=>{if(opened)void checkAccess();});
+ window.addEventListener('online',()=>{if(opened&&connectionPending)void checkAccess();});
+ document.addEventListener('cc192-session-refreshed',()=>{if(opened&&connectionPending)void checkAccess();});
  mobileLayout.addEventListener('change',e=>{pageSize=e.matches?5:15;page=0;if(opened&&access?.allowed)void loadList();});
  setInterval(()=>{if(opened&&!document.hidden)void checkAccess();},30000);
 }
 async function open(){
  if(!session()?.jwt){window.cc77Auth?.(false);return;}
- if(owner!==session().userId){owner=session().userId;timeZone=readTimeZone();zoneLoaded=false;clockOffset=0;financialReport=null;epoch++;checking=false;access=null;clearModals();hideResults();searchSeq++;summary=null;rows=[];viewHistory.length=0;view='home';filter='active';currency='';portfolioCurrency='';page=0;query='';$('cy371search').value='';$('cy371summary').replaceChildren();$('cy371content').replaceChildren();}
+ if(owner!==session().userId){owner=session().userId;connectionPending=false;verifiedUntil=0;timeZone=readTimeZone();zoneLoaded=false;clockOffset=0;financialReport=null;epoch++;checking=false;access=null;clearModals();hideResults();searchSeq++;summary=null;rows=[];viewHistory.length=0;view='home';filter='active';currency='';portfolioCurrency='';page=0;query='';$('cy371search').value='';$('cy371summary').replaceChildren();$('cy371content').replaceChildren();}
  else if(opened&&checking)return;
  opened=true;layer.style.display='block';layer.scrollTop=0;document.documentElement.dataset.ccActiveModule='cobra';
  // Synchronize the existing portal before leaving it; it must not reopen over this module.
@@ -159,7 +164,14 @@ async function checkAccess(force=false){
  if(!opened||checking)return;checking=true;const generation=epoch;
  try{
   const a=await api('cy371_access');if(!opened||generation!==epoch)return;
-  const becameActive=!access?.allowed;access=a;
+  const becameActive=shell.hidden;access=a;
+  if(connectionPending){
+   status('');
+   const draftStatus=modal?.querySelector('form .cy371-form-status');
+   if(draftStatus?.dataset.connection){draftStatus.textContent='';delete draftStatus.dataset.connection;}
+  }
+  connectionPending=false;
+  verifiedUntil=a.allowed?(a.admin?Infinity:Date.parse(a.expires_at)):0;
   shell.hidden=!a.allowed;gate.hidden=!!a.allowed;
   $('cy371search').disabled=!a.allowed;
   if(a.allowed){
@@ -177,13 +189,22 @@ async function checkAccess(force=false){
   if(generation!==epoch)return;
   access=null;
   const draftStatus=modal?.querySelector('form .cy371-form-status');
-  if(draftStatus&&!shell.hidden&&owner===session()?.userId&&(!e.status||e.status===429||e.status>=500)){
-   draftStatus.textContent='No se pudo verificar la conexión. Tus datos siguen aquí. Pulsa Guardar para reintentar.';
+  const transient=!e.status||e.status===429||e.status>=500;
+  const sameOwner=owner===session()?.userId;
+  // Pause actions while disconnected. Do not discard the open view on a brief outage.
+  if(transient&&sameOwner&&!shell.hidden&&(draftStatus||verifiedUntil>Date.now())){
+   connectionPending=true;
+   if(draftStatus){
+    draftStatus.dataset.connection='1';
+    draftStatus.textContent='No se pudo verificar la conexión. Tus datos siguen aquí. Pulsa Guardar para reintentar.';
+   }
+   else status('Conexión interrumpida. Verificaremos tu acceso al reconectar.',true);
    return;
   }
+  connectionPending=transient&&sameOwner;
   shell.hidden=true;gate.hidden=false;clearModals();hideResults();$('cy371summary').replaceChildren();$('cy371content').replaceChildren();
   $('cy371gateStatus').textContent='No se pudo verificar la activación. Comprueba la conexión y vuelve a intentar.';
- }finally{checking=false;}
+ }finally{if(generation===epoch)checking=false;}
 }
 function hideResults(){$('cy371results').hidden=true;$('cy371search').setAttribute('aria-expanded','false');}
 async function searchFor(text,seq){
@@ -581,6 +602,10 @@ async function handle(e){
  const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const [action,a,c,d]=b.dataset.action.split(':');
  try{
   if(action==='close-modal'||action==='previous-modal'){closeModal();return;}
+  if(connectionPending&&!access?.allowed&&!['back','profile','check-access'].includes(action)){
+   await checkAccess();
+   if(!access?.allowed||!b.isConnected)return;
+  }
   if(action==='previous-view'){
    const prior=viewHistory.pop();if(!prior)return;
    ({view,filter,currency,page,sort,query}=prior);

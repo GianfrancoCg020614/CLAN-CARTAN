@@ -31,19 +31,21 @@ function generated(c){
 }
 async function load(c){
  if(loading||loaded&&owner===c.sessionId)return;
- const jwt=ss()?.jwt;if(ss()?.userId!==c.sessionId)return;await window.ccLoadBusinessCurrency?.();if(ss()?.userId!==c.sessionId||ss()?.jwt!==jwt)return;
+ const login=ss();if(!login?.jwt||login.userId!==c.sessionId)return;
  loading=true;owner=c.sessionId;error='';const started=version;
  try{
+  await window.ccLoadBusinessCurrency?.();
+  if(started!==version||ss()!==login||!login.jwt)return;
   const q='&reseller_id=eq.'+encodeURIComponent(c.sessionId);
   const paths=['ma_ledger?select=*&order=created_at.desc&limit=5000'+q,'ma_guarantee_events?select=*&order=created_at.desc&limit=3000'+q,'ma_expenses?select=*&order=created_at.desc&limit=3000'+q,'ma_whatsapp_notice_events?select=*&order=created_at.desc&limit=3000'+q];
   const [data,complete]=await Promise.all([Promise.all(paths.map(api)),rpc('ma388_summary',{})]);
-  if(ss()?.userId!==c.sessionId||ss()?.jwt!==jwt)return;
+  if(ss()?.userId!==c.sessionId||ss()!==login||!login?.jwt)return;
   if(version!==started)return;
   if(!Array.isArray(complete?.leases))throw Error('No se pudieron verificar los saldos completos.');completeBalances=complete.leases;
   [ledger,guarantees,expenses,notices]=data.map(x=>Array.isArray(x)?x:[]);
   loaded=true;alerts=generated(c);allRows=[];
- }catch(e){if(version!==started||ss()?.userId!==c.sessionId||ss()?.jwt!==jwt)return;loaded=false;error='No se pudieron cargar los avisos: '+String(e.message||e);}
- finally{if(version!==started||ss()?.jwt!==jwt)return;loading=false;if(owner===c.sessionId&&$('ma1611layer')&&!$('ma1611layer').hidden&&$('ma1611layer').querySelector('.ma1611-nav button[data-area="avisos"].active'))window.ma1612Enhance?.('avisos',$('ma1611content'));}
+ }catch(e){if(version!==started||ss()?.userId!==c.sessionId||ss()!==login||!login?.jwt)return;loaded=false;error='No se pudieron cargar los avisos: '+String(e.message||e);}
+ finally{if(version!==started||ss()!==login||!login?.jwt)return;loading=false;if(owner===c.sessionId&&$('ma1611layer')&&!$('ma1611layer').hidden&&$('ma1611layer').querySelector('.ma1611-nav button[data-area="avisos"].active'))window.ma1612Enhance?.('avisos',$('ma1611content'));}
 }
 function findSimilar(hay,needle){if(hay.includes(needle))return true;if(needle.length<4)return false;
  // tolerar un error de escritura por palabra; no realiza consultas a servidores.
@@ -88,8 +90,8 @@ async function lookupDni(button){if(button.disabled)return;const form=button.clo
  const info=form.querySelector('#ma4-dni-status'),name=form.elements.namedItem('name');if(!info||!name)return;
  if(kind!=='DNI'||!/^\d{8}$/.test(dni)){info.textContent='Para consultar API Perú selecciona DNI e ingresa exactamente 8 dígitos.';return;}
  const s=ss();if(!s?.jwt||!s?.root||!s?.key){info.textContent='Necesitas iniciar sesión en CLAN CARTAN.';return;}
- button.disabled=true;info.textContent='Consultando tu cartera y servicio de DNI…';const previous=dni,uid=s.userId,jwt=s.jwt,previousName=name.value;
- const current=()=>form.isConnected&&ss()?.userId===uid&&ss()?.jwt===jwt&&form.elements.namedItem('document')?.value?.trim()===previous&&form.elements.namedItem('kind')?.value===kind;
+ button.disabled=true;info.textContent='Consultando tu cartera y servicio de DNI…';const previous=dni,uid=s.userId,login=s,previousName=name.value;
+ const current=()=>form.isConnected&&ss()?.userId===uid&&ss()===login&&!!login?.jwt&&form.elements.namedItem('document')?.value?.trim()===previous&&form.elements.namedItem('kind')?.value===kind;
  try{
   const res=await fetch(s.root+'/functions/v1/ma-verify-dni',{method:'POST',headers:{apikey:s.key,Authorization:'Bearer '+s.jwt,'Content-Type':'application/json'},body:JSON.stringify({dni})});
   const data=await res.json().catch(()=>({}));
