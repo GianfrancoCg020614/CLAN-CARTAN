@@ -15,6 +15,8 @@ def intercept(route):
     path=route.request.url
     if path.startswith(url+'/'): return route.continue_()
     if '/rest/v1/' in path:
+        if 'cc_catalog_facets' in path:
+            return route.fulfill(json={'offers':{'0':{'tone':'#ce237f','effect':'Nebulosa'},'1':{'tone':'#1766d7','effect':'Nebulosa y rayos'}}})
         return route.fulfill(json=products if 'public_catalog_v3' in path else [])
     route.abort()
 with sync_playwright() as p:
@@ -37,6 +39,8 @@ with sync_playwright() as p:
         offers=page.locator('.cc169-offer')
         expect(offers).to_have_count(2)
         expect(offers.first).to_contain_text('Sur')
+        expect(offers.first.locator('.cc-art')).to_have_attribute('data-effect','Nebulosa y rayos')
+        expect(offers.last.locator('.cc-art')).to_have_attribute('data-effect','Nebulosa')
         page.get_by_label('Acceso',exact=True).select_option('Cuenta completa')
         expect(offers).to_have_count(1)
         expect(offers).to_contain_text('Norte')

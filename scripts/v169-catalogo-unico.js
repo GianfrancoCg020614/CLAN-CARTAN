@@ -213,6 +213,13 @@
   }
   function buildCard(product){
     const card=text('article','product lux v23-product-card cc169-offer');
+    if(window.ccCatalogArt){
+      const art=text('div','');
+      art.setAttribute('aria-hidden','true');
+      window.ccCatalogArt.paint(art,product.tone,product.effect);
+      card.classList.add('cc-designed');
+      card.append(art);
+    }
     const cover=button('',()=>openProduct(product),'product-visual cc169-offer-cover');
     cover.setAttribute('aria-label','Ver detalles de '+product.title);
     const fallback=()=>{

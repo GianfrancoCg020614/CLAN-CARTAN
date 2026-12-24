@@ -1,0 +1,24 @@
+.cc-art{
+ --cloud:url('/assets/cc-nebula.svg');
+ --bolt:url('/assets/cc-lightning.svg');
+ background:var(--bolt) center/cover,var(--cloud) center/cover,linear-gradient(120deg,#060c26 0%,var(--base) 58%,#111533 110%)!important;
+}
+.cc-art[data-effect="Solo color"]{background:var(--base)!important}
+.cc-art[data-effect="Nebulosa"]{--bolt:none}
+.cc-art[data-effect="Rayos"]{--cloud:none}
+html body.view-store #app #productos .cc169-verified-grid > article.cc169-offer.cc-designed {
+ position:relative;overflow:hidden;padding-top:clamp(76px,12vw,110px)!important;
+}
+.cc-designed .cc-art{
+ position:absolute;inset:0 0 auto;height:clamp(66px,12vw - 10px,96px);pointer-events:none;
+}
+#cc166-panel .cc-palette{grid-column:1/-1;border:1px solid #8095b866;min-width:0;padding:14px;border-radius:16px}
+.cc-preview{height:100px;border-radius:12px}
+.cc-swatches{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#cc166-panel .cc-swatches label{display:grid;place-items:center;cursor:pointer;width:42px;height:42px}
+#cc166-panel .cc-swatches input[type=radio]{
+ appearance:none;cursor:pointer;min-height:0!important;width:34px!important;height:34px!important;
+ padding:0!important;margin:0;border:2px solid transparent!important;border-radius:50%!important;background:var(--tone)!important
+}
+#cc166-panel .cc-swatches input:checked{box-shadow:0 0 0 2px white,0 0 0 4px #487ce0!important}
+#cc166-panel .cc-swatches input:focus-visible{outline:2px dashed currentColor;outline-offset:6px}

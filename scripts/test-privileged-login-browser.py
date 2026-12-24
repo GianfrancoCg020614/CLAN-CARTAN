@@ -175,6 +175,14 @@ try:
                 bar.get_by_text("Súper resellers", exact=True).click()
             else:
                 expect(page.locator("#cc166-publish-form")).to_be_attached()
+                picker=page.locator("#cc166-publish-form .cc-palette")
+                if not picker.is_visible():
+                    page.locator(".sb389-composer summary").first.click()
+                expect(picker.locator('input[type="radio"]')).to_have_count(8)
+                picker.get_by_label("fucsia",exact=True).check()
+                picker.locator('select').select_option('Rayos')
+                expect(picker.locator('.cc-preview')).to_have_attribute('data-effect','Rayos')
+                assert picker.locator('.cc-preview').evaluate("e=>e.style.getPropertyValue('--base')")=='#ce237f'
                 bar.get_by_text("Mis cuentas", exact=True).click()
             expect(bar.locator('[aria-current="page"]')).to_have_text("Súper resellers" if panel=="admin" else "Mis cuentas")
             expect(bar).not_to_contain_text("Mis publicaciones" if panel=="admin" else "Súper resellers")

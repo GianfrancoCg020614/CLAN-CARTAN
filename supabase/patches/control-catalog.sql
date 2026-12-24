@@ -7,6 +7,8 @@ create unique index catalog_category_lower on cc_internal.catalog_categories(low
 insert into cc_internal.catalog_categories values ('Streaming'),('Recursos'),('Entrenamiento'),('Audio y música'),('Inteligencia artificial'),('Videojuegos');
 create table cc_internal.catalog_metadata(
  product_id uuid primary key references public.cc_portal_stream_products(id) on delete cascade,
+ tone text not null check(tone in ('#5246dc','#9633df','#ce237f','#d43153','#e07b13','#038b69','#008ca9','#1766d7')),
+ effect text not null check(effect in ('Nebulosa','Rayos','Nebulosa y rayos','Solo color')),
  category text not null references cc_internal.catalog_categories(name),
  access_type text not null check(access_type in ('Cuenta completa','Perfil','Licencia','Otro')),
  catalog_service text not null check(length(btrim(catalog_service)) between 1 and 64)
@@ -34,7 +36,7 @@ grant execute on function public.cc_catalog_add_category(text) to authenticated;
 
 create function public.cc_control_publish(
  p_service text,p_title text,p_duration_days integer,p_price_pen numeric,p_distributor_price_pen numeric,
- p_cost_pen numeric,p_stock integer,p_whatsapp text,p_description text,p_category text,p_access text,p_catalog_service text,p_terms text default ''
+ p_cost_pen numeric,p_stock integer,p_whatsapp text,p_description text,p_category text,p_access text,p_catalog_service text,p_terms text default '',p_tone text default '#5246dc',p_effect text default 'Nebulosa y rayos'
 ) returns uuid language plpgsql security definer set search_path='' as $$
 declare product uuid;
 begin
@@ -43,12 +45,12 @@ begin
  end if;
  product:=public.cc_portal_publish_stream_product_v2(p_service,p_title,p_duration_days,p_price_pen,
   p_distributor_price_pen,p_cost_pen,p_stock,p_whatsapp,p_description,p_terms);
- insert into cc_internal.catalog_metadata values(product,p_category,p_access,
+ insert into cc_internal.catalog_metadata values(product,p_tone,p_effect,p_category,p_access,
   case when p_service='Otro' then btrim(p_catalog_service) else p_service end);
  return product;
 end $$;
-revoke all on function public.cc_control_publish(text,text,integer,numeric,numeric,numeric,integer,text,text,text,text,text,text) from public,anon;
-grant execute on function public.cc_control_publish(text,text,integer,numeric,numeric,numeric,integer,text,text,text,text,text,text) to authenticated;
+revoke all on function public.cc_control_publish(text,text,integer,numeric,numeric,numeric,integer,text,text,text,text,text,text,text,text) from public,anon;
+grant execute on function public.cc_control_publish(text,text,integer,numeric,numeric,numeric,integer,text,text,text,text,text,text,text,text) to authenticated;
 -- Prevent direct use of older publishing entry points outside the verified wrapper.
 do $$
 declare f regprocedure;

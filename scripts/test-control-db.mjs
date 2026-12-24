@@ -10,7 +10,7 @@ create function public.cc_portal_publish_stream_product_v2(text,text,integer,num
 await db.exec(readFileSync('supabase/patches/control-catalog.sql','utf8'));
 await db.exec('set role authenticated');
 const add="select public.cc_catalog_add_category('Libros')";
-const publish="select public.cc_control_publish('Netflix','Plan',30,22,17,11,4,'123','test','Streaming','Perfil','')";
+const publish="select public.cc_control_publish('Netflix','Plan',30,22,17,11,4,'123','test','Streaming','Perfil','','','#ce237f','Rayos')";
 await assert.rejects(db.exec(add));await assert.rejects(db.exec(publish));
 await db.exec("set test.role='admin'");await db.exec(add);await assert.rejects(db.exec(publish));
 await db.exec("set test.role='superreseller'");await assert.rejects(db.exec(add));await db.exec(publish);
@@ -29,5 +29,7 @@ for(const path of ['cc_portal_admin_accounts_v2','cc_stream_delivery_manage','cc
 }
 await db.exec("set test.role='superreseller'");
 await db.exec(check);
+assert.equal(Object.values(rows[0].f.offers)[0].tone,'#ce237f');
+assert.equal(Object.values(rows[0].f.offers)[0].effect,'Rayos');
 console.log('PASS SQL');
 await db.close();

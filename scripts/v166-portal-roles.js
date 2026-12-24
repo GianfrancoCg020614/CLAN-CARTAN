@@ -1991,6 +1991,7 @@ function publish(page){
   field.append(select);fields.push(field);
  }
  service.closest('label').after(...fields);
+ window.ccCatalogArt?.picker(form);
  const save=make('button','cc166-primary','Publicar servicio');save.type='submit';form.append(save);
  form.addEventListener('submit',e=>{e.preventDefault();void publishSave(new FormData(form),save);});
  window.cc170Flyers?.attachForm(form);
@@ -2094,6 +2095,7 @@ async function publishSave(fd,b){
  b.disabled=true;b.textContent='Publicando…';
   // Conservar la RPC V167 y el MISMO id comercial: no crear un producto por cada imagen.
   const productId=await api('rpc/cc_control_publish','POST',{
+   p_tone:value('tone')||'#5246dc',p_effect:value('effect')||'Nebulosa y rayos',
    p_category:value('category'),p_access:value('access'),p_catalog_service:value('catalog_service'),
    p_service:value('service'),p_title:value('title'),p_duration_days:days,p_price_pen:p,
    p_distributor_price_pen:d,p_cost_pen:c,p_stock:stock,p_whatsapp:value('whatsapp'),p_description:value('description'),
