@@ -2558,6 +2558,7 @@ body.light .ccc-v50-maker-divider{background:#d7dce2}
 <link rel="stylesheet" href="styles/v246-admin-users.css?v=316">
 <link rel="stylesheet" href="styles/v260-all-business-ui.css?v=389">
 <link rel="stylesheet" href="styles/v389-stream-premium.css?v=389">
+<link rel="stylesheet" href="/styles/control-catalog.css?v=476">
 </head>
 <body>
 <div id="app"></div>
@@ -3209,7 +3210,7 @@ function renderStore(){
      <datalist id="cc423-suggestions"></datalist>
      <button type="button" id="cc423-clear" hidden aria-label="Limpiar búsqueda" onclick="const field=document.getElementById('cc117-search');field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));field.focus()">✕</button>
     </div>
-    <nav class="cc117-category-strip" aria-label="Categorías de productos">${['Todos','Streaming','Recursos'].map(cc117CategoryButton).join('')}</nav>
+    <nav class="cc117-category-strip" aria-label="Categorías de productos">${['Todos','Streaming','Recursos','Entrenamiento','Audio y música','Inteligencia artificial','Videojuegos'].map(cc117CategoryButton).join('')}</nav>
    </div>
    <div class="v23-shop-note">Consultando catálogo…</div>
   </div>
@@ -6199,7 +6200,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <script src="scripts/v223-contacto-portada.js?v=223" defer></script>
 <!-- STREAMBULLS: catálogo unificado y estilos de navegación (carga efectiva). -->
 <link rel="stylesheet" href="styles/v169-catalogo-perfil.css?v=452">
-<script src="scripts/v169-catalogo-unico.js?v=464" defer></script>
+<script src="scripts/v169-catalogo-unico.js?v=476" defer></script>
 
 <!-- V252: estilos críticos inline al final del documento para evitar caché y precedencias históricas. -->
 
