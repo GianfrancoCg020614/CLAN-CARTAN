@@ -129,7 +129,19 @@
     }
     holder.append(grid);
   }
+  // Keep comparisons on screen during a brief transport error. The last
+  // known prices must not be used for checkout until the server confirms them.
+  let paused=false;
+  function updateAvailability(root=document){
+    const warning=root.querySelector('.cc169-offline');
+    if(warning)warning.hidden=!paused;
+    for(const b of root.querySelectorAll('.cc169-buy')){
+      if(paused&&!b.disabled){b.dataset.paused='1';b.disabled=true;}
+      if(!paused&&b.dataset.paused){delete b.dataset.paused;b.disabled=false;}
+    }
+  }
   function purchase(product,btn){
+    if(paused||btn.disabled||!rows.includes(product))return;
     if(!window.CC_V53_SESSION?.jwt){
       if(typeof window.cc77Auth==='function')window.cc77Auth(false);
       else window.alert('Regístrate como afiliado o inicia sesión para comprar. No se ha realizado ningún cargo.');
@@ -300,7 +312,7 @@
     // Nunca conservar tarifas de distribuidor en pantalla después de cerrar sesión.
     if(catalogLogin!==loginNow()){
       productDialog?.close();
-      catalogLogin=loginNow();rows=[];loaded=false;error='';revision++;
+      paused=false;catalogLogin=loginNow();rows=[];loaded=false;error='';revision++;
       void refresh();
     }
     unifyProfileLink();
@@ -339,9 +351,13 @@
     } else {
       compare(holder,matches,count);
     }
+    const warning=text('p','cc169-status cc169-offline','Mostramos la última consulta. La compra se habilitará al verificar precios y disponibilidad.');
+    warning.setAttribute('role','status');
+    holder.append(warning);
+    updateAvailability(holder);
     if(authNotice)holder.append(text('p','cc169-status',authNotice));
     const controls=text('div','cc169-catalog-controls');
-    controls.append(button('↻ Actualizar catálogo',()=>{void refresh()},'btn cc169-refresh'));
+    controls.append(button('↻ Actualizar catálogo',()=>{void refresh(true)},'btn cc169-refresh'));
     if(rows.length&&window.cc391Usd)controls.append(window.cc391Usd.note());
     holder.append(controls);
     const note=section.querySelector('.v23-shop-note');
@@ -361,10 +377,11 @@
     if(catalogLogin!==login){
       productDialog?.close();rows=[];loaded=false;catalogLogin=login;
     }
-    if(!quiet){loading=true;error='';authNotice='';revision++;schedule();}
+    if(!quiet){paused=false;loading=true;error='';authNotice='';revision++;schedule();}
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),16000);
     inFlight=(async()=>{
+      let transportError=true;
       try{
         // La sesión real se envía solo cuando existe. El servidor decide la tarifa.
         // Con sesión ausente la RPC retorna exclusivamente el precio público.
@@ -373,6 +390,8 @@
         let response=await fetch(ROOT+'/rest/v1/rpc/cc_portal_public_catalog_v3',{
           method:'POST',headers,body:'{}',signal:controller.signal
         });
+        // A rejected login, bad price or invalid payload must still clear old offers.
+        transportError=response.status===429||response.status>=500;
         let publicFallback=false;
         if(!response.ok && jwt && (response.status===401||response.status===403)){
           // Una sesión caducada no puede bloquear el catálogo PÚBLICO.
@@ -407,10 +426,15 @@
           return supplier?{...p,seller_name:supplier.public_id,supplier_logo:supplier.logo_path}:p;
         }).filter(p=>p.id&&p.title&&Number(p.price_pen)>0&&Number(p.stock)>0);
         const notice=publicFallback?'La sesión caducó. Se muestran precios públicos. Vuelve a ingresar para recuperar tu tarifa de distribuidor.':'';
+        if(paused){paused=false;updateAvailability();}
         if(quiet&&JSON.stringify(categories)===JSON.stringify(nextCategories)&&authNotice===notice&&JSON.stringify(rows)===JSON.stringify(next))return;
         categories=nextCategories;rows=next;loaded=true;error='';authNotice=notice;redraw=true;
       }catch(_){
-        if(jwt===jwtNow()){
+        if(jwt===jwtNow()&&login===loginNow()){
+          if(quiet&&transportError){
+            paused=true;updateAvailability();return;
+          }
+          paused=false;
           redraw=true;
           rows=[];loaded=false;error='No se pudo verificar el catálogo.';authNotice='';
         }
@@ -455,6 +479,9 @@
     // Actualizar las tarifas cuando el usuario regresa a la tienda desde
     // otra pestaña o se renueva su membresía.
     window.addEventListener('focus',refreshIfVisible);
+    window.addEventListener('online',()=>{
+      if(paused||error){lastVisibleRefresh=0;refreshIfVisible();}
+    });
     document.addEventListener('visibilitychange',()=>{
       if(!document.hidden)refreshIfVisible();
     });

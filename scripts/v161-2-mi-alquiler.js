@@ -36,10 +36,13 @@ const tenantText=t=>[t?.full_name,t?.document_number,t?.vehicle_plate,t?.whatsap
 const unitText=u=>[ucode(u),u.alias,u.floor,prop(u.property_id).name,prop(u.property_id).address,tenantText(tenancy(currentLease(u.id)?.tenant_id))].join(' ');
 function note(msg,error){const el=$('ma1612dialogstatus')||$('ma1612notice');if(el){el.textContent=String(msg);el.classList.toggle('error',!!error);}else if(error)console.warn('MI ALQUILER: '+msg);}
 function section(title,summary,content){return '<div class="ma1612-top"><div><small>MI ALQUILER</small><h3>'+title+'</h3><p>'+summary+'</p></div><button type="button" class="cc-ui-icon-label" data-ma-action="reload">'+(window.CCIcons?.svg('refresh')||'↻')+' Actualizar</button></div><p id="ma1612notice" role="status"></p>'+content;}
+// Preserve pending reads and saves only while the original login is active.
+const sameLogin=(login,actor)=>session()===login&&!!login?.jwt&&login.userId===actor;
 async function refresh(seq){
  const s=session();if(!s?.jwt||!s.userId){reset();throw Error('Inicia sesión para acceder a MI ALQUILER');}
- const actor=s.userId,jwt=s.jwt,current=()=>generation===seq&&session()?.userId===actor&&session()?.jwt===jwt;
+ const actor=s.userId,login=s,current=()=>generation===seq&&sameLogin(login,actor);
  await window.ccLoadBusinessCurrency?.();
+ if(!current())return;
  const raw=await withDeadline(rpc('ma_ensure_account'),'La verificación de tu cuenta');
  if(!current())return;uid=actor;
  account=Array.isArray(raw)?raw[0]:raw;
@@ -151,12 +154,12 @@ function enhance(which,target){
 function rerender(){enhance(area,$('ma1611content'));}
 let pendingLoad=null;
 function load(){
- const actor=session()?.userId,jwt=session()?.jwt;
- if(pendingLoad&&pendingLoad.actor===actor&&pendingLoad.jwt===jwt)return pendingLoad.promise;
+ const actor=session()?.userId,login=session();
+ if(pendingLoad&&pendingLoad.actor===actor&&pendingLoad.login===login)return pendingLoad.promise;
  if(uid!==actor){propertyScope='';statusScope='';account=null;properties=[];units=[];tenants=[];leases=[];events=[];}
- const seq=++generation,current=()=>generation===seq&&session()?.userId===actor&&session()?.jwt===jwt;
+ const seq=++generation,current=()=>generation===seq&&sameLogin(login,actor);
  const task=(async()=>{loading=true;rerender();try{await refresh(seq);}catch(e){if(!current())return;account=null;const el=$('ma1611content');if(el)el.innerHTML=section('No se pudieron cargar los datos','Tus registros permanecen guardados.','<p class="ma1612-error">'+esc(e.message||e)+'</p>');}finally{if(current()){loading=false;if(account)rerender();}}})();
- const record={actor,jwt,promise:task};pendingLoad=record;return task.finally(()=>{if(pendingLoad===record)pendingLoad=null;});
+ const record={actor,login,promise:task};pendingLoad=record;return task.finally(()=>{if(pendingLoad===record)pendingLoad=null;});
 }
 function dialog(title,form){
  $('ma1612dialog')?.remove();
@@ -216,7 +219,7 @@ const vehicles={MOTO:'Moto lineal',MOTOCAR:'Motocar / mototaxi',AUTO:'Auto',CAMI
 function unitRevisions(id){
  const u=unit(id);
  if(!u.id)return;
- const actor=session()?.userId,jwt=session()?.jwt;
+ const actor=session()?.userId,login=session();
  dialog('Historial de cambios · '+ucode(u),actionButton('room','← Volver a la ficha','data-unit="'+esc(id)+'"')+
   '<div class="ma428-occupants"></div>');
  const target=$('ma1612dialog').querySelector('.ma428-occupants');
@@ -228,7 +231,7 @@ function unitRevisions(id){
  async function fetchPage(before=null){
   try{
    const rows=await rpc('ma_unit_revisions_v428',{p_unit:Number(id),p_before:before});
-   if(!target.isConnected||session()?.userId!==actor||session()?.jwt!==jwt)return;
+   if(!target.isConnected||!sameLogin(login,actor))return;
    if(!Array.isArray(rows))throw Error('Respuesta inválida');
    target.querySelector('[data-ma428-more]')?.remove();
    if(!rows.length&&!before)target.textContent='Aún no hay cambios registrados.';
@@ -243,19 +246,19 @@ function unitRevisions(id){
     const more=document.createElement('button');more.type='button';more.dataset.ma428More='true';more.textContent='Ver cambios anteriores';
     more.onclick=()=>{more.disabled=true;void fetchPage(rows[19].id);};target.append(more);
    }
-  }catch(e){if(target.isConnected&&session()?.userId===actor&&session()?.jwt===jwt){const error=document.createElement('p');error.textContent=String(e.message||e);target.append(error);}}
+  }catch(e){if(target.isConnected&&sameLogin(login,actor)){const error=document.createElement('p');error.textContent=String(e.message||e);target.append(error);}}
  }
  void fetchPage();
 }
 function occupants(leaseId){
  const lease=leases.find(l=>l.id===leaseId);
  if(!lease)return;
- const actor=session()?.userId,jwt=session()?.jwt;
+ const actor=session()?.userId,login=session();
  dialog('Ocupantes · '+ucode(unit(lease.unit_id)),actionButton('room','← Volver a la ficha','data-unit="'+esc(lease.unit_id)+'"')+
   '<div class="ma428-occupants" role="status">Consultando ocupantes…</div>');
  const target=$('ma1612dialog').querySelector('.ma428-occupants');
  const active=lease.state==='ACTIVE';
- const current=()=>target.isConnected&&session()?.userId===actor&&session()?.jwt===jwt;
+ const current=()=>target.isConnected&&sameLogin(login,actor);
  rpc('ma_occupants_v428',{p_lease:leaseId}).then(rows=>{
   if(!current())return;
   if(!Array.isArray(rows))throw Error('Respuesta inválida');
@@ -349,7 +352,7 @@ async function onClick(e){const b=e.target.closest('[data-ma-action]');if(!b)ret
  }catch(err){note(err.message||err,true);}finally{busy=false;b.disabled=false;}
 }
 async function onSubmit(e){const form=e.target.closest('[data-ma-form]');if(!form)return;e.preventDefault();if(busy)return;
- if(!account?.active||uid!==session()?.userId)return;const actor=session()?.userId,jwt=session()?.jwt;
+ if(!account?.active||uid!==session()?.userId)return;const actor=session()?.userId,login=session();
  const v=k=>String(form.elements.namedItem(k)?.value??'').trim();const btn=form.querySelector('[type=submit]');const ds=$('ma1612dialogstatus');
  const label=btn?.textContent;
  busy=true;form.setAttribute('aria-busy','true');
@@ -371,7 +374,7 @@ async function onSubmit(e){const form=e.target.closest('[data-ma-form]');if(!for
    await rpc('ma_save_occupant_v428',{p_id:form.dataset.id||null,p_lease:form.dataset.lease,p_name:v('name'),
     p_document_type:v('kind'),p_document_number:v('document')||null,p_children:Number(v('children')),p_parks:parks,
     p_vehicle_type:vehicle||null,p_vehicle_plate:plate||null});
-   if(session()?.userId===actor&&session()?.jwt===jwt)occupants(form.dataset.lease);
+   if(sameLogin(login,actor))occupants(form.dataset.lease);
    return;
   }
   if(kind==='tenant'){
@@ -383,13 +386,13 @@ async function onSubmit(e){const form=e.target.closest('[data-ma-form]');if(!for
    await rpc('ma_save_tenant_v426',{p_vehicle_type:vehicle||null,p_vehicle_plate:plate||null,p_id:form.dataset.id||null,p_kind:v('kind'),p_number:v('document'),p_name:v('name'),p_whatsapp:phone,p_consent:!!form.elements.namedItem('consent').checked});
   }
   if(kind==='lease')newLease=await rpc('ma_start_lease',{p_unit:Number(v('unit')),p_tenant:v('tenant'),p_mode:v('mode'),p_start:v('start')});
-  if(session()?.userId!==actor||session()?.jwt!==jwt)return;
-  window.ma1613Invalidate?.();window.ma1614Invalidate?.();form.closest('#ma1612dialog')?.remove();await load();note('Guardado correctamente.');
-  if(kind==='unit'&&form.dataset.id&&session()?.userId===actor&&session()?.jwt===jwt)roomCard(form.dataset.id);
-  if(newLease&&v('mode')==='MONTH'&&session()?.userId===actor&&session()?.jwt===jwt){
+  if(!sameLogin(login,actor))return;
+  window.ma1613Invalidate?.();window.ma1614Invalidate?.();form.closest('#ma1612dialog')?.remove();await load();if(!sameLogin(login,actor))return;note('Guardado correctamente.');
+  if(kind==='unit'&&form.dataset.id&&sameLogin(login,actor))roomCard(form.dataset.id);
+  if(newLease&&v('mode')==='MONTH'&&sameLogin(login,actor)){
    void window.ma1613OpenServices?.(newLease,{account,leases,units,tenants,properties,sessionId:uid});
   }
- }catch(err){if(session()?.userId!==actor||session()?.jwt!==jwt)return;if(ds){ds.classList.add('error');ds.textContent='No se pudo confirmar el guardado: '+String(err.message||err);} }
+ }catch(err){if(!sameLogin(login,actor))return;if(ds){ds.classList.add('error');ds.textContent='No se pudo confirmar el guardado: '+String(err.message||err);} }
  finally{busy=false;form.removeAttribute('aria-busy');if(btn){btn.disabled=false;btn.textContent=label;}}
 }
 function init(){

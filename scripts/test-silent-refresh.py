@@ -19,6 +19,8 @@ def run(browser,width):
     page.set_default_timeout(6000)
     balance=42
     offline=False
+    hold_list=False
+    pending=[]
     errors=[]; rotations=[]; wallet_calls=[]; list_calls=[]
     page.on('pageerror',lambda exc:errors.append(str(exc)))
     page.add_init_script("""localStorage.setItem('cc_v192_refresh_token','demo-0');
@@ -53,6 +55,9 @@ def run(browser,width):
         if n=='cc455_external_list':
             list_calls.append(req.post_data_json)
             value=[dict(id=str(i),service='Netflix',client='Usuario '+str(i),expires_on='2099-12-31',capacity=5,profiles=[]) for i in range(21)]
+            if hold_list:
+                pending.append((r,value))
+                return
         if n=='cc_portal_public_catalog_v3':
             value=[dict(id=str(i),service='Netflix',title='Netflix '+str(i),duration_days=30,price_pen=10+i,stock=2,price_tier='PUBLIC') for i in range(3)]
         return r.fulfill(json=value)
@@ -77,6 +82,25 @@ def run(browser,width):
     page.wait_for_timeout(650)
     assert page.evaluate("inputBefore.isConnected&&document.activeElement===inputBefore&&inputBefore.selectionStart===2&&inputBefore.selectionEnd===7"),'Se reemplazó el buscador al recuperar el foco'
     assert len(rotations)==1,rotations
+    # A slow list request must not discard a new draft created while it was loading.
+    hold_list=True
+    with page.expect_request('**/rpc/cc455_external_list'):
+        field.press('Enter')
+    register=page.locator('.sp-register-account')
+    register.click()
+    draft=page.get_by_label('Nombre o referencia de la cuenta')
+    draft.fill('Borrador de cuenta')
+    draft.evaluate("e=>window.accountDraft=e")
+    assert len(pending)==1
+    held,rows=pending.pop()
+    hold_list=False
+    held.fulfill(json=rows)
+    expect(page.locator('.cc430-external')).to_contain_text('Guarda o cancela')
+    register.click()
+    page.locator('.cc441-service-tabs [data-service="Netflix"]').click()
+    expect(draft).to_have_value('Borrador de cuenta')
+    assert page.evaluate('accountDraft.isConnected')
+    page.locator('form.cc431-editor').get_by_role('button',name='Cancelar',exact=True).click()
     page.locator('.cc441-service-tabs [data-service="Netflix"]').click()
     field.fill('Usuario')
     field.press('Enter')

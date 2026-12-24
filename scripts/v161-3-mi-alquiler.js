@@ -59,9 +59,11 @@ function finance(context){
 }
 async function fetchMore(context,rerender){
  if(state.loading||state.loaded&&state.userId===context.sessionId)return;
- const jwt=ss()?.jwt;if(ss()?.userId!==context.sessionId)return;await window.ccLoadBusinessCurrency?.();if(ss()?.userId!==context.sessionId||ss()?.jwt!==jwt)return;
+ const login=ss();if(!login?.jwt||login.userId!==context.sessionId)return;
  state.loading=true;state.userId=context.sessionId;const started=version;
  try{
+  await window.ccLoadBusinessCurrency?.();
+  if(started!==version||ss()!==login||!login.jwt)return;
   const q='&reseller_id=eq.'+encodeURIComponent(context.sessionId);
   const urls=['ma_ledger?select=*&order=created_at.desc&limit=3000'+q,'ma_meter_readings?select=*&order=created_at.desc&limit=1500'+q,'ma_guarantee_events?select=*&order=created_at.desc&limit=1500'+q,'ma_expenses?select=*&order=created_at.desc&limit=1500'+q,'ma_subscription_events?select=*&order=created_at.desc&limit=100'+q];
   if(context.account.role==='ADMIN')urls.push('ma_accounts?select=user_id,invite_code,bonus_pen,subscription_until,suspended&order=created_at.desc&limit=200');
@@ -70,15 +72,15 @@ async function fetchMore(context,rerender){
    context.account.role==='ADMIN'?rpc('cc_admin_users_compact_v1').catch(()=>[]):Promise.resolve([]),
    rpc('ma388_summary')
   ]);
-  if(ss()?.userId!==context.sessionId||ss()?.jwt!==jwt)return;
+  if(ss()?.userId!==context.sessionId||ss()!==login||!login?.jwt)return;
   if(version!==started)return;
   if(!Array.isArray(complete?.summary)||!Array.isArray(complete.leases))throw Error('No se pudieron verificar los saldos completos.');
   state.summary=complete.summary;state.balances=complete.leases;
   [state.ledger,state.meters,state.guarantees,state.expenses,state.subscriptions]=items.slice(0,5).map(i=>Array.isArray(i)?i:[]);
   const names=new Map((Array.isArray(clanUsers)?clanUsers:[]).map(u=>[u.id,u.code]));
   state.adminAccounts=Array.isArray(items[5])?items[5].map(a=>({...a,invite_code:names.get(a.user_id)||'CLAN pendiente'})):[];state.loaded=true;state.error=null;
- }catch(e){if(version!==started||ss()?.userId!==context.sessionId||ss()?.jwt!==jwt)return;state.loaded=false;state.error='No se pudo cargar contabilidad: '+String(e.message||e);}
- finally{if(version===started&&state.userId===context.sessionId&&ss()?.jwt===jwt){state.loading=false;rerender?.();}}
+ }catch(e){if(version!==started||ss()?.userId!==context.sessionId||ss()!==login||!login?.jwt)return;state.loaded=false;state.error='No se pudo cargar contabilidad: '+String(e.message||e);}
+ finally{if(version===started&&state.userId===context.sessionId&&ss()===login&&!!login?.jwt){state.loading=false;rerender?.();}}
 }
 function enhance(area,target,context){
  if(!context?.account||!ss()?.jwt||context.sessionId!==ss()?.userId)return false;
@@ -147,9 +149,9 @@ function leaseDialog(act,id){const lease=current?.leases.find(x=>x.id===id),pnam
  dialog(({payment:'Registrar pago',fixed:'Tarifa fija',meter:'Registrar consumo',guarantee:'Movimiento de garantía',history:'Historial del contrato'})[act],form);if(act==='history')void leaseHistory(id,$('ma388-history'));
 }
 async function leaseHistory(id,target,page=0){
- const owner=ss()?.userId,jwt=ss()?.jwt;
+ const owner=ss()?.userId,login=ss();
  try{const rows=await api('ma_ledger?select=id,label,due_on,amount_pen,currency&reseller_id=eq.'+encodeURIComponent(owner)+'&lease_id=eq.'+encodeURIComponent(id)+'&order=created_at.desc,id.desc&limit=21&offset='+(page*20));
- if(!target?.isConnected||ss()?.userId!==owner||ss()?.jwt!==jwt)return;
+ if(!target?.isConnected||ss()?.userId!==owner||ss()!==login||!login?.jwt)return;
  if(!Array.isArray(rows))throw Error('Respuesta de historial inválida');
  target.innerHTML=rows.length?'<div class="ma3-table"><table><thead><tr><th>Vencimiento</th><th>Movimiento</th><th>Importe</th></tr></thead><tbody>'+rows.slice(0,20).map(m=>'<tr><td>'+esc(m.due_on||'Sin vencimiento')+'</td><td>'+esc(m.label)+'</td><td>'+cash(m.amount_pen,m.currency)+'</td></tr>').join('')+'</tbody></table></div>':'<p>Sin movimientos en esta página.</p>';
  if(page||rows.length>20){const controls=document.createElement('div');controls.className='ma388-pages';for(const [label,next,enabled]of[['Anterior',page-1,page>0],['Siguiente',page+1,rows.length>20]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!enabled;b.onclick=()=>void leaseHistory(id,target,next);controls.append(b);}target.append(controls);}
@@ -180,7 +182,7 @@ async function onClick(e){const b=e.target.closest('[data-ma3-action]');if(!b)re
 async function onSubmit(e){const f=e.target.closest('[data-ma3-form]');if(!f)return;e.preventDefault();e.stopPropagation();if(busy)return;if(!current?.account?.active||current.sessionId!==ss()?.userId)return;busy=true;
  const button=f.querySelector('button[type=submit]');if(button)button.disabled=true;
  const v=k=>String(f.elements.namedItem(k)?.value||'').trim();const num=k=>Number(v(k));const request=f.dataset.request||(f.dataset.request=uuid());
- const actor=ss()?.userId,jwt=ss()?.jwt;const id=f.dataset.lease,kind=f.dataset.ma3Form;
+ const actor=ss()?.userId,login=ss();const id=f.dataset.lease,kind=f.dataset.ma3Form;
  try{
   if(kind==='monthly')await rpc('ma_services_v426',{p_lease:id,p_service:f.dataset.service,p_cycle:num('cycle'),
    p_request:request,...(f.dataset.service==='LUZ'?{p_reading:num('reading'),p_price:num('price')}:{p_adults:num('adults')})});
@@ -190,9 +192,9 @@ async function onSubmit(e){const f=e.target.closest('[data-ma3-form]');if(!f)ret
   if(kind==='guarantee')await rpc('ma_record_guarantee',{p_lease:id,p_action:v('action'),p_amount:num('amount'),p_reason:v('reason'),p_request:request});
   if(kind==='expense')await rpc('ma_record_expense',{p_unit:v('unit')?Number(v('unit')):null,p_category:v('category'),p_description:v('description'),p_amount:num('amount'),p_method:v('method'),p_request:request});
   if(kind==='bonus')await rpc('ma_admin_grant_bonus',{p_reseller:v('reseller'),p_amount:num('amount'),p_note:v('note'),p_request:request});
-  if(ss()?.userId!==actor||ss()?.jwt!==jwt)return;
+  if(ss()?.userId!==actor||ss()!==login||!login?.jwt)return;
   window.ma1614Invalidate?.();f.closest('#ma3dialog')?.remove();await reload();message('Movimiento guardado y auditado.');
- }catch(ex){if(ss()?.userId!==actor||ss()?.jwt!==jwt)return;const p=$('ma3-dialog-status')||$('ma3-status');if(p){p.textContent='No se pudo confirmar el guardado: '+String(ex.message||ex);p.classList.add('ma3-error');}}
+ }catch(ex){if(ss()?.userId!==actor||ss()!==login||!login?.jwt)return;const p=$('ma3-dialog-status')||$('ma3-status');if(p){p.textContent='No se pudo confirmar el guardado: '+String(ex.message||ex);p.classList.add('ma3-error');}}
  finally{busy=false;if(button)button.disabled=false;}
 }
 function init(){document.addEventListener('cc192-session-ended',()=>{version++;reset();});document.addEventListener('ma388-search',e=>{financePage=0;searchQuery=String(e.detail?.query||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(current&&document.querySelector('.ma1611-nav [data-area=finanzas].active'))enhance('finanzas',$('ma1611content'),current);});document.addEventListener('click',onClick);document.addEventListener('submit',onSubmit);document.addEventListener('click',e=>{if(e.target.closest('#cc54logout'))reset();},true);}
@@ -201,9 +203,9 @@ async function openLeaseRecord(action,title,id,context){
  if(state.userId!==context.sessionId)reset();
  current=context;
  dialog(title,'<p>Consultando movimientos…</p>');
- const pending=$('ma3dialog'),jwt=ss()?.jwt;
+ const pending=$('ma3dialog'),login=ss();
  await fetchMore(context);
- if(!pending?.isConnected||context.sessionId!==ss()?.userId||jwt!==ss()?.jwt)return;
+ if(!pending?.isConnected||context.sessionId!==ss()?.userId||ss()!==login||!login?.jwt)return;
  if(action==='payment'&&!state.loaded){message(state.error||'Intenta nuevamente cuando termine la consulta.',true);return;}
  leaseDialog(action,id);
 }
