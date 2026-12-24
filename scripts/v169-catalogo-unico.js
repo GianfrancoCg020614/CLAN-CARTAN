@@ -20,27 +20,113 @@
   const text=(tag,cls,content)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(content!==undefined)x.textContent=String(content);return x;};
   const button=(caption,handle,cls)=>{const b=text('button',cls,caption);b.type='button';b.addEventListener('click',handle);return b;};
   const isStreaming=service=>/netflix|youtube|disney|prime|hbo|max|spotify|crunchyroll|paramount|stream/i.test(service||'');
+  const defaults=['Streaming','Recursos','Entrenamiento','Audio y música','Inteligencia artificial','Videojuegos'];
+  let categories=defaults, selected='', lastQuery='', duration='', access='', sort='price';
+  const service=p=>String(!p.service||p.service==='Otro'?p.catalog_service||p.title:p.service).trim();
+  const type=p=>p.access_type||(/cuenta completa/i.test(p.title)?'Cuenta completa':/perfil/i.test(p.title)?'Perfil':'Sin especificar');
+  function category(p){
+    if(p.category)return p.category;
+    const name=normalize(service(p));
+    if(/spotify|deezer|tidal|music/.test(name))return 'Audio y música';
+    if(/chatgpt|claude|gemini|openai|copilot/.test(name))return 'Inteligencia artificial';
+    if(/xbox|playstation|steam|nintendo|game pass/.test(name))return 'Videojuegos';
+    if(/fitness|entrenamiento|gym/.test(name))return 'Entrenamiento';
+    return isStreaming(name)?'Streaming':'Recursos';
+  }
   function categoryMatches(row){
     const chosen=(typeof ui!=='undefined'&&ui.storeCategory)||'Todos';
-    if(chosen==='Todos')return true;
-    if(chosen==='Streaming')return isStreaming(row.service);
-    if(chosen==='Recursos')return !isStreaming(row.service);
-    return true;
+    return chosen==='Todos'||chosen===category(row);
   }
+  const needs=new Map([
+    ['Streaming','ver peliculas series entretenimiento cine television'],
+    ['Audio y música','oir escuchar musica canciones podcast'],
+    ['Entrenamiento','hacer ejercicio entrenar fitness deporte'],
+    ['Inteligencia artificial','ia escribir redactar estudiar asistente generar texto'],
+    ['Videojuegos','jugar juegos gaming consola'],
+    ['Recursos','herramientas recursos digitales']
+  ]);
   const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .toLocaleLowerCase('es').replace(/\+/g,' plus ').replace(/[^a-z0-9]+/g,' ').trim();
-  function searchMatches(row,query){
-    const category=isStreaming(row.service)?'Streaming':'Recursos';
-    const searchable=normalize([row.service,row.title,row.description,category,row.seller_name,row.seller_display_name].join(' '));
-    return normalize(query).split(' ').every(term=>searchable.includes(term));
+  const terms=q=>normalize(q).split(' ').filter(w=>w&&!['quiero','para','una','un','de','el','la','y','por'].includes(w));
+  function near(term,word){
+    if(term.length<5||Math.abs(term.length-word.length)>1)return false;
+    let i=0,j=0,changes=0;
+    while(i<term.length&&j<word.length){
+      if(term[i]===word[j]){i++;j++;continue;}
+      if(++changes>1)return false;
+      if(term.length>=word.length)i++;
+      if(word.length>=term.length)j++;
+    }
+    return changes+term.length-i+word.length-j<=1;
+  }
+  function score(row,query){
+    const group=category(row),name=normalize(service(row)),provider=normalize(seller(row)),q=normalize(query);
+    if(!q)return 1;
+    if(name===q||provider===q)return 100;
+    const direct=name+' '+provider;
+    const searchable=normalize([direct,row.title,row.description,group,needs.get(group),type(row),row.duration_days+' dias',Number(row.duration_days)===30?'mensual 1 mes':''].join(' '));
+    const words=direct.split(' ');
+    let rank=1;
+    for(const term of terms(q)){
+      if(direct.includes(term))rank+=8;
+      else if(searchable.includes(term))rank+=3;
+      else if(!words.some(word=>near(term,word)))return 0;
+    }
+    return rank;
   }
   function updateSuggestions(input,query){
     const suggestions=el('cc423-suggestions');
     if(!suggestions)return;
-    const titles=query.trim()?rows.filter(row=>categoryMatches(row)&&searchMatches(row,query)).map(row=>row.title):[];
-    suggestions.replaceChildren(...[...new Set(titles)].slice(0,5).map(title=>text('option','',title)));
+    const list=query.trim()?rows.filter(row=>categoryMatches(row)&&score(row,query)).flatMap(row=>[service(row),row.seller_name]).filter(Boolean):[];
+    const choices=[...new Set(list)].sort((a,b)=>Number(normalize(b).includes(normalize(query)))-Number(normalize(a).includes(normalize(query))));
+    suggestions.replaceChildren(...choices.slice(0,7).map(title=>new Option(title,title)));
     const clear=el('cc423-clear');
-    clear.hidden=!input?.value;
+    if(clear)clear.hidden=!input?.value;
+  }
+  function compare(holder,matches,count){
+    const groups=new Map();
+    for(const row of matches){
+      const key=normalize(service(row));
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(row);
+    }
+    const redraw=()=>{revision++;render();};
+    const grid=text('div','products v6-grid v23-product-grid cc169-verified-grid');
+    grid.dataset.cc169Source='verified';
+    if(!groups.has(selected))selected='';
+    if(!selected){
+      for(const [key,offers] of groups){
+        if(offers.length===1){grid.append(buildCard(offers[0]));continue;}
+        const card=button('',()=>{selected=key;duration=access='';redraw()},'cc-service');
+        const mark=window.CCStreamVisual?.serviceMark(service(offers[0]));
+        if(mark)card.append(mark);
+        card.append(text('small','',category(offers[0])),text('strong','',service(offers[0])),
+          text('span','','Desde '+money(Math.min(...offers.map(o=>Number(o.price_pen))))),
+          text('b','','Comparar '+offers.length+' ofertas →'));
+        grid.append(card);
+      }
+    }else{
+      const offers=groups.get(selected);
+      const bar=text('div','cc-compare');
+      bar.append(button('← Volver',()=>{selected='';redraw()},'cc-back'),text('strong','',service(offers[0])));
+      function filter(label,options,value,change){
+        const select=text('select');select.setAttribute('aria-label',label);
+        for(const [key,name] of options)select.add(new Option(name,key));
+        select.value=value;
+        select.onchange=()=>{change(select.value);redraw();document.querySelector('.cc-compare select[aria-label="'+label+'"]')?.focus()};
+        bar.append(select);
+      }
+      filter('Duración',[['','Toda duración'],...[...new Set(offers.map(o=>Number(o.duration_days)))].sort((a,b)=>a-b).map(n=>[String(n),n+' días'])],duration,v=>duration=v);
+      filter('Acceso',[['','Todo acceso'],...[...new Set(offers.map(type))].map(v=>[v,v])],access,v=>access=v);
+      filter('Orden',[['price','Menor precio'],['duration','Mayor duración'],['seller','Proveedor A–Z']],sort,v=>sort=v);
+      holder.append(bar);
+      const filtered=offers.filter(o=>(!duration||String(o.duration_days)===duration)&&(!access||type(o)===access));
+      filtered.sort((a,b)=>sort==='duration'?b.duration_days-a.duration_days:sort==='seller'?seller(a).localeCompare(seller(b),'es'):a.price_pen-b.price_pen);
+      if(count)count.textContent=filtered.length+' de '+offers.length+' ofertas';
+      if(!filtered.length)holder.append(text('p','cc169-status','No hay ofertas con esta combinación. Cambia los filtros.'));
+      filtered.forEach(p=>grid.append(buildCard(p)));
+    }
+    holder.append(grid);
   }
   function purchase(product,btn){
     if(!window.CC_V53_SESSION?.jwt){
@@ -141,9 +227,9 @@
     }else fallback();
     const body=text('div','product-body');
     const meta=text('div','product-topmeta');
-    const category=text('span','v23-product-category',isStreaming(product.service)?'Streaming':'Recursos');
+    const badge=text('span','v23-product-category',category(product));
     const serviceMark=window.CCStreamVisual?.serviceMark(product.service);
-    meta.append(category);
+    meta.append(badge);
     meta.append(text('span','availability-badge',product.stock+' disponible'+(Number(product.stock)===1?'':'s')));
     const byline=text('p','cc423-seller');
     if(/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(product.supplier_logo||'')){
@@ -157,7 +243,7 @@
     const heading=text('h3','cc169-offer-title');
     if(serviceMark)heading.append(serviceMark);
     heading.append(button(product.title,()=>openProduct(product),'cc423-title-button'));
-    body.append(heading,meta,byline,text('p','cc423-service-meta','Acceso digital · '+product.duration_days+' días'));
+    body.append(heading,meta,byline,text('p','cc423-service-meta',type(product)+' · '+product.duration_days+' días'));
     const priceBox=text('div','v23-card-price');
     const tier=product.price_tier==='DISTRIBUTOR';
     const amount=text('div','');
@@ -212,12 +298,20 @@
     const chosen=(typeof ui!=='undefined'?ui.storeCategory:'Todos');
     const input=el('cc117-search');
     const term=input?.value??(typeof ui!=='undefined'?ui.storeSearch:'');
+    if(input)input.placeholder='Servicio, proveedor o necesidad…';
+    if(lastQuery!==JSON.stringify([term,chosen])){selected='';lastQuery=JSON.stringify([term,chosen]);}
+    const strip=document.querySelector('.cc117-category-strip');
+    if(strip&&typeof cc117CategoryButton==='function'&&strip.dataset.categories!==JSON.stringify(categories)){
+      strip.dataset.categories=JSON.stringify(categories);
+      strip.innerHTML=['Todos',...categories].map(cc117CategoryButton).join('');
+    }
     const state=revision+'|'+chosen+'|'+term+'|'+!!window.CC_V53_SESSION?.jwt+'|'+section.querySelectorAll('.cc169-result').length;
     if(section.dataset.cc169State===state)return;
     section.dataset.cc169State=state;
     // El contenido de demostración NO es inventario: reemplazarlo, nunca combinarlo.
     section.querySelectorAll('.v23-product-grid,.v23-empty,.cc169-result').forEach(n=>n.remove());
-    const matches=rows.filter(x=>categoryMatches(x)&&searchMatches(x,term));
+    const matches=rows.filter(categoryMatches).map(row=>({row,rank:score(row,term)}))
+      .filter(x=>x.rank).sort((a,b)=>b.rank-a.rank||service(a.row).localeCompare(service(b.row),'es')).map(x=>x.row);
     updateSuggestions(input,term);
     const count=section.querySelector('.v23-count');
     if(count)count.textContent=loading?' Consultando…':loaded?matches.length+' producto'+(matches.length===1?'':'s'):' Sin verificación';
@@ -231,8 +325,7 @@
         'No encontramos servicios publicados para esta búsqueda.':
         'Todavía no hay productos disponibles. Las nuevas publicaciones aparecerán aquí.'));
     } else {
-      const grid=text('div','products v6-grid v23-product-grid cc169-verified-grid');
-      grid.dataset.cc169Source='verified';matches.forEach(p=>grid.append(buildCard(p)));holder.append(grid);
+      compare(holder,matches,count);
     }
     if(authNotice)holder.append(text('p','cc169-status',authNotice));
     const controls=text('div','cc169-catalog-controls');
@@ -286,8 +379,14 @@
           signal:controller.signal
         }).then(r=>r.ok?r.json():[]).catch(()=>[]);
         if(jwt!==jwtNow())return;
+        const info=await fetch(ROOT+'/rest/v1/rpc/cc_catalog_facets',{
+          method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:'{}',signal:controller.signal
+        }).then(r=>r.ok?r.json():null).catch(()=>null);
+        if(jwt!==jwtNow())return;
+        categories=[...new Set([...defaults,...(info?.categories||[])])];
         const suppliers=new Map((Array.isArray(supplierRows)?supplierRows:[]).map(s=>[s.product_id,s]));
         rows=result.map(p=>{
+          p={...p,...info?.offers?.[p.id]};
           const supplier=suppliers.get(p.id);
           return supplier?{...p,seller_name:supplier.public_id,supplier_logo:supplier.logo_path}:p;
         }).filter(p=>p.id&&p.title&&Number(p.price_pen)>0&&Number(p.stock)>0);

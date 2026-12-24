@@ -1,0 +1,36 @@
+.cc169-result .cc-service,.cc-compare,.cc-category-editor,.cc-category-list{
+ display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+}
+.cc169-result .cc-service{
+ position:relative;overflow:hidden;flex-direction:column;align-items:flex-start;
+ padding:24px!important;text-align:left;min-height:210px;border:1px solid #427582;
+ background:radial-gradient(circle at 100% 0%,#185668,transparent 70%),#0c1b32!important;
+ color:#f3fbff!important;border-radius:22px!important;cursor:pointer;
+ box-shadow:0 8px 22px #00163220;transition:transform .2s ease,box-shadow .2s ease;
+}
+.cc-service strong{font-size:1.55rem;overflow-wrap:anywhere}
+.cc-service small{color:#a7cde2;letter-spacing:.04em}
+.cc-service b{margin-top:auto;color:#80f1d2}
+.cc-service svg,.cc-service img{max-width:48px;max-height:48px}
+.cc-compare{margin:12px 0 22px;padding:16px;border:1px solid #7496aa55;border-radius:18px}
+.cc-compare strong{font-size:1.3rem;flex:1 1 140px;overflow-wrap:anywhere}
+.cc-compare :is(select,button),.cc-category-editor input,.cc-category-chip{
+ background:#10253c;color:#f5fcff;border:1px solid #537691;border-radius:12px;
+ font:inherit;padding:10px 14px;min-height:44px;max-width:100%;
+}
+.cc-compare select{flex:1 1 148px;cursor:pointer}
+.cc-category-editor{margin-top:22px}
+.cc-category-editor input{flex:1 1 200px}
+.cc-category-chip{overflow-wrap:anywhere}
+html body.view-store #app .cc117-category-strip{display:flex!important;overflow:auto;gap:8px}
+html body.view-store #app .cc117-category-item{white-space:nowrap;flex:none!important}
+#cc166-panel[data-catalog] #cc166-top-actions button{transition:background .2s ease,transform .2s ease;min-height:42px}
+#cc166-panel[data-catalog] #cc166-top-actions [aria-current=page]{background:#7eeed3!important;color:#072239!important}
+#cc166-panel[data-catalog] #cc166-content{overflow-wrap:anywhere}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .cc169-result .cc-service:hover{transform:translateY(-3px);box-shadow:0 12px 26px #00163240}
+}
+@media(max-width:640px){
+ #cc166-panel[data-catalog] #cc166-top-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ #cc166-panel[data-catalog] #cc166-top-actions button{white-space:normal}
+}

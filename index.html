@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
 (() => {
- const route = /^\/auth\/(admin|superreseller)-login\/?$/.exec(location.pathname);
+ if(/^\/auth\/(admin|superreseller)-login\/?$/.test(location.pathname)){
+   location.replace('/');return;
+ }
  if(location.pathname==='/control') {
    document.documentElement.dataset.ccPrivatePanel='control';
- } else if(!route)return;
- if(route)document.documentElement.dataset.ccPrivatePanel=route[1];
+ } else return;
  const base=document.createElement('base');base.href='/';document.head.append(base);
  const robots=document.createElement('meta');robots.name='robots';robots.content='noindex, nofollow';document.head.append(robots);
  for(const href of ['/styles/privileged-login.css','/styles/privileged-email-step.css']){
@@ -2560,6 +2561,7 @@ body.light .ccc-v50-maker-divider{background:#d7dce2}
 <link rel="stylesheet" href="styles/v246-admin-users.css?v=316">
 <link rel="stylesheet" href="styles/v260-all-business-ui.css?v=389">
 <link rel="stylesheet" href="styles/v389-stream-premium.css?v=389">
+<link rel="stylesheet" href="/styles/control-catalog.css?v=476">
 </head>
 <body>
 <div id="app"></div>
@@ -3211,7 +3213,7 @@ function renderStore(){
      <datalist id="cc423-suggestions"></datalist>
      <button type="button" id="cc423-clear" hidden aria-label="Limpiar búsqueda" onclick="const field=document.getElementById('cc117-search');field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));field.focus()">✕</button>
     </div>
-    <nav class="cc117-category-strip" aria-label="Categorías de productos">${['Todos','Streaming','Recursos'].map(cc117CategoryButton).join('')}</nav>
+    <nav class="cc117-category-strip" aria-label="Categorías de productos">${['Todos','Streaming','Recursos','Entrenamiento','Audio y música','Inteligencia artificial','Videojuegos'].map(cc117CategoryButton).join('')}</nav>
    </div>
    <div class="v23-shop-note">Consultando catálogo…</div>
   </div>
@@ -4883,7 +4885,7 @@ async function ccInstallSession(auth,expectedGeneration){
  try{admins=await api('/rest/v1/cc_admins?select=user_id&user_id=eq.'+encodeURIComponent(me.id),{},jwt)}
  catch(error){if(ccRequiredPrivilegedPanel(error))throw error;console.warn('Sin respuesta de permisos ADMIN:',error?.message||error)}
  if(expectedGeneration!==ccAuthGeneration)return false;
- const isAdmin=Array.isArray(admins)&&admins.some(x=>x.user_id===me.id);
+ const isAdmin=catalogControl&&Array.isArray(admins)&&admins.some(x=>x.user_id===me.id);
  let authorized=false,commercialRole=null;
  if(!isAdmin){
   let memberships=[];
@@ -4898,7 +4900,7 @@ async function ccInstallSession(auth,expectedGeneration){
  sessionToken=jwt;refreshToken=auth.refresh_token;verified=true;
  ccNextRefreshAt=Date.now()+Math.max(60,Number(auth.expires_in)||3600)*1000-180000;
  window.CC_V53_SESSION={jwt,userId:me.id,root,key,isAdmin,isReseller:authorized,
-  ...(isAdmin?{}:{commercialRole}),
+  ...(isAdmin?{}:{commercialRole:!catalogControl&&commercialRole==='SUPER_RESELLER'?'RESELLER':commercialRole}),
   displayName:String(me.user_metadata?.full_name||me.user_metadata?.display_name||me.email?.split('@')[0]||'Usuario')};
  ccSaveToken(refreshToken);
  gate.style.display='none';
@@ -4906,7 +4908,7 @@ async function ccInstallSession(auth,expectedGeneration){
  document.getElementById('cc54logout')?.style.setProperty('display','block');
  if(!isAdmin)document.getElementById('cy53open')?.style.setProperty('display','block');
  document.getElementById('cc-real-banner')?.remove();
- try{if(typeof cc79AfterLogin==='function')cc79AfterLogin();
+ if(!catalogControl)try{if(typeof cc79AfterLogin==='function')cc79AfterLogin();
  else document.getElementById('cc77home')?.style.setProperty('display','block')}
  catch(error){console.warn('Sesión válida, falló la vista:',error?.message||error)}
  document.dispatchEvent(new Event('cc192-session-ready'));
@@ -4969,6 +4971,9 @@ async function refreshSupabaseSession(force=false){
  })();
  try{await refreshPending}finally{refreshPending=null}
 }
+if(catalogControl)document.addEventListener('cc192-session-ended',()=>{
+ delete document.documentElement.dataset.ccControlVerified;
+});
 window.ccV192RestoreSession=ccRestoreSession;
 window.cc394InstallOAuthSession=auth=>privatePanel?false:ccInstallSession(auth,++ccAuthGeneration);
 window.ccV192Logout=async function(){
@@ -4992,7 +4997,7 @@ window.addEventListener('focus',()=>{
  else void refreshSupabaseSession();
 });
 window.addEventListener('storage',event=>{
- if(event.key!==CC_SESSION_KEY)return;
+ if(catalogControl||event.key!==CC_SESSION_KEY)return;
  if(!event.newValue&&window.CC_V53_SESSION){
   ccAuthGeneration++;refreshToken=null;sessionToken=null;verified=false;
   window.CC_V53_SESSION=null;gate.style.display='flex';
@@ -5032,6 +5037,7 @@ async function signIn(event){
     onVerified:async()=>{
      if(!await ccInstallSession(auth,gen))throw Error('La sesión cambió. Vuelve a ingresar.');
      if(catalogControl){
+      document.documentElement.dataset.ccControlVerified='';
       window.cc166OpenPanel?.();
       return;
      }
@@ -6198,7 +6204,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <link rel="stylesheet" href="styles/v394-account-admin.css?v=394">
 <script src="scripts/v394-account-admin.js?v=430"></script>
 <script src="scripts/v394-social-auth.js?v=394"></script>
-<script src="scripts/v151-portal-polish.js?v=475"></script>
+<script src="scripts/v151-portal-polish.js?v=476"></script>
 <script src="scripts/v311-business-dialogs.js?v=317" defer></script>
 <link rel="stylesheet" href="styles/v318-delivery-codes.css?v=319">
 <script src="scripts/v318-delivery-codes.js?v=319" defer></script>
@@ -6214,7 +6220,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <script src="scripts/v223-contacto-portada.js?v=223" defer></script>
 <!-- STREAMBULLS: catálogo unificado y estilos de navegación (carga efectiva). -->
 <link rel="stylesheet" href="styles/v169-catalogo-perfil.css?v=452">
-<script src="scripts/v169-catalogo-unico.js?v=464" defer></script>
+<script src="scripts/v169-catalogo-unico.js?v=476" defer></script>
 
 <!-- V252: estilos críticos inline al final del documento para evitar caché y precedencias históricas. -->
 

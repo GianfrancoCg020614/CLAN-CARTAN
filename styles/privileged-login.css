@@ -2,7 +2,7 @@ html[data-cc-private-panel] body {
   color-scheme: dark;
   background: #060a16;
 }
-html[data-cc-private-panel] body > :not(#cc-real-login,.cc-private-email) {
+html[data-cc-private-panel]:not([data-cc-control-verified]) body > :not(#cc-real-login,.cc-private-email) {
   visibility: hidden;
 }
 html[data-cc-private-panel] body > .cc-private-email {

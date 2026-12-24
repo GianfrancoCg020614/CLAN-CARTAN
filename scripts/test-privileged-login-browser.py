@@ -31,8 +31,8 @@ try:
         for panel, title, width in (
             ("admin","Control de catálogo",1366),
             ("superreseller","Control de catálogo",390),
-            ("admin", "Panel Admin", 1366),
-            ("superreseller", "Panel Súper Reseller", 390),
+            ("reseller","Control de catálogo",390),
+
         ):
             context = browser.new_context(viewport={"width": width, "height": 844})
             context.add_init_script("""
@@ -46,6 +46,7 @@ try:
             otp_calls, auth_calls = [], []
             fail_next_issue = False
 
+            categories = ["Streaming"]
             def intercept(route):
                 request = route.request
                 if request.url.startswith(root + "/"):
@@ -77,6 +78,12 @@ try:
                     else:
                         assert data["challenge"] == "local-challenge"
                         route.fulfill(json={"verified": data["code"] == "123456"})
+                elif "cc_catalog_facets" in request.url:
+                    route.fulfill(json={"categories":categories})
+                elif "cc_catalog_add_category" in request.url:
+                    assert panel=="admin"
+                    categories.append(request.post_data_json["p_name"])
+                    route.fulfill(json=categories[-1])
                 elif "cc_privileged_panel_eligible" in request.url:
                     route.fulfill(json=request.post_data_json["p_panel"] == panel)
                 elif "cc_portal_super_resellers?" in request.url:
@@ -96,8 +103,13 @@ try:
 
             context.route("**/*", intercept)
             page = context.new_page()
-            control = title == "Control de catálogo"
-            page.goto(root + ("/control" if control else "/auth/" + panel + "-login"))
+            page.goto(root + "/")
+            page.wait_for_function("typeof window.cc166OpenPanel==='function'")
+            page.evaluate("""uid=>{window.CC_V53_SESSION={root:'https://pqalxtrcyrpmwqdlibqd.supabase.co',key:'fixture',jwt:'normal',userId:uid};cc166OpenPanel()}""",uid)
+            expect(page.locator("#cc166-role")).to_contain_text("Cuenta verificada")
+            expect(page.locator("#cc166-nav")).not_to_contain_text("Mis publicaciones")
+            expect(page.locator("#cc166-nav")).not_to_contain_text("Usuarios")
+            page.goto(root + "/control")
             expect(page.get_by_role("heading", name=title)).to_be_visible()
             expect(page.locator(".cc-private-brand img")).to_be_visible()
             expect(page.get_by_role("button", name="Crear cuenta nueva")).to_be_hidden()
@@ -113,6 +125,12 @@ try:
             assert page.locator("#cc-real-pass").get_attribute("type") == "text"
             page.get_by_role("button", name="Ocultar", exact=True).click()
 
+            if panel == "reseller":
+                sign_in()
+                expect(page.locator("#cc-real-status")).to_contain_text("no tiene acceso")
+                assert not otp_calls
+                context.close()
+                continue
             fail_next_issue = True
             sign_in()
             expect(page.locator("#cc-real-status")).to_contain_text("no está disponible")
@@ -139,28 +157,27 @@ try:
             field.fill("123456")
             dialog.get_by_role("button", name="Verificar", exact=True).click()
             expect(dialog).to_be_hidden()
-            if control:
-                assert page.url == root + "/control"
-                assert page.evaluate("localStorage.getItem('cc_v192_refresh_token')") is None
-                bar = page.locator("#cc166-top-actions")
-                expect(bar).to_contain_text("Súper resellers" if panel=="admin" else "Mis cuentas")
-                expect(bar.locator("button").first).to_be_visible()
-                if panel == "admin":
-                    expect(page.locator("#cc166-publish-form")).to_have_count(0)
-                    bar.get_by_text("Súper resellers", exact=True).click()
-                else:
-                    expect(page.locator("#cc166-publish-form")).to_be_attached()
-                    bar.get_by_text("Mis cuentas", exact=True).click()
-                expect(bar.locator('[aria-current="page"]')).to_have_text("Súper resellers" if panel=="admin" else "Mis cuentas")
-                expect(bar).not_to_contain_text("Mis publicaciones" if panel=="admin" else "Súper resellers")
-                context.close()
-                continue
-            page.wait_for_function("window.CC_V53_SESSION?.jwt === 'session-only' && location.pathname === '/'")
-            assert page.evaluate("localStorage.getItem('cc_v192_refresh_token')") == "refresh-only"
-            assert page.evaluate("window.CC_V53_SESSION.isAdmin") is (panel == "admin")
-            assert [call["action"] for call in otp_calls] == ["issue", "issue", "issue", "verify", "verify"]
-            assert auth_calls.count("user") == 1
-            assert auth_calls.count("logout?scope=local") == 2
+            assert [call["action"] for call in otp_calls] == ["issue","issue","issue","verify","verify"]
+            assert page.url == root + "/control"
+            assert page.evaluate("localStorage.getItem('cc_v192_refresh_token')") is None
+            bar = page.locator("#cc166-top-actions")
+            expect(bar).to_contain_text("Súper resellers" if panel=="admin" else "Mis cuentas")
+            expect(bar.locator("button").first).to_be_visible()
+            if panel == "admin":
+                expect(page.locator("#cc166-publish-form")).to_have_count(0)
+                bar.get_by_text("Plataformas",exact=True).click()
+                for platform in ["COBRA YA","MI COCHERA","MI ALQUILER","STREAM BULL"]:
+                    expect(page.locator("#cc166-content")).to_contain_text(platform)
+                bar.get_by_text("Categorías",exact=True).click()
+                page.get_by_placeholder("Nombre de la categoría").fill("Libros")
+                page.get_by_text("＋ Agregar categoría nueva",exact=True).click()
+                expect(page.locator(".cc-category-list")).to_contain_text("Libros")
+                bar.get_by_text("Súper resellers", exact=True).click()
+            else:
+                expect(page.locator("#cc166-publish-form")).to_be_attached()
+                bar.get_by_text("Mis cuentas", exact=True).click()
+            expect(bar.locator('[aria-current="page"]')).to_have_text("Súper resellers" if panel=="admin" else "Mis cuentas")
+            expect(bar).not_to_contain_text("Mis publicaciones" if panel=="admin" else "Súper resellers")
             context.close()
         browser.close()
 finally:

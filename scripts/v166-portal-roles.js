@@ -1910,6 +1910,43 @@ function supplierOnboarding(page,draft){
  welcome.append(supplierProfile(null,true));page.append(welcome);
 }
 
+async function loadCategories(target){
+ try{
+  const response=await api('rpc/cc_catalog_facets','POST',{});
+  if(!response?.categories?.length)throw Error();
+  for(const name of response.categories){
+   if(target.tagName==='SELECT')target.add(new Option(name,name));
+   else target.append(make('span','cc-category-chip',name));
+  }
+ }catch{
+  if(target.tagName==='SELECT')target.options[0].text='Categorías no disponibles';
+  else target.textContent='No se pudieron cargar las categorías.';
+ }
+}
+function manageCategories(page){
+ title(page,'Categorías','Organiza los servicios del catálogo público.');
+ const list=make('div','cc-category-list');
+ const editor=make('form','cc-category-editor');
+ const input=make('input');
+ input.placeholder='Nombre de la categoría';input.setAttribute('aria-label',input.placeholder);
+ input.required=true;input.minLength=2;input.maxLength=40;
+ const add=make('button','cc166-primary','＋ Agregar categoría nueva');
+ const status=make('p','cc166-note');status.setAttribute('role','status');
+ editor.append(input,add);page.append(list,editor,status);
+ void loadCategories(list);
+ editor.onsubmit=async e=>{
+  e.preventDefault();if(add.disabled||!verified||!data.admin)return;
+  add.disabled=true;
+  try{
+   const name=await api('rpc/cc_catalog_add_category','POST',{p_name:input.value.trim()});
+   if(typeof name!=='string')throw Error();
+   list.replaceChildren();await loadCategories(list);input.value='';
+   status.textContent='Categoría agregada: '+name;
+   window.cc169RefreshCatalog?.();
+  }catch{status.textContent='No se guardó. Revisa el nombre, los duplicados y tu sesión.';}
+  finally{add.disabled=false;}
+ };
+}
 function publish(page){
  if(data.admin||!data.super)return overview(page);
  title(page,'Publicar servicios · STREAM BULL’S','Publicaciones registradas por el servidor con autor y stock.');
@@ -1939,6 +1976,21 @@ function publish(page){
   else{input=document.createElement('input');input.type=type;if(type==='number'){input.min=key==='days'?'1':'0';input.step=key==='days'||key==='stock'?'1':'0.01';}}
   input.name=key;if(type!=='textarea')input.required=true;if(key==='whatsapp')input.placeholder='51912345678';if(key==='days')input.value='30';if(type!=='textarea')label.append(input);if(['price','distributor'].includes(key)&&window.cc391Usd)label.append(window.cc391Usd.bind(input));form.append(label);
  }
+ const service=form.elements.service;
+ const extra=make('label','','Nombre del servicio');
+ const custom=make('input');custom.name='catalog_service';custom.maxLength=64;
+ extra.append(custom);
+ const toggle=()=>{custom.required=service.value==='Otro';extra.hidden=!custom.required;extra.style.display=extra.hidden?'none':'';};
+ service.addEventListener('change',toggle);toggle();
+ const fields=[extra];
+ for(const [key,label,values] of [['category','Categoría',[]],['access','Tipo de acceso',['Cuenta completa','Perfil','Licencia','Otro']]]){
+  const field=make('label','',label),select=make('select');
+  select.required=true;select.name=key;select.add(new Option('Selecciona…',''));
+  values.forEach(v=>select.add(new Option(v,v)));
+  if(key==='category')void loadCategories(select);
+  field.append(select);fields.push(field);
+ }
+ service.closest('label').after(...fields);
  const save=make('button','cc166-primary','Publicar servicio');save.type='submit';form.append(save);
  form.addEventListener('submit',e=>{e.preventDefault();void publishSave(new FormData(form),save);});
  window.cc170Flyers?.attachForm(form);
@@ -2041,7 +2093,8 @@ async function publishSave(fd,b){
  }
  b.disabled=true;b.textContent='Publicando…';
   // Conservar la RPC V167 y el MISMO id comercial: no crear un producto por cada imagen.
-  const productId=await api('rpc/cc_portal_publish_stream_product_v2','POST',{
+  const productId=await api('rpc/cc_control_publish','POST',{
+   p_category:value('category'),p_access:value('access'),p_catalog_service:value('catalog_service'),
    p_service:value('service'),p_title:value('title'),p_duration_days:days,p_price_pen:p,
    p_distributor_price_pen:d,p_cost_pen:c,p_stock:stock,p_whatsapp:value('whatsapp'),p_description:value('description'),
    ...(value('terms')?{p_terms:value('terms')}:{})
@@ -3648,7 +3701,8 @@ function restoreAdminReviewDrafts(drafts){
 }
 function controlNav(){
  const items=!verified?[]:data.admin?
-  [['listings','Publicaciones'],['approvals','Súper resellers'],['sales','Pedidos'],['delivery-admin','Entregas y códigos']]:
+  [['listings','Publicaciones'],['categories','Categorías'],['admin','Usuarios'],['businesses','Plataformas'],
+   ['finance','Finanzas'],['recharges','Recargas'],['bonuses','Bonos'],['support','Soporte'],['approvals','Súper resellers'],['sales','Pedidos'],['delivery-admin','Entregas y códigos']]:
   data.super?[['publish','Mis publicaciones'],['delivery','Mis cuentas'],['sales','Mis ventas'],['mailboxes','Mis correos'],['delivery-requests','Solicitudes']]:[];
  const page=el('cc166-content');
  app.dataset.catalog='true';
@@ -3662,7 +3716,8 @@ function controlNav(){
   page.replaceChildren(make('p','cc166-note',verified?'Se requiere permiso y membresía vigente de Súper Reseller.':'Comprobando permisos…'));
   return false;
  }
- if(!items.some(([id])=>view===id)&&!(view==='supplier-onboarding'&&!data.admin))view=items[0][0];
+ const business=data.admin&&(services.some(([code])=>view==='business:'+code)||['stream-operations','recharge-mail','attention'].includes(view));
+ if(!business&&!items.some(([id])=>view===id)&&!(view==='supplier-onboarding'&&!data.admin))view=items[0][0];
  for(const [id,label] of items){
   const link=button(label,()=>nav(id),view===id?'cc166-primary':'cc166-secondary');
   if(view===id)link.setAttribute('aria-current','page');
@@ -3679,6 +3734,7 @@ function render(startAtTop=false){
  if(!startAtTop&&verified&&!data.admin&&!app.hidden&&
     ['stream-operations','business:STREAM_BULLS'].includes(view)&&access('STREAM_BULLS').ok&&
     el('sb317dialog')?.querySelector('form')&&app.querySelector('#sb195-attention'))return;
+ if(!catalogControl&&['publish','sales','delivery','mailboxes','delivery-requests','delivery-admin','admin','approvals','recharges','recharge-mail','finance','bonuses','supplier-onboarding','listings','categories'].includes(view))view='home';
  const canSetSupplier=verified&&!data.admin&&data.superPermission;
  if(verified&&view==='supplier-onboarding'&&(!canSetSupplier||data.supplierProfile?.public_id))view='stream-operations';
  if(canSetSupplier&&data.supplierProfile===null&&!app.hidden&&(!supplierWelcomeShown||view==='publish')){
@@ -3715,6 +3771,7 @@ function render(startAtTop=false){
  if(view==='businesses'||view.startsWith('business:'))businessTabs(page);
  if(view.startsWith('business:')){businessPage(page,view.slice('business:'.length));return;}
  switch(view){
+ case 'categories':if(catalogControl&&verified&&data.admin)manageCategories(page);break;
  case 'listings':
   if(catalogControl&&verified&&data.admin){
    title(page,'Publicaciones','Últimas 100 publicaciones de todos los vendedores');
@@ -3730,7 +3787,18 @@ function render(startAtTop=false){
  case 'bonuses':data.admin?adminBonuses(page):overview(page);break;
  case 'shop':shop(page);break;
  case 'wallet':wallet(page);break;
- case 'businesses':memberships(page);break;
+ case 'businesses':
+  if(catalogControl&&data.admin){
+   title(page,'Plataformas','Selecciona el negocio que quieres supervisar.');
+   const platforms=make('div','cc176-attention-grid');
+   for(const [code] of services){
+    const item=card(serviceName(code),'');
+    item.append(button('Supervisar '+serviceName(code),()=>nav('business:'+code),'cc166-primary'));
+    platforms.append(item);
+   }
+   page.append(platforms);
+  }else memberships(page);
+  break;
  case 'courtesy':
   if(!data.admin||!window.cc409Courtesy){overview(page);break;}
   title(page,'Cortesía por negocio','Decide quién puede operar gratis. STREAM BULL’S conserva su plan de pago.');
@@ -3795,7 +3863,7 @@ async function load(){
    readMoves(),
    read('cc_portal_super_resellers?select=enabled,user_id,admin_percent&user_id=eq.'+idp+'&limit=1'),
    read('cc_portal_stream_products?select=id,seller_id,service,title,description,duration_days,price_pen,stock,status,flyer_path&order=created_at.desc&limit=100',true),
-   readOwnPriceDetails(),
+   catalogControl?readOwnPriceDetails():[],
    readOrders(),
    read('cc_plans?select=business_id,code,price_pen,is_active&code=eq.STREAM_365&is_active=eq.true'),
    read('cc_user_details?select=full_name,phone_e164,region,province,district&user_id=eq.'+idp+'&limit=1'),
@@ -3814,9 +3882,9 @@ async function load(){
     (mc[0]?.subscription_until&&!mc[0]?.suspended&&Date.parse(mc[0].subscription_until)>Date.now())||
     (ma[0]?.subscription_until&&!ma[0]?.suspended&&Date.parse(ma[0].subscription_until)>Date.now())||
     cy.some(x=>x.status==='ACTIVE'&&Date.parse(x.period_end)>Date.now());
-  const superEligible=!!superRoles[0]?.enabled&&activeStream&&(!accesses||accesses.some(x=>x.service==='STREAM_BULLS'&&businessLive(x)));
-  const isAdmin=admins.some(x=>x.user_id===id);
-  const superPermission=!!superRoles[0]?.enabled;
+  const superEligible=catalogControl&&!!superRoles[0]?.enabled&&activeStream&&(!accesses||accesses.some(x=>x.service==='STREAM_BULLS'&&businessLive(x)));
+  const isAdmin=catalogControl&&admins.some(x=>x.user_id===id);
+  const superPermission=catalogControl&&!!superRoles[0]?.enabled;
   const supplierAtStart=data.supplierProfile;
   const [ownProducts,supplierProfile]=await Promise.all([
    superEligible&&!isAdmin?read('cc_portal_stream_products?select=id,seller_id,service,title,description,duration_days,price_pen,stock,status,flyer_path&seller_id=eq.'+idp+'&order=created_at.desc&limit=100',true):[],
@@ -3831,7 +3899,7 @@ async function load(){
    superPermission,supplierProfile:supplierAtStart!==data.supplierProfile?data.supplierProfile:supplierProfile,
    reseller:accesses?accesses.some(businessLive):!!currentRoleReseller,accesses,
    members,subs,businesses,real,financeRates:Array.isArray(financeRates)?financeRates:null,financeWallet,
-   mc:mc[0]||null,ma:ma[0]||null,cy,moves,products,priceDetails,orders:shopOrders,
+   mc:mc[0]||null,ma:ma[0]||null,cy,moves,products,priceDetails,orders:catalogControl?shopOrders:shopOrders.filter(o=>o.buyer_id===id),
    requests:data.requests,
    plan:plans.find(p=>p.business_id===streamId)||null,
    profile:details[0]||null,
