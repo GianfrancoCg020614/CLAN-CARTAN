@@ -52,7 +52,7 @@ export async function beginPrivilegedLogin({ panel, auth, root, key, onVerified,
 
 export function presentPrivilegedLogin(gate, panel) {
   const box = gate.querySelector('.cc-authbox');
-  const label = panel === 'admin' ? 'Panel Admin' : 'Panel Súper Reseller';
+  const label = panel === 'control' ? 'Control de catálogo' : panel === 'admin' ? 'Panel Admin' : 'Panel Súper Reseller';
   box.querySelector('small').textContent = 'Paso 1 de 2';
   box.querySelector('h2').textContent = label;
   box.querySelector('p').textContent = 'Ingresa con tu cuenta autorizada. Te enviaremos un código a tu correo registrado.';

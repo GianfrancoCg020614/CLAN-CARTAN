@@ -6,8 +6,10 @@
 <script>
 (() => {
  const route = /^\/auth\/(admin|superreseller)-login\/?$/.exec(location.pathname);
- if(!route)return;
- document.documentElement.dataset.ccPrivatePanel=route[1];
+ if(location.pathname==='/control') {
+   document.documentElement.dataset.ccPrivatePanel='control';
+ } else if(!route)return;
+ if(route)document.documentElement.dataset.ccPrivatePanel=route[1];
  const base=document.createElement('base');base.href='/';document.head.append(base);
  const robots=document.createElement('meta');robots.name='robots';robots.content='noindex, nofollow';document.head.append(robots);
  for(const href of ['/styles/privileged-login.css','/styles/privileged-email-step.css']){
@@ -4803,6 +4805,7 @@ document.getElementById('cc106verify').addEventListener('click',async function()
 });
 const gate=document.getElementById('cc-real-login');
 let privatePanel=document.documentElement.dataset.ccPrivatePanel||null;
+const catalogControl=privatePanel==='control';
 let privateLogin=null;
 if(privatePanel){
  document.addEventListener('DOMContentLoaded',async()=>{
@@ -4851,9 +4854,9 @@ function ccRequiredPrivilegedPanel(error){
 }
 
 let ccAuthGeneration=0,ccRestorePending=null,ccNextRefreshAt=0;
-function ccReadToken(){try{return localStorage.getItem(CC_SESSION_KEY)||null}catch(_){return null}}
-function ccSaveToken(value){if(!value)return;try{localStorage.setItem(CC_SESSION_KEY,value)}catch(_){}}
-function ccEraseToken(){try{localStorage.removeItem(CC_SESSION_KEY)}catch(_){}}
+function ccReadToken(){if(catalogControl)return null;try{return localStorage.getItem(CC_SESSION_KEY)||null}catch(_){return null}}
+function ccSaveToken(value){if(catalogControl)return;if(!value)return;try{localStorage.setItem(CC_SESSION_KEY,value)}catch(_){}}
+function ccEraseToken(){if(catalogControl)return;try{localStorage.removeItem(CC_SESSION_KEY)}catch(_){}}
 function ccSessionRevoked(error){return /invalid.refresh.token|invalid_grant|refresh.token.not.found|session.not.found/i.test(String(error?.message||error))}
 async function ccRotateSession(){
  const generation=ccAuthGeneration;
@@ -5016,10 +5019,22 @@ async function signIn(event){
     void api('/auth/v1/logout?scope=local',{method:'POST'},auth.access_token).catch(()=>{});
     if(gen===ccAuthGeneration){btn.disabled=false;status.textContent='Verificación cancelada. Vuelve a iniciar sesión.';}
    };
+   let panel=privatePanel;
+   if(catalogControl){
+    const eligible=p_panel=>api('/rest/v1/rpc/cc_privileged_panel_eligible',
+      {method:'POST',body:JSON.stringify({p_panel})},auth.access_token);
+    if(await eligible('admin')===true)panel='admin';
+    else if(await eligible('superreseller')===true)panel='superreseller';
+    else throw Error('Tu cuenta no tiene acceso al catálogo privado.');
+   }
    await privateLogin.beginPrivilegedLogin({
-    panel:privatePanel,auth,root,key,onCancel:cancel,
+    panel,auth,root,key,onCancel:cancel,
     onVerified:async()=>{
      if(!await ccInstallSession(auth,gen))throw Error('La sesión cambió. Vuelve a ingresar.');
+     if(catalogControl){
+      window.cc166OpenPanel?.();
+      return;
+     }
      privatePanel=null;
      delete document.documentElement.dataset.ccPrivatePanel;
      history.replaceState(null,'','/');
@@ -6183,7 +6198,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <link rel="stylesheet" href="styles/v394-account-admin.css?v=394">
 <script src="scripts/v394-account-admin.js?v=430"></script>
 <script src="scripts/v394-social-auth.js?v=394"></script>
-<script src="scripts/v151-portal-polish.js?v=474"></script>
+<script src="scripts/v151-portal-polish.js?v=475"></script>
 <script src="scripts/v311-business-dialogs.js?v=317" defer></script>
 <link rel="stylesheet" href="styles/v318-delivery-codes.css?v=319">
 <script src="scripts/v318-delivery-codes.js?v=319" defer></script>

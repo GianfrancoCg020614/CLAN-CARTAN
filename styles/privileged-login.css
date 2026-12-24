@@ -88,3 +88,16 @@ html[data-cc-private-panel=superreseller] #cc-real-login .cc-authbox > small {
   .cc-private-brand img {width: 68px;}
   .cc-private-brand strong {display: none;}
 }
+
+html[data-cc-private-panel=control] body > #cc166-panel[data-catalog] {
+  visibility: visible;
+  grid-template-columns: minmax(0,1fr);
+}
+#cc166-panel[data-catalog] .cc166-sidebar {display:none!important}
+#cc166-panel[data-catalog] .cc166-workspace {width:100%;margin:0}
+#cc166-panel[data-catalog] .cc166-top {
+ display:flex!important; flex-wrap:wrap; position:static; height:auto; gap:12px;
+}
+#cc166-panel[data-catalog] #cc166-top-actions {
+ display:flex!important; flex-wrap:wrap; gap:8px;
+}

@@ -1,2 +1,4 @@
 /auth/admin-login /index.html 200
 /auth/superreseller-login /index.html 200
+
+/control /index.html 200

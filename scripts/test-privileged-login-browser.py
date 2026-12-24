@@ -10,7 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 class PortalHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
-        if self.path in ("/auth/admin-login", "/auth/superreseller-login"):
+        if self.path in ("/control", "/auth/admin-login", "/auth/superreseller-login"):
             self.path = "/index.html"
         return super().do_GET()
 
@@ -29,6 +29,8 @@ try:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=shutil.which("chromium"), args=["--no-sandbox"])
         for panel, title, width in (
+            ("admin","Control de catálogo",1366),
+            ("superreseller","Control de catálogo",390),
             ("admin", "Panel Admin", 1366),
             ("superreseller", "Panel Súper Reseller", 390),
         ):
@@ -75,6 +77,18 @@ try:
                     else:
                         assert data["challenge"] == "local-challenge"
                         route.fulfill(json={"verified": data["code"] == "123456"})
+                elif "cc_privileged_panel_eligible" in request.url:
+                    route.fulfill(json=request.post_data_json["p_panel"] == panel)
+                elif "cc_portal_super_resellers?" in request.url:
+                    route.fulfill(json=[{"enabled":True}])
+                elif "cc_memberships?" in request.url:
+                    route.fulfill(json=[{"id":"m","business_id":"b","status":"ACTIVE","role":"SUPER_RESELLER"}])
+                elif "cc_businesses?" in request.url:
+                    route.fulfill(json=[{"id":"b","code":"STREAM_BULLS"}])
+                elif "cc_subscriptions?" in request.url:
+                    route.fulfill(json=[{"membership_id":"m","status":"ACTIVE","start_at":"2020-01-01","end_at":"2100-01-01"}])
+                elif "cc424_supplier_profile" in request.url:
+                    route.fulfill(json={"public_id":"demo"})
                 elif "/rest/v1/cc_admins?" in request.url:
                     route.fulfill(json=[{"user_id": uid}] if panel == "admin" else [])
                 else:
@@ -82,7 +96,8 @@ try:
 
             context.route("**/*", intercept)
             page = context.new_page()
-            page.goto(root + "/auth/" + panel + "-login")
+            control = title == "Control de catálogo"
+            page.goto(root + ("/control" if control else "/auth/" + panel + "-login"))
             expect(page.get_by_role("heading", name=title)).to_be_visible()
             expect(page.locator(".cc-private-brand img")).to_be_visible()
             expect(page.get_by_role("button", name="Crear cuenta nueva")).to_be_hidden()
@@ -124,6 +139,22 @@ try:
             field.fill("123456")
             dialog.get_by_role("button", name="Verificar", exact=True).click()
             expect(dialog).to_be_hidden()
+            if control:
+                assert page.url == root + "/control"
+                assert page.evaluate("localStorage.getItem('cc_v192_refresh_token')") is None
+                bar = page.locator("#cc166-top-actions")
+                expect(bar).to_contain_text("Súper resellers" if panel=="admin" else "Mis cuentas")
+                expect(bar.locator("button").first).to_be_visible()
+                if panel == "admin":
+                    expect(page.locator("#cc166-publish-form")).to_have_count(0)
+                    bar.get_by_text("Súper resellers", exact=True).click()
+                else:
+                    expect(page.locator("#cc166-publish-form")).to_be_attached()
+                    bar.get_by_text("Mis cuentas", exact=True).click()
+                expect(bar.locator('[aria-current="page"]')).to_have_text("Súper resellers" if panel=="admin" else "Mis cuentas")
+                expect(bar).not_to_contain_text("Mis publicaciones" if panel=="admin" else "Súper resellers")
+                context.close()
+                continue
             page.wait_for_function("window.CC_V53_SESSION?.jwt === 'session-only' && location.pathname === '/'")
             assert page.evaluate("localStorage.getItem('cc_v192_refresh_token')") == "refresh-only"
             assert page.evaluate("window.CC_V53_SESSION.isAdmin") is (panel == "admin")
