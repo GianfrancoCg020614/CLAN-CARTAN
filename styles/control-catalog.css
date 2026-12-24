@@ -34,3 +34,5 @@ html body.view-store #app .cc117-category-item{white-space:nowrap;flex:none!impo
  #cc166-panel[data-catalog] #cc166-top-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
  #cc166-panel[data-catalog] #cc166-top-actions button{white-space:normal}
 }
+html body.view-store #app #productos .cc117-category-strip{flex-wrap:nowrap!important;max-width:100%;padding-bottom:6px;scrollbar-width:thin}
+html body.view-store #app #productos .cc117-category-strip .cc117-category-item{width:auto!important;min-width:max-content!important;flex:0 0 auto!important;padding:9px 14px!important}
