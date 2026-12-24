@@ -4,7 +4,7 @@
 let owner='',generation=0,value=null,updated=0,attempted=0,pending=null,error='',scheduled=false,dialog=null,quote=null,quoting=false,paying=false;
 let needsReview=false;
 const session=()=>window.CC_V53_SESSION;
-const identity=()=>{const s=session();return s?.userId&&s?.jwt?s.userId+'|'+s.jwt:'';};
+const identity=()=>{const s=session();return s?.userId&&s?.jwt?s:null;};
 const same=k=>!!k&&identity()===k;
 const money=n=>'S/ '+Number(n).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
 const node=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!==undefined)e.textContent=text;return e;};
@@ -14,7 +14,7 @@ function amount(wallet){const n=wallet?.available_pen;if(n===null||n===undefined
 function reset(){owner=identity();generation++;value=null;updated=0;attempted=0;pending=null;error='';quote=null;quoting=false;paying=false;close();document.querySelectorAll('.cc326-wallet-summary').forEach(e=>e.remove());}
 function context(){const c=window.cc166StreamActivationContext?.();return c&&c.userId===session()?.userId&&c.jwt===session()?.jwt&&c.verified?c:null;}
 function accept({userId,jwt,wallet}){
- const key=userId+'|'+jwt;if(!same(key))return;
+ const key=identity();if(!key||key.userId!==userId||key.jwt!==jwt)return;
  if(owner!==key)reset();
  try{value=amount(wallet);updated=Date.now();attempted=updated;error='';generation++;pending=null;}catch(_){value=null;attempted=Date.now();error='Saldo sin verificar';}
  schedule();

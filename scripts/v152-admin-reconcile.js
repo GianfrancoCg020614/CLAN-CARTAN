@@ -89,7 +89,7 @@ function init(){
    window.cc80.open=function(...args){const r=prior.apply(this,args);mount();return r;};}
  }
  document.addEventListener('click',e=>{if(e.target.closest?.('#cc143reportRefresh,#cc151reload'))void reload();});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&admin())void reload();});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&admin()&&$('cy152adminList')?.getClientRects().length)void reload();});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

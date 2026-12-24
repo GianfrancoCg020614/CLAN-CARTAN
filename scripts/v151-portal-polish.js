@@ -5,14 +5,16 @@ const $=id=>document.getElementById(id),s=()=>window.CC_V53_SESSION;
 const cash=n=>'S/ '+Number(n||0).toFixed(2);
 let busy=false;
 function make(tag,content){const e=document.createElement(tag);e.textContent=content;return e;}
+let request=0;
 function refreshNoticeList(){
  const host=$('cc151requests'),session=s();if(!host||!session?.jwt)return;
- host.textContent='Consultando solicitudes…';
+ const seq=++request;
+ if(!host.childNodes.length)host.textContent='Consultando solicitudes…';
  const isAdmin=!!session.isAdmin;
  const path='cc_manual_payment_notifications?select=id,user_id,service,method,amount_pen,operation_number,status,created_at'+
  (isAdmin?'&order=created_at.desc&limit=30':'&user_id=eq.'+encodeURIComponent(session.userId)+'&order=created_at.desc&limit=15');
  window.cc80.api(path).then(rows=>{
-  if(s()?.userId!==session.userId)return;
+  if(seq!==request||s()!==session)return;
   host.replaceChildren();
   if(!Array.isArray(rows)||!rows.length){host.textContent='Aún no hay solicitudes de recarga registradas.';return;}
   for(const row of rows){
@@ -36,7 +38,7 @@ function refreshNoticeList(){
    }
    host.append(card);
   }
- }).catch(()=>{host.textContent='No fue posible consultar solicitudes; actualiza la página.';});
+ }).catch(()=>{if(seq===request&&s()===session)host.textContent='No fue posible consultar solicitudes; actualiza la página.';});
 }
 function setup(){
  if(!$('cc122section')||!$('cc147autoQr')||!$('cc148amount'))return;
@@ -87,7 +89,7 @@ function init(){
   if(typeof open==='function')window.cc80.open=function(...args){
    const r=open.apply(this,args);setup();return r;
   };
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshNoticeList();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('cc151requests')?.getClientRects().length)refreshNoticeList();});
  }
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
@@ -103,7 +105,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  if(!document.getElementById('cc166-panel-script')){
   const script=document.createElement('script');script.id='cc166-panel-script';
-  script.src='scripts/v166-portal-roles.js?v=474';script.async=false;document.head.append(script);
+  script.src='scripts/v166-portal-roles.js?v=478';script.async=false;document.head.append(script);
  }
 })();
 
@@ -120,7 +122,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  if(!document.getElementById('cc169-public-catalog-script')){
   const script=document.createElement('script');script.id='cc169-public-catalog-script';
-  script.src='scripts/v169-catalogo-unico.js?v=391';
+  script.src='scripts/v169-catalogo-unico.js?v=478';
   script.async=false;document.head.append(script);
  }
 })();
@@ -186,7 +188,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const link=document.createElement('link');link.id='sb195-loader';
  link.rel='stylesheet';link.href='styles/v195-streambulls-live.css?v=317';document.head.append(link);
  const script=document.createElement('script');script.id='sb195-live-script';
- script.src='scripts/v195-streambulls-live.js?v=464';script.async=false;
+ script.src='scripts/v195-streambulls-live.js?v=478';script.async=false;
  document.head.append(script);
 })();
 

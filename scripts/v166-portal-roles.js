@@ -42,6 +42,11 @@ const make=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.classNam
 const button=(txt,fn,cls)=>{const x=make('button',cls||'',txt);x.type='button';x.addEventListener('click',fn);return x;};
 const enc=s=>encodeURIComponent(s);
 const session=()=>window.CC_V53_SESSION;
+function moduleContext(openRecharge){
+ const owner=session(),uid=user;
+ return {uid,openRecharge,get jwt(){return owner===session()&&owner?.userId===uid?owner.jwt:null;},
+  root:owner?.root,key:owner?.key,api,nav,admin:verified&&data.admin,super:verified&&data.super};
+}
 const active=(id,jwt,seq)=>user===id&&token===jwt&&serial===seq&&session()?.userId===id&&session()?.jwt===jwt;
 // La vista del panel se guarda por usuario, sin guardar privilegios ni credenciales.
 const PANEL_CONTEXT='cc_v192_panel_context';
@@ -68,7 +73,10 @@ function savePanelState(){
   uid:user,view,walletTab,stream:streamContext,open:!app.hidden,history:navigationHistory.slice(-30)
  }))}catch(_){}
 }
+// Only an actual login or a change of permissions should remount a workspace.
+let panelSession=null,permissions=null,lastCheck=0,retryTimer=null;
 function reset(){
+ clearTimeout(retryTimer);retryTimer=null;lastCheck=0;permissions=null;panelSession=null;
  streamContext=false;
 
  serial++;user=null;token=null;busy=false;verified=false;view='home';
@@ -356,7 +364,7 @@ function renderNav(){
   top.append(addPanelIcon(button('Atrás',()=>nav('back'),'cc166-secondary cc177-back'),'back'));
  const localRefresh=view==='admin'||['recharges','recharge-mail'].includes(view)||(view==='wallet'&&data.admin);
  if(view!=='home'&&!localRefresh&&view!=='bonuses'&&view!=='profile')
-  top.append(addPanelIcon(button('Actualizar',()=>load(),'cc166-secondary'),'refresh'));
+  top.append(addPanelIcon(button('Actualizar',()=>load({background:view==='external'}),'cc166-secondary'),'refresh'));
  top.append(addPanelIcon(button('Cerrar',closeToHome,'cc166-x'),'close'));
  applyStreamShell(top,role,heading);
 }
@@ -376,7 +384,7 @@ function applyStreamShell(top,role,heading){
   if(!app.hidden)(app.querySelector('.sb389-back,.cc177-back')||top.querySelector('button'))?.focus({preventScroll:true});
  },'cc166-secondary sb389-back cc405-back'),'back'));
  top.append(addPanelIcon(button('Volver a CLAN CARTAN',closeToHome,'cc166-secondary sb389-exit'),'back'));
- const update=addPanelIcon(button('Actualizar',()=>void load(),'cc166-secondary cc414-refresh'),'refresh');update.setAttribute('aria-label','Actualizar datos');top.append(update);
+ const update=addPanelIcon(button('Actualizar',()=>void load({background:view==='external'}),'cc166-secondary cc414-refresh'),'refresh');update.setAttribute('aria-label','Actualizar datos');top.append(update);
  const profileShortcut=button('',()=>nav('profile'),'cc166-secondary sp-header-profile');
  profileShortcut.setAttribute('aria-label','Abrir mi perfil');
  profileShortcut.append(window.CCIcons?.node('profile')||'♙');
@@ -594,6 +602,9 @@ async function loadAdminRecharges(force=false,background=false){
   if(user!==uid||token!==jwt||session()?.jwt!==jwt)return;
   if(!Array.isArray(rows))throw Error('No se recibió la cola de recargas');
   const nextReady=Array.isArray(ready)&&ready.length?ready[0]:{enabled:false};
+  if(background&&prevState==='ready'&&view==='wallet'&&walletTab==='recharges'&&
+     !!nextReady.enabled===prevEnabled&&el('cc166-content')?.querySelector(
+       'input:focus,select:focus,textarea:focus,details.cc181-grant-form[open],dialog[open]'))return;
   changed=prevState!=='ready'||prevRows!==JSON.stringify(rows)||prevEnabled!==!!nextReady.enabled;
   rechargeRows=rows;rechargeReady=nextReady;rechargeState='ready';adminLastQueueFetch=Date.now();
  }catch(e){
@@ -1008,9 +1019,17 @@ async function loadOwnPendingRequest(force=false,background=false){
  }finally{
   ownPendingBusy=false;
   if(active(uid,jwt,seq)){
-   if(creditChanged)void load();
-   else if(changed&&view==='wallet'&&walletTab==='manual')render();
+   if(creditChanged)void load({background:true});
+   else if(changed&&view==='wallet'&&walletTab==='manual'&&!el('cc166-content')?.querySelector('.cc321-root'))render();
   }
+ }
+}
+function updateBalanceLabels(wallet){
+ if(wallet?.available_pen==null||!Number.isFinite(Number(wallet.available_pen)))return;
+ // Server timestamps change on every poll. Only update the visible balance.
+ const next=price(realBalance());
+ for(const label of app.querySelectorAll('[data-cc-wallet-amount]')){
+  if(label.textContent!==next)label.textContent=next;
  }
 }
 async function refreshOwnWalletBalance(){
@@ -1021,10 +1040,8 @@ async function refreshOwnWalletBalance(){
   const wallet=await (window.cc326Wallet?.refresh(true)||api('rpc/cc_finance_wallet','POST',{}));
   if(user!==uid||token!==jwt||session()?.jwt!==jwt||!verified)return;
   if(wallet?.available_pen==null||!Number.isFinite(Number(wallet.available_pen)))return;
-  if(JSON.stringify(data.financeWallet)!==JSON.stringify(wallet)){
-   data.financeWallet=wallet;
-   if(view==='home'||(view==='wallet'&&walletTab==='summary'))render();
-  }
+  data.financeWallet=wallet;
+  updateBalanceLabels(wallet);
  }catch(_){ /* Fallo de red: conservar el saldo verificado anterior, no inventar créditos. */ }
  finally{ownBalancePollBusy=false;}
 }
@@ -1150,7 +1167,7 @@ async function submitAccountRecharge(service,amount,reference,otherPayer,btn){
  }finally{personalTopupSaving=false;btn.disabled=false;}
 }
 function personalManualRecharge(page){
- if(typeof window.cc321Render==='function'){window.cc321Render(page,'manual',{uid:user,jwt:token,root:session()?.root,key:session()?.key,api,nav,openRecharge:mode=>finance(mode),admin:false});return;}
+ if(typeof window.cc321Render==='function'){window.cc321Render(page,'manual',moduleContext(mode=>finance(mode)));return;}
 
  if(ownPendingState==='idle')void loadOwnPendingRequest();
  if(ownPending?.status==='PENDING'&&ownIdentityState==='idle')void loadOwnRechargeIdentity();
@@ -1250,7 +1267,7 @@ function wallet(page){
  const tabs=adminSectionTabs([
   ['summary','Resumen'],['manual','Recarga manual'],['automatic','Recarga automática'],['movements','Movimientos']
  ],walletTab,id=>{walletTab=id;walletMovementPage=0;render(true);});tabs.classList.add('cc401-wallet-tabs');tabs.querySelectorAll('button').forEach((b,i)=>b.prepend(walletIcon(['summary','manual','automatic','movements'][i])));tabs.setAttribute('aria-label','Secciones de mi billetera');page.append(tabs);
- if(['manual','automatic'].includes(walletTab)&&typeof window.cc321Render==='function'){window.cc321Render(page,walletTab,{uid:user,jwt:token,root:session()?.root,key:session()?.key,api,nav,openRecharge:mode=>finance(mode),admin:false});return;}
+ if(['manual','automatic'].includes(walletTab)&&typeof window.cc321Render==='function'){window.cc321Render(page,walletTab,moduleContext(mode=>finance(mode)));return;}
  if(walletTab==='manual'){personalManualRecharge(page);return;}
  if(walletTab==='automatic'){personalAutoRecharge(page);return;}
  if(walletTab==='movements'){
@@ -2664,6 +2681,7 @@ function externalControl(page,target=null){
   body.append(tiles);
   const form=make('form','cc166-form');
   const days=field(form,'Días de cortesía','number',{required:true,min:'1',max:'365',value:'30'});
+  days.defaultValue=days.value;
   const reason=field(form,'Motivo','text',{required:true,minLength:3,maxLength:300});
   const change=async count=>{
    if(!current()||!reason.reportValidity())return;
@@ -3520,21 +3538,34 @@ function externalControl(page,target=null){
   }
   countdownTimer=setTimeout(tickCountdown,1000-Date.now()%1000);
  }
+ // Background reads never replace live controls or a selected account.
+ let reading=false,lastRows=null,lastDay='';
+ function interacting(){
+  return document.hidden||!container.getClientRects().length||
+   (admin&&Array.from(body.querySelectorAll('input')).some(input=>input.value!==input.defaultValue))||
+   !!container.querySelector('dialog[open],.cc431-editor,details[open]')||
+   body.contains(document.activeElement);
+ }
+ container.addEventListener('cc-background-check',()=>{
+  if(!reading&&!interacting())void refresh(null,false,true);
+ });
  function refreshAtMidnight(){
   const midnight=Date.parse(limaDate.format(new Date())+'T00:00:00-05:00')+dayMs;
   const rollover=()=>{
    if(!current())return;
-   if(body.querySelector('.cc431-editor')||!container.getClientRects().length){
+   if(reading||interacting()){
     midnightTimer=setTimeout(rollover,60000);return;
    }
-   void refresh();
+   void refresh(null,false,true).finally(()=>{
+    if(current()&&lastDay!==limaDate.format(new Date())&&!reading)midnightTimer=setTimeout(rollover,60000);
+   });
   };
   midnightTimer=setTimeout(rollover,Math.max(1,midnight-Date.now()));
  }
- async function refresh(reopenId,reuseContext=false){
-  clearTimeout(midnightTimer);clearTimeout(countdownTimer);
+ async function refresh(reopenId,reuseContext=false,quiet=false){
+  reading=true;
   const seq=++requestVersion;
-  status.textContent='Consultando…';
+  if(!quiet)status.textContent='Consultando…';
   try{
    const context=reuseContext&&contextData?contextData:Promise.all([
     api('rpc/cc430_external_status','POST',scope?{p_user:scope}:{}),
@@ -3548,9 +3579,17 @@ function externalControl(page,target=null){
    const [access,options,services,attentionRows]=nextContext;
    if(!current()||seq!==requestVersion)return;
    if(!access||!Array.isArray(rows))throw Error('No se pudo verificar el acceso');
+   const day=limaDate.format(new Date());
+   if(quiet&&(interacting()||(day===lastDay&&JSON.stringify([nextContext,rows])===JSON.stringify([contextData,lastRows]))))return;
+   clearTimeout(midnightTimer);clearTimeout(countdownTimer);
+   lastDay=day;lastRows=rows;
+   const workspace=container.closest('.cc166-workspace');
+   const scroll=workspace?.scrollTop;
    contextData=nextContext;body.replaceChildren();status.textContent='';
    if(admin)adminTools(access);else {renderAttention(Array.isArray(attentionRows)?attentionRows:null);renderServiceTabs(Array.isArray(services)?services:[]);userTools(access,rows,Array.isArray(options)?options:[],reopenId);tickCountdown();refreshAtMidnight();}
-  }catch(e){if(seq===requestVersion)report(e);}
+   if(quiet&&workspace)workspace.scrollTop=scroll;
+  }catch(e){if(!quiet&&seq===requestVersion)report(e);}
+  finally{if(seq===requestVersion)reading=false;}
  }
  void refresh();
 }
@@ -3676,10 +3715,10 @@ function render(startAtTop=false){
  if(view==='business:STREAM_BULLS'||view==='stream-operations')streamContext=true;
  app.dataset.cc401Wallet=String(view==='wallet');
  mountLauncher();renderNav();const page=el('cc166-content');page.dataset.cc316StreamOperations=String(view==='stream-operations'||view==='business:STREAM_BULLS');page.dataset.sb389Role=data.admin?'admin':data.super?'super':access('STREAM_BULLS').ok?'reseller':'affiliate';page.dataset.sb389Verified=String(verified);page.replaceChildren();
- if(['recharges','recharge-mail'].includes(view)){if(typeof window.cc321Render==='function')window.cc321Render(page,view,{uid:user,jwt:token,root:session()?.root,key:session()?.key,api,nav,admin:verified&&data.admin});else page.append(make('p','cc166-note','Preparando recargas…'));savePanelState();return;}
- if(['finance','referrals'].includes(view)){if(typeof window.cc320Render==='function')window.cc320Render(page,view,{uid:user,jwt:token,root:session()?.root,key:session()?.key,api,nav,admin:verified&&data.admin});else page.append(make('p','cc166-note','Preparando finanzas…'));savePanelState();return;}
+ if(['recharges','recharge-mail'].includes(view)){if(typeof window.cc321Render==='function')window.cc321Render(page,view,moduleContext());else page.append(make('p','cc166-note','Preparando recargas…'));savePanelState();return;}
+ if(['finance','referrals'].includes(view)){if(typeof window.cc320Render==='function')window.cc320Render(page,view,moduleContext());else page.append(make('p','cc166-note','Preparando finanzas…'));savePanelState();return;}
  if(['codes','delivery','mailboxes','delivery-requests','delivery-admin'].includes(view)){
-  if(typeof window.cc318Render==='function')window.cc318Render(page,view,{uid:user,jwt:token,root:session()?.root,key:session()?.key,api,nav,super:verified&&data.super,admin:verified&&data.admin});
+  if(typeof window.cc318Render==='function')window.cc318Render(page,view,moduleContext());
   else page.append(make('p','cc166-note','Preparando consulta de entregas…'));savePanelState();return;
  }
  // Cuatro negocios, un selector: visible únicamente al gestionar negocios.
@@ -3742,8 +3781,20 @@ async function readBusinessAccess(){
  if(!Array.isArray(rows)||rows.length!==4||!services.every(([code])=>rows.filter(x=>x.service===code).length===1))throw Error('Vigencias por negocio no disponibles');
  return rows;
 }
-async function load(){
+function permissionKey(){
+ return JSON.stringify([data.admin,data.super,data.superPermission,data.reseller,
+  ...services.map(([code])=>access(code).ok)]);
+}
+function retryVerification(){
+ clearTimeout(retryTimer);
+ retryTimer=setTimeout(()=>{
+  retryTimer=null;
+  if(!document.hidden&&!busy&&user&&!verified)void load({background:permissions!==null});
+ },30000);
+}
+async function load({background=false}={}){
  if(!user||busy||!window.cc80?.api)return;
+ clearTimeout(retryTimer);retryTimer=null;lastCheck=Date.now();
  busy=true;const id=user,jwt=token,n=++serial;const idp=enc(id);
  try{
   const [admins,members,subs,businesses,real,bonus,ma,mc,cy,moves,superRoles,products,priceDetails,shopOrders,plans,details,accesses,financeRates,financeWallet]=await Promise.all([
@@ -3757,7 +3808,7 @@ async function load(){
    read('mc_accounts?select=subscription_until,suspended,bonus_pen&user_id=eq.'+idp+'&limit=1'),
    read('cc_cobra_real_access_periods?select=status,period_end&user_id=eq.'+idp+'&order=period_end.desc&limit=20'),
    readMoves(),
-   read('cc_portal_super_resellers?select=enabled,user_id,admin_percent&user_id=eq.'+idp+'&limit=1'),
+   read('cc_portal_super_resellers?select=enabled,user_id,admin_percent&user_id=eq.'+idp+'&limit=1',true),
    read('cc_portal_stream_products?select=id,seller_id,service,title,description,duration_days,price_pen,stock,status,flyer_path&order=created_at.desc&limit=100',true),
    readOwnPriceDetails(),
    readOrders(),
@@ -3779,6 +3830,7 @@ async function load(){
     (ma[0]?.subscription_until&&!ma[0]?.suspended&&Date.parse(ma[0].subscription_until)>Date.now())||
     cy.some(x=>x.status==='ACTIVE'&&Date.parse(x.period_end)>Date.now());
   const superEligible=!!superRoles[0]?.enabled&&activeStream&&(!accesses||accesses.some(x=>x.service==='STREAM_BULLS'&&businessLive(x)));
+  const wasAdmin=data.admin;
   const isAdmin=admins.some(x=>x.user_id===id);
   const superPermission=!!superRoles[0]?.enabled;
   const supplierAtStart=data.supplierProfile;
@@ -3805,32 +3857,50 @@ async function load(){
     {label:'Bono MI ALQUILER',amount:Number(ma[0]?.bonus_pen||0)}
    ].filter(x=>Number.isFinite(x.amount)&&x.amount>0)
   };
+  const prior=permissions;
+  permissions=permissionKey();
   verified=true;
   window.cc326Wallet?.accept({userId:id,jwt,wallet:financeWallet});
+  if(background&&!data.admin)updateBalanceLabels(financeWallet);
   if(!data.admin&&ownPendingState==='idle')void loadOwnPendingRequest(false,true);
   if(data.profile?.full_name&&session()?.userId===id){session().displayName=data.profile.full_name;window.cc95RenderUser?.();}
-  render();
- }catch(e){if(active(id,jwt,n)){verified=false;render();notice('No fue posible verificar los datos reales. Compras y activaciones permanecerán bloqueadas hasta actualizar.');}}
+  const page=el('cc166-content');
+  const external=view==='external'&&page?.querySelector('.cc430-external');
+  // A change to a separate business subscription does not replace this account list.
+  if(background&&external&&wasAdmin===data.admin){
+   if(prior!==permissions)renderNav();
+   if(!app.hidden)external.dispatchEvent(new Event('cc-background-check'));
+  }else if(!background||prior===null||prior!==permissions||page?.dataset.sb389Verified==='false'){
+   render(background&&prior!==null&&prior!==permissions);
+  }
+ }catch(e){
+  if(!active(id,jwt,n))return;
+  verified=false;
+  // Don't turn an observer-triggered network error into an endless request/render loop.
+  retryVerification();
+  if(!background||permissions===null){
+   render();notice('No fue posible verificar los datos reales. Compras y activaciones permanecerán bloqueadas hasta actualizar.');
+  }
+ }
  finally{if(user===id&&token===jwt)busy=false;}
 }
 function sync(){
  const s=session();
  if(!s?.jwt||!s.userId){if(app||user)reset();return;}
- if(s.userId===user){
+ if(s.userId===user&&panelSession===s){
   if(s.jwt===token){
-   if(!verified&&!busy&&window.cc80?.api)void load();
+   if(!verified&&!busy&&!retryTimer&&window.cc80?.api)void load({background:permissions!==null});
    return;
   }
-  // La sesión de Supabase rota el JWT periódicamente. Preservar pestaña,
-  // perfil y estado del panel cuando se trata del MISMO titular.
-  // Invalidar solo solicitudes antiguas; ninguna compra queda autorizada
-  // hasta volver a verificar sus permisos y saldo.
-  token=s.jwt;serial++;busy=false;verified=false;
-  render();void load();return;
+  // Supabase rotated the credential on this same authenticated session.
+  // Reject late responses, but keep the mounted UI and the user's draft.
+  if(supplierEditorSession===token)supplierEditorSession=s.jwt;
+  token=s.jwt;serial++;busy=false;
+  void load({background:permissions!==null});return;
  }
  const sameUser=s.userId===user,previouslyHidden=app?.hidden===true;
  const previous=restorePanelState(s.userId);
- reset();user=s.userId;token=s.jwt;shell();
+ reset();user=s.userId;token=s.jwt;panelSession=s;shell();
  if(previous){view=previous.view;walletTab=previous.walletTab;streamContext=!!previous.stream;navigationHistory=previous.history;app.hidden=!previous.open;}
  else app.hidden=!!(sameUser&&previouslyHidden);
  if(['cobra','cochera','alquiler'].includes(document.documentElement.dataset.ccActiveModule))app.hidden=true; // Keep an active business above a slow portal load.
@@ -3850,9 +3920,13 @@ function init(){
  document.addEventListener('cc192-session-refreshed',()=>sync());
  document.addEventListener('cc192-session-ended',()=>reset());
  window.addEventListener('pagehide',()=>savePanelState());
+ window.addEventListener('online',()=>{
+  sync();
+  if(user&&!busy&&!verified)void load({background:permissions!==null});
+ });
  window.addEventListener('focus',()=>{
   sync();
-  if(user&&!busy)void load();
+  if(user&&!busy&&(!verified||Date.now()-lastCheck>=30000))void load({background:permissions!==null});
   if(user&&verified&&data.admin)void loadAdminRecharges(true,true);
   else if(user&&verified&&view==='wallet'&&walletTab==='manual')void loadOwnPendingRequest(true,true);
  });

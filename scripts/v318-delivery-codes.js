@@ -29,7 +29,14 @@ function buyer(s){
  const order=field(form,'Número de pedido',input('order_code','text',prefill));order.placeholder='ORD-526272';order.maxLength=19;order.autocomplete='off';order.spellcheck=false;order.required=true;
  const submit=E('button','cc166-primary','Obtener código');submit.type='submit';form.append(submit);const result=E('div','cc318-result');result.setAttribute('aria-live','polite');box.append(form,result);s.footer();
  let sequence=0,controller=null,timer=null;const clear=()=>{clearTimeout(timer);result.replaceChildren();};after(()=>{controller?.abort();clearTimeout(timer);});
- order.addEventListener('input',()=>{prefill=order.value;sequence++;controller?.abort();submit.disabled=false;submit.textContent='Obtener código';clear();});
+ // The order number is a draft. A short-lived delivery result belongs to
+ // the credential that requested it and cannot survive its rotation.
+ function invalidate(){
+  sequence++;controller?.abort();submit.disabled=false;submit.textContent='Obtener código';clear();
+ }
+ order.addEventListener('input',()=>{prefill=order.value;invalidate();});
+ document.addEventListener('cc192-session-refreshed',invalidate);
+ after(()=>document.removeEventListener('cc192-session-refreshed',invalidate));
  const show=text=>{clear();result.append(E('p','cc318-status',text));};
  function assist(code){const run=sequence,valid=()=>alive()&&run===sequence&&normalize(order.value)===code;const b=B('Solicitar asistencia',async()=>{if(!valid())return;b.disabled=true;try{const r=await ctx.api('rpc/cc_stream_delivery_assistance','POST',{p_order_code:code});if(!valid())return;if(r.status!=='REQUESTED')throw Error('No se puede solicitar asistencia para este pedido.');b.textContent='Solicitud enviada';result.append(E('p','cc318-status','El proveedor recibió tu solicitud en su panel.'));}catch(e){if(valid()){b.disabled=false;result.append(E('p','cc318-status',e.message||'No se pudo enviar la solicitud.'));}}});result.append(b);}
  function display(data,code){
