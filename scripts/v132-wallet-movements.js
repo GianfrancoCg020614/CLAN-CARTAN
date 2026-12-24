@@ -125,21 +125,25 @@ function render(){
   target.appendChild(tr);
  }
 }
-async function reload(){
+async function reload(quiet=false){
  const ses=mine(),state=$('cc132state');
  if(!ses){requested=false;loadedRows=[];loadedUser=null;render();return;}
  if(inFlight)return inFlight;
  const uid=ses.userId,request=++generation;
- state.textContent='Consultando movimientos reales...';
- $('cc132reload').disabled=true;
+ if(!quiet){
+  state.textContent='Consultando movimientos reales...';
+  $('cc132reload').disabled=true;
+ }
  inFlight=(async()=>{
   try{
    if(!window.cc80?.api)throw Error('Sesión sin API de billeteras');
    const rows=await window.cc80.api('rpc/cc_my_real_wallet_movements','POST',{p_service:null,p_limit:500});
    if(request!==generation||currentUser()!==uid)return;
    if(!Array.isArray(rows))throw Error('Formato de historial inválido');
-   loadedRows=rows.filter(r=>permitted(r.service));
-   loadedUser=uid;requested=true;page=1;render();
+   const next=rows.filter(r=>permitted(r.service));
+   if(quiet&&loadedUser===uid&&requested&&JSON.stringify(next)===JSON.stringify(loadedRows))return;
+   if(loadedUser!==uid)page=1;
+   loadedRows=next;loadedUser=uid;requested=true;render();
   }catch(e){
    if(request!==generation||currentUser()!==uid)return;
    loadedRows=[];requested=true;render();
@@ -290,7 +294,7 @@ function mount(){
  window.cc132OpenMovements=open;
  render();
  if(mine())void reload();
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mine())void reload()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mine()&&$('cc132movements')?.open)void reload(true)});
 }
 function open(service){
  if(!mine()){if(typeof window.cc77Auth==='function')window.cc77Auth(false);return;}

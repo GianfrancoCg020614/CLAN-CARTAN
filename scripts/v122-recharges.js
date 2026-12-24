@@ -77,7 +77,7 @@ async function loadMethods(){
 async function loadBalances(){
  const box=el('cc123realBalances'),s=session();
  if(!s?.jwt){box.textContent='Saldo real: inicia sesión para consultar.';return;}
- const user=s.userId;box.textContent='Consultando saldos confirmados…';
+ const user=s.userId;if(!box.childNodes.length)box.textContent='Consultando saldos confirmados…';
  try{
   const rows=await api()('cc_real_service_wallets?select=service,balance_pen&user_id=eq.'+encodeURIComponent(user));
   if(session()?.userId!==user)return;
@@ -88,7 +88,7 @@ async function loadBalances(){
 async function loadHistory(){
  const target=el('cc131history'),s=session(),rid=++requestId;
  if(!s?.jwt){target.textContent='Inicia sesión para consultar tu historial.';return;}
- target.textContent='Consultando últimas recargas…';
+ if(!target.childNodes.length)target.textContent='Consultando últimas recargas…';
  try{
   const url='cc_real_topup_orders?select=id,provider,service,amount_pen,status,created_at&user_id=eq.'+
    encodeURIComponent(s.userId)+'&order=created_at.desc&limit=8';
@@ -193,7 +193,7 @@ function mount(){
  window.cc130RefreshAutomaticTopups=loadMethods;
  window.cc123RefreshRealBalances=loadBalances;
  document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&session()?.jwt){void loadBalances();void loadHistory();void loadMethods();}
+  if(!document.hidden&&session()?.jwt&&root.getClientRects().length){void loadBalances();if(el('cc131history').closest('details')?.open)void loadHistory();void loadMethods();}
  });
  render();void loadMethods();void loadBalances();
 }

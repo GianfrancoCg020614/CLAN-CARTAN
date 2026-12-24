@@ -4862,6 +4862,11 @@ function ccReadToken(){if(catalogControl)return null;try{return localStorage.get
 function ccSaveToken(value){if(catalogControl)return;if(!value)return;try{localStorage.setItem(CC_SESSION_KEY,value)}catch(_){}}
 function ccEraseToken(){if(catalogControl)return;try{localStorage.removeItem(CC_SESSION_KEY)}catch(_){}}
 function ccSessionRevoked(error){return /invalid.refresh.token|invalid_grant|refresh.token.not.found|session.not.found/i.test(String(error?.message||error))}
+function ccRenewalTime(auth){
+ const lifetime=Math.max(1,Number(auth.expires_in)||3600)*1000;
+ const expires=Number(auth.expires_at)*1000||Date.now()+lifetime;
+ return expires-Math.min(180000,lifetime/4);
+}
 async function ccRotateSession(){
  const generation=ccAuthGeneration;
  const run=async()=>{
@@ -4877,7 +4882,7 @@ async function ccRotateSession(){
  if(navigator?.locks?.request)return navigator.locks.request('cc-v192-supabase-refresh',{mode:'exclusive'},run);
  return run();
 }
-async function ccInstallSession(auth,expectedGeneration){
+async function ccInstallSession(auth,expectedGeneration,restoring=false){
  if(!auth?.access_token||!auth?.refresh_token)throw Error('Respuesta de autenticación incompleta');
  const jwt=auth.access_token;
  const me=await api('/auth/v1/user',{},jwt);
@@ -4900,11 +4905,11 @@ async function ccInstallSession(auth,expectedGeneration){
  }
  if(expectedGeneration!==ccAuthGeneration)return false;
  sessionToken=jwt;refreshToken=auth.refresh_token;verified=true;
- ccNextRefreshAt=Date.now()+Math.max(60,Number(auth.expires_in)||3600)*1000-180000;
+ ccNextRefreshAt=ccRenewalTime(auth);
  window.CC_V53_SESSION={jwt,userId:me.id,root,key,isAdmin,isReseller:authorized,
   ...(isAdmin?{}:{commercialRole:!catalogControl&&commercialRole==='SUPER_RESELLER'?'RESELLER':commercialRole}),
   displayName:String(me.user_metadata?.full_name||me.user_metadata?.display_name||me.email?.split('@')[0]||'Usuario')};
- ccSaveToken(refreshToken);
+ if(!restoring)ccSaveToken(refreshToken);
  gate.style.display='none';
  document.getElementById('cc77back').style.display='none';
  document.getElementById('cc54logout')?.style.setProperty('display','block');
@@ -4927,7 +4932,7 @@ async function ccRestoreSession(){
   try{
    const auth=await ccRotateSession();
    if(gen!==ccAuthGeneration)return false;
-   return await ccInstallSession(auth,gen);
+   return await ccInstallSession(auth,gen,true);
   }catch(error){
    if(gen!==ccAuthGeneration)return false;
    const requiredPanel=ccRequiredPrivilegedPanel(error);
@@ -4945,9 +4950,11 @@ async function ccRestoreSession(){
  })();
  try{return await ccRestorePending}finally{ccRestorePending=null}
 }
-async function refreshSupabaseSession(force=false){
+// Returning to the page is not a new login. Check the renewal deadline even
+// after the browser has suspended timers, and coalesce concurrent renewals.
+async function refreshSupabaseSession(){
  if(!window.CC_V53_SESSION||!refreshToken)return;
- if(!force&&Date.now()<ccNextRefreshAt)return;
+ if(Date.now()<ccNextRefreshAt)return;
  if(refreshPending)return refreshPending;
  const gen=ccAuthGeneration,owner=window.CC_V53_SESSION.userId;
  refreshPending=(async()=>{
@@ -4957,8 +4964,7 @@ async function refreshSupabaseSession(force=false){
    const me=await api('/auth/v1/user',{},auth.access_token);
    if(gen!==ccAuthGeneration||me?.id!==owner)throw Error('Cuenta distinta. Vuelve a ingresar.');
    sessionToken=auth.access_token;refreshToken=auth.refresh_token;
-   ccNextRefreshAt=Date.now()+Math.max(60,Number(auth.expires_in)||3600)*1000-180000;
-   ccSaveToken(refreshToken);
+   ccNextRefreshAt=ccRenewalTime(auth);
    window.CC_V53_SESSION.jwt=sessionToken;
    document.dispatchEvent(new Event('cc192-session-refreshed'));
   }catch(error){
@@ -4989,10 +4995,10 @@ window.ccV192Logout=async function(){
  location.reload();
 };
 window.setInterval(()=>{if(!document.hidden)void refreshSupabaseSession()},60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshSupabaseSession(true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshSupabaseSession()});
 window.addEventListener('online',()=>{
  if(!window.CC_V53_SESSION)void ccRestoreSession();
- else void refreshSupabaseSession(true);
+ else void refreshSupabaseSession();
 });
 window.addEventListener('focus',()=>{
  if(!window.CC_V53_SESSION)void ccRestoreSession();
@@ -6126,12 +6132,12 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 #cc80wallet > small{display:none!important}
 </style>
 <script src="scripts/v113-wallet.js?v=312"></script>
-<script src="scripts/v116-account.js?v=312"></script>
+<script src="scripts/v116-account.js?v=478"></script>
 <script src="scripts/v119-clients.js?v=420"></script>
-<script src="scripts/v122-recharges.js?v=147"></script>
-<script src="scripts/v132-wallet-movements.js?v=312"></script>
+<script src="scripts/v122-recharges.js?v=478"></script>
+<script src="scripts/v132-wallet-movements.js?v=478"></script>
 <script src="scripts/v142-financial-audit.js?v=142"></script>
-<script src="scripts/v136-manual-recharges.js?v=156"></script>
+<script src="scripts/v136-manual-recharges.js?v=478"></script>
 <link rel="stylesheet" href="styles/v305-auth.css?v=307">
 <script src="scripts/v123-turnstile.js?v=415"></script>
 <script src="scripts/v145-cobra-access.js?v=326"></script>
@@ -6174,7 +6180,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 
 
 <!-- V371 replaces the legacy Cobra search/brand layer with the integrated module UI. -->
-<script src="scripts/v152-admin-reconcile.js?v=152"></script>
+<script src="scripts/v152-admin-reconcile.js?v=478"></script>
 
 
 
@@ -6206,14 +6212,14 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <link rel="stylesheet" href="styles/v394-account-admin.css?v=394">
 <script src="scripts/v394-account-admin.js?v=430"></script>
 <script src="scripts/v394-social-auth.js?v=394"></script>
-<script src="scripts/v151-portal-polish.js?v=477"></script>
+<script src="scripts/v151-portal-polish.js?v=479"></script>
 <script src="scripts/v311-business-dialogs.js?v=317" defer></script>
 <link rel="stylesheet" href="styles/v318-delivery-codes.css?v=319">
-<script src="scripts/v318-delivery-codes.js?v=319" defer></script>
+<script src="scripts/v318-delivery-codes.js?v=478" defer></script>
 <link rel="stylesheet" href="styles/v320-finance.css?v=320">
 <script src="scripts/v320-finance.js?v=430" defer></script>
 <link rel="stylesheet" href="styles/v321-recharges.css?v=323">
-<script src="scripts/v321-recharges.js?v=393" defer></script>
+<script src="scripts/v321-recharges.js?v=478" defer></script>
 
 <!-- V217: portada aprobada sobre el proyecto original. Funciones de botones intactas. -->
 <link rel="stylesheet" href="styles/v217-home.css?v=456">
@@ -6222,7 +6228,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <script src="scripts/v223-contacto-portada.js?v=223" defer></script>
 <!-- STREAMBULLS: catálogo unificado y estilos de navegación (carga efectiva). -->
 <link rel="stylesheet" href="styles/v169-catalogo-perfil.css?v=452">
-<script src="scripts/v169-catalogo-unico.js?v=477" defer></script>
+<script src="scripts/v169-catalogo-unico.js?v=479" defer></script>
 
 <!-- V252: estilos críticos inline al final del documento para evitar caché y precedencias históricas. -->
 
@@ -6250,7 +6256,7 @@ body:not(.light) .ccc-v14-panel .table tr:hover td{background:#0a344a55!importan
 
 
 <link rel="stylesheet" href="styles/v326-wallet-access.css?v=326">
-<script src="scripts/v326-wallet-access.js?v=401" defer></script>
+<script src="scripts/v326-wallet-access.js?v=478" defer></script>
 
 <link rel="stylesheet" href="/styles/cobra-v371.css?v=372">
 <script src="/scripts/cobra-v372-tools.js?v=420" defer></script>

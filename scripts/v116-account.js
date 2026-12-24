@@ -12,13 +12,13 @@ async function refreshBalances(){
  const session=window.CC_V53_SESSION;
  if(!session?.jwt){cobra.textContent='S/ --';bull.textContent='S/ --';return;}
  if(inFlight)return inFlight;const userId=session.userId;
- cobra.textContent='…';bull.textContent='…';
+ if(!cobra.textContent)cobra.textContent='…';if(!bull.textContent)bull.textContent='…';
  inFlight=(async()=>{try{
   const rows=await cc80.api('cc_real_service_wallets?select=service,balance_pen&user_id=eq.'+encodeURIComponent(userId));
   if(window.CC_V53_SESSION?.userId!==userId)return;
   if(!Array.isArray(rows))throw Error('Saldo no disponible');
   for(const [service,field] of [['COBRA_YA',cobra],['STREAM_BULLS',bull]]){
-   const amount=Number(rows.find(x=>x.service===service)?.balance_pen??0);field.textContent=Number.isFinite(amount)?money(amount):'No disponible';
+   const amount=Number(rows.find(x=>x.service===service)?.balance_pen??0);const next=Number.isFinite(amount)?money(amount):'No disponible';if(field.textContent!==next)field.textContent=next;
   }
  }catch(error){if(window.CC_V53_SESSION?.userId===userId){cobra.textContent='No disponible';bull.textContent='No disponible';}}
  })().finally(()=>{inFlight=null;});return inFlight;

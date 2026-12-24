@@ -212,12 +212,17 @@ function ensureAdmin(){
   finally{button.disabled=false;await refreshFinancial();await financialHistory(true);}
  });
 }
-async function adminList(){
+let queueRequest=0;
+async function adminList(quiet=false){
  ensureAdmin();
- const host=$('cc136adminList');if(!host||!session()?.isAdmin)return;
- host.replaceChildren();
+ const host=$('cc136adminList'),owner=session();if(!host||!owner?.isAdmin)return;
+ const editing=()=>host.contains(document.activeElement)||Array.from(host.querySelectorAll('input')).some(input=>input.type==='checkbox'?input.checked:input.value);
+ if(quiet&&editing())return;
+ const request=++queueRequest;
  try{
   const rows=await api('rpc/cc_admin_manual_recharge_queue');
+  if(request!==queueRequest||session()!==owner||!owner.isAdmin||(quiet&&editing()))return;
+  host.replaceChildren();
   if(!Array.isArray(rows)||!rows.length){text(host,'p','No hay solicitudes pendientes.');return;}
   for(const row of rows){
    const card=document.createElement('div');card.className='cc136admin-card';
@@ -240,7 +245,7 @@ async function adminList(){
    reject.addEventListener('click',()=>void decide(row,false,tx,bank,flag));
    buttons.append(approve,reject);card.append(buttons);host.append(card);
   }
- }catch(e){text(host,'p','No se pudo cargar la cola ADMIN: '+String(e.message||e));}
+ }catch(e){if(!quiet&&session()===owner&&request===queueRequest)text(host,'p','No se pudo cargar la cola ADMIN: '+String(e.message||e));}
 }
 function mount(){
  if($('cc136manual'))return;
@@ -292,7 +297,7 @@ function mount(){
   sec.scrollIntoView({behavior:'smooth',block:'start'});
   void loadReadiness();void history();void adminList();
  };
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session()?.jwt){void loadReadiness();void history();void adminList();}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session()?.jwt&&sec.getClientRects().length){void loadReadiness();void history();void adminList(true);}});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);
 else mount();

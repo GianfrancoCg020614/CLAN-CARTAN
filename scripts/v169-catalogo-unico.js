@@ -12,7 +12,8 @@
   // Publishable key que ya utiliza index.html: NO es una service_role key.
   const KEY='sb_publishable_nsp19gAqsdRak3JqWpusUg_Qd6mQr0n';
   let rows=[],loading=false,loaded=false,error='',revision=0,scheduled=false,inFlight=null;
-  let activeJwt=String(window.CC_V53_SESSION?.jwt||''),authNotice='';
+  const loginNow=()=>window.CC_V53_SESSION?.jwt?window.CC_V53_SESSION:null;
+  let catalogLogin=loginNow(),authNotice='';
   let lastVisibleRefresh=0,productDialog=null;
   const jwtNow=()=>String(window.CC_V53_SESSION?.jwt||'');
   const el=id=>document.getElementById(id);
@@ -77,7 +78,7 @@
   function updateSuggestions(input,query){
     const suggestions=el('cc423-suggestions');
     if(!suggestions)return;
-    const list=query.trim()?rows.filter(row=>categoryMatches(row)&&score(row,query)).flatMap(row=>[service(row),row.seller_name]).filter(Boolean):[];
+    const list=query.trim()?rows.filter(row=>categoryMatches(row)&&score(row,query)).flatMap(row=>[service(row),normalize(row.seller_name).includes(normalize(query))&&row.seller_name]).filter(Boolean):[];
     const choices=[...new Set(list)].sort((a,b)=>Number(normalize(b).includes(normalize(query)))-Number(normalize(a).includes(normalize(query))));
     suggestions.replaceChildren(...choices.slice(0,7).map(title=>new Option(title,title)));
     const clear=el('cc423-clear');
@@ -269,7 +270,11 @@
   function unifyProfileLink(){
     const link=document.querySelector('#app .cc117-header .cc117-actions-top .cc117-register');
     if(!link)return;
-    if(link.dataset.cc169Profile==='true'){link.textContent=window.CC_V53_SESSION?.jwt?'Mi perfil':'Ingresar';return;}
+    if(link.dataset.cc169Profile==='true'){
+      const label=window.CC_V53_SESSION?.jwt?'Mi perfil':'Ingresar';
+      if(link.textContent!==label)link.textContent=label;
+      return;
+    }
     if(!window.CC_V53_SESSION?.jwt)return;
     // La cabecera de ESTE mismo catálogo abre la ficha personal global.
     link.removeAttribute('onclick');
@@ -293,9 +298,9 @@
   }
   function render(){
     // Nunca conservar tarifas de distribuidor en pantalla después de cerrar sesión.
-    if(activeJwt!==jwtNow()){
+    if(catalogLogin!==loginNow()){
       productDialog?.close();
-      activeJwt=jwtNow();rows=[];loaded=false;error='';revision++;
+      catalogLogin=loginNow();rows=[];loaded=false;error='';revision++;
       void refresh();
     }
     unifyProfileLink();
@@ -318,7 +323,7 @@
     // El contenido de demostración NO es inventario: reemplazarlo, nunca combinarlo.
     section.querySelectorAll('.v23-product-grid,.v23-empty,.cc169-result').forEach(n=>n.remove());
     const matches=rows.filter(categoryMatches).map(row=>({row,rank:score(row,term)}))
-      .filter(x=>x.rank).sort((a,b)=>b.rank-a.rank||service(a.row).localeCompare(service(b.row),'es')).map(x=>x.row);
+      .filter(x=>x.rank).sort((a,b)=>b.rank-a.rank).map(x=>x.row);
     updateSuggestions(input,term);
     const count=section.querySelector('.v23-count');
     if(count)count.textContent=loading?' Consultando…':loaded?matches.length+' producto'+(matches.length===1?'':'s'):' Sin verificación';
@@ -348,11 +353,15 @@
     if(scheduled)return;scheduled=true;
     requestAnimationFrame(()=>{scheduled=false;render();});
   }
-  async function refresh(){
+  async function refresh(background=false){
     if(inFlight)return inFlight;
-    const jwt=jwtNow();
-    activeJwt=jwt;
-    loading=true;error='';authNotice='';revision++;schedule();
+    const jwt=jwtNow(),login=loginNow();
+    const quiet=background&&loaded&&catalogLogin===login;
+    let redraw=!quiet;
+    if(catalogLogin!==login){
+      productDialog?.close();rows=[];loaded=false;catalogLogin=login;
+    }
+    if(!quiet){loading=true;error='';authNotice='';revision++;schedule();}
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),16000);
     inFlight=(async()=>{
@@ -390,25 +399,34 @@
           method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:'{}',signal:controller.signal
         }).then(r=>r.ok?r.json():null).catch(()=>null);
         if(jwt!==jwtNow())return;
-        categories=[...new Set([...defaults,...(info?.categories||[])])];
+        const nextCategories=[...new Set([...defaults,...(info?.categories||[])])];
         const suppliers=new Map((Array.isArray(supplierRows)?supplierRows:[]).map(s=>[s.product_id,s]));
-        rows=result.map(p=>{
+        const next=result.map(p=>{
           p={...p,...info?.offers?.[p.id]};
           const supplier=suppliers.get(p.id);
           return supplier?{...p,seller_name:supplier.public_id,supplier_logo:supplier.logo_path}:p;
         }).filter(p=>p.id&&p.title&&Number(p.price_pen)>0&&Number(p.stock)>0);
-        loaded=true;error='';
-        authNotice=publicFallback?'La sesión caducó. Se muestran precios públicos. Vuelve a ingresar para recuperar tu tarifa de distribuidor.':'';
+        const notice=publicFallback?'La sesión caducó. Se muestran precios públicos. Vuelve a ingresar para recuperar tu tarifa de distribuidor.':'';
+        if(quiet&&JSON.stringify(categories)===JSON.stringify(nextCategories)&&authNotice===notice&&JSON.stringify(rows)===JSON.stringify(next))return;
+        categories=nextCategories;rows=next;loaded=true;error='';authNotice=notice;redraw=true;
       }catch(_){
         if(jwt===jwtNow()){
+          redraw=true;
           rows=[];loaded=false;error='No se pudo verificar el catálogo.';authNotice='';
         }
       }finally{
-        clearTimeout(timeout);loading=false;inFlight=null;revision++;
-        if(jwt!==jwtNow()){
-          rows=[];loaded=false;error='';activeJwt=jwtNow();
-          render();void refresh();
-        }else render();
+        clearTimeout(timeout);loading=false;inFlight=null;
+        if(jwt!==jwtNow()||login!==loginNow()){
+          void refresh(login===loginNow());
+        }else if(redraw){
+          revision++;
+          const active=document.activeElement;
+          const field=active?.closest('.cc-compare')?active.getAttribute('aria-label'):null;
+          const scroll=window.scrollY;
+          render();
+          if(quiet&&field)document.querySelector('.cc-compare select[aria-label="'+CSS.escape(field)+'"]')?.focus({preventScroll:true});
+          if(quiet&&window.scrollY!==scroll)window.scrollTo(0,scroll);
+        }
       }
     })();
     return inFlight;
@@ -424,12 +442,14 @@
     const section=document.querySelector('#productos .v23-catalog-section');
     if(!section||!section.getClientRects().length)return;
     const now=Date.now();
-    // JWT distinto implica cambio de sesión: el precio se recalcula sin espera.
-    if(now-lastVisibleRefresh<2500 && jwtNow()===activeJwt)return;
+    if(now-lastVisibleRefresh<2500 && loginNow()===catalogLogin)return;
     lastVisibleRefresh=now;
-    void refresh();
+    void refresh(true);
   }
   function init(){
+    document.addEventListener('cc192-session-ended',render);
+    document.addEventListener('cc192-session-ready',render);
+    document.addEventListener('cc192-session-refreshed',refreshIfVisible);
     document.addEventListener('cc399-catalog-filter',schedule);
     document.addEventListener('input',event=>{if(event.target.id==='cc117-search')schedule();});
     // Actualizar las tarifas cuando el usuario regresa a la tienda desde
