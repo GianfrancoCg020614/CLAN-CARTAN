@@ -78,6 +78,11 @@ try:
                     else:
                         assert data["challenge"] == "local-challenge"
                         route.fulfill(json={"verified": data["code"] == "123456"})
+                elif "cc479_admin_directory" in request.url:
+                    assert panel=="admin" and otp_calls[-1].get("code")=="123456"
+                    route.fulfill(json={"rows":[{"user_id":"fixture","email":"cliente@example.test","state":"inactive",
+                        "verified_email":True,"registry_alias":"Cliente de prueba","available_pen":15,
+                        "purchases_pen":7,"bonus_pen":0}],"total":1,"matches":1,"counts":{"inactive":1}})
                 elif "cc_catalog_facets" in request.url:
                     route.fulfill(json={"categories":categories})
                 elif "cc_catalog_add_category" in request.url:
@@ -165,6 +170,12 @@ try:
             expect(bar.locator("button").first).to_be_visible()
             if panel == "admin":
                 expect(page.locator("#cc166-publish-form")).to_have_count(0)
+                bar.get_by_text("Usuarios",exact=True).click()
+                page.locator(".u-card .u-credit").click()
+                expect(page.locator("dialog.u-modal")).to_contain_text("S/ 15.00")
+                page.locator("dialog.u-modal .u-close").click()
+                page.locator(".u-tabs").get_by_text("Directorio de clientes").click()
+                expect(page.locator(".u-card .u-remove")).to_be_visible()
                 bar.get_by_text("Plataformas",exact=True).click()
                 for platform in ["COBRA YA","MI COCHERA","MI ALQUILER","STREAM BULL"]:
                     expect(page.locator("#cc166-content")).to_contain_text(platform)
