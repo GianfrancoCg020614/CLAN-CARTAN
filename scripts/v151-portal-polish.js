@@ -105,7 +105,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  if(!document.getElementById('cc166-panel-script')){
   const script=document.createElement('script');script.id='cc166-panel-script';
-  script.src='scripts/v166-portal-roles.js?v=479u1';script.async=false;document.head.append(script);
+  script.src='scripts/v166-portal-roles.js?v=479u2';script.async=false;document.head.append(script);
  }
 })();
 

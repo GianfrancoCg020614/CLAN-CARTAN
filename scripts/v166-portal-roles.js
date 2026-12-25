@@ -2617,7 +2617,7 @@ function externalControl(page,target=null){
   search.placeholder='Buscar por cuenta, correo o perfil';search.setAttribute('aria-label',search.placeholder);
   const submit=make('button','cc166-secondary','Buscar');submit.type='submit';
   const states=[['all','Todas'],['active','Activas'],['soon','Cuentas por vencer'],['expired','Cuentas vencidas'],['planned','Por iniciar'],
-   ['profiles-soon','Perfiles por vencer'],...signals.map(([value,label])=>[value,label]),['slots-free','Con cupos libres']];
+   ['profiles-soon','Perfiles por vencer'],['profiles-expired','Perfiles vencidos'],...signals.map(([value,label])=>[value,label]),['slots-free','Con cupos libres']];
   for(const [value,label] of states){
    const option=make('option','',label);option.value=value;filter.append(option);
   }
@@ -2637,7 +2637,7 @@ function externalControl(page,target=null){
   searchField.append(search);
   searchForm.append(searchField,filter,submit);
   for(const [value,label,icon] of [['all','Todas','grid'],['active','Activas','check'],
-   ['soon','Por vencer','clock'],['expired','Vencidas','close'],['profiles-unpaid','Pagos pendientes','pay']]){
+   ['soon','Por vencer','clock'],['expired','Cuentas vencidas','close'],['profiles-expired','Perfiles vencidos','clock'],['profiles-unpaid','Pagos pendientes','pay']]){
    const chip=addPanelIcon(button(label,()=>pickStatus(value),'cc166-secondary'),icon);
    chip.dataset.status=value;chip.setAttribute('aria-pressed',String(accountStatus===value));
    quickFilters.append(chip);
@@ -2786,7 +2786,8 @@ function externalControl(page,target=null){
    return node;
   }
   function availability(profiles,capacity){
-   const reserved=profiles.filter(profile=>!profile.end||profile.end>=today).length;
+   // Expiry changes service status. Archiving removes the profile from the account.
+   const reserved=profiles.length;
    return {reserved,free:capacity==null?null:Math.max(0,capacity-reserved)};
   }
   function profileState(profile){
@@ -2959,7 +2960,7 @@ function externalControl(page,target=null){
    const {start,end:due}=dateFields(form,'de la cuenta',row?.starts_on||(!row?today:''),row?.expires_on||'',!row);
    due.required=true;
    const unlimited=field(form,'Cupos ilimitados','checkbox',{checked:row?row.capacity==null:false});
-   const capacity=field(form,'Cupos de la cuenta','number',{value:row?.capacity??1,min:1,max:10000,required:true});
+   const capacity=field(form,'Cupos de la cuenta','number',{value:row?.capacity??1,min:Math.max(1,row?.profiles?.length||0),max:10000,required:true});
    const expiry=make('p','cc166-note');
    function sync(){
     capacity.disabled=unlimited.checked;
@@ -3113,7 +3114,7 @@ function externalControl(page,target=null){
       (end>row.expires_on?' · El ciclo supera el vencimiento de la cuenta.':'');
     };
     days.addEventListener('input',updatePreview);updatePreview();form.append(preview);
-   }else form.append(make('p','cc166-note','Se retirará de la cuenta y sus fechas e importe quedarán en el historial.'));
+   }else form.append(make('p','cc166-note','Al confirmar, se libera el cupo. El nombre, las fechas y el importe quedarán en el historial.'));
    const save=make('button','cc166-primary',renewal?'Confirmar renovación':'Confirmar archivo');save.type='submit';
    const cancel=button('Cancelar',()=>modal.close(),'cc166-secondary');
    const feedback=make('p','cc166-note');feedback.setAttribute('role','status');
@@ -3127,8 +3128,9 @@ function externalControl(page,target=null){
     if(!canSave(feedback))return;
     save.disabled=true;cancel.disabled=true;
     try{
-     await api('rpc/cc440_external_profile_change','POST',{p_request:request,p_account:row.id,p_index:row.profiles.indexOf(profile),p_expected:profile,
+     const result=await api('rpc/cc440_external_profile_change','POST',{p_request:request,p_account:row.id,p_index:row.profiles.indexOf(profile),p_expected:profile,
       p_action:action,p_days:days?.valueAsNumber??null,p_amount:amount?.valueAsNumber??null,p_paid:!!paid?.checked});
+     if(!result||typeof result!=='object'||Array.isArray(result))throw Error('No se confirmó la operación. Verifica el perfil antes de continuar.');
      if(current()){modal.close();await refresh(row.id);}
     }catch(e){if(current())feedback.textContent=String(e.message||e);}
     finally{save.disabled=false;cancel.disabled=false;}
@@ -3186,6 +3188,7 @@ function externalControl(page,target=null){
    const stateChip=make('span','sp-account-state',stateLabel);
    summary.append(stateChip);
    const soon=usable?profiles.filter(profile=>profileState(profile)[1]==='amber'):[];
+   const expired=profiles.filter(profile=>profile.end&&profile.end<today);
    const {reserved,free}=availability(profiles,row.capacity);
    const badges=make('div','cc433-badges');
    function badge(label,tone){
@@ -3193,12 +3196,12 @@ function externalControl(page,target=null){
     chip.dataset.tone=tone;
     return chip;
    }
-   if(usable)badges.append(badge(free==null?'Cupos ilimitados':free+(free===1?' libre':' libres'),free===0?'amber':'green'),
-    badge(row.capacity==null?reserved+' ocupados':reserved+'/'+row.capacity+' ocupados','blue'));
-   else badges.append(badge(futureAccount?'Cuenta por iniciar':'Cuenta vencida',futureAccount?'blue':'red'));
+   if(usable)badges.append(badge(free==null?'Cupos ilimitados':free+(free===1?' libre':' libres'),free===0?'amber':'green'));
+   badges.append(badge(row.capacity==null?reserved+(reserved===1?' ocupado':' ocupados'):reserved+'/'+row.capacity+' ocupados','blue'));
+   if(expired.length)badges.append(badge(expired.length+(expired.length===1?' vencido sin archivar':' vencidos sin archivar'),'red'));
    if(soon.length)badges.append(badge(soon.length+(soon.length===1?' perfil por vencer':' perfiles por vencer'),'amber'));
    summary.append(badges);
-   if(usable&&Number.isFinite(row.capacity)&&row.capacity>0){
+   if(Number.isFinite(row.capacity)&&row.capacity>0){
     const capacityMeter=make('progress','sp-capacity');
     capacityMeter.max=row.capacity;
     capacityMeter.value=Math.min(reserved,row.capacity);
@@ -3229,9 +3232,10 @@ function externalControl(page,target=null){
     detail.append(profilesTitle);
    }
    const missing=profile=>!profile.start||!profile.end||!profile.phone;
-   const focusStatus=['profiles-soon',...signals.map(([value])=>value)].includes(accountStatus);
+   const focusStatus=['profiles-soon','profiles-expired',...signals.map(([value])=>value)].includes(accountStatus);
    const dateConflict=profile=>profile.end&&profile.end>=today&&profile.end>row.expires_on;
    const relevant=profiles.filter(profile=>{
+    if(accountStatus==='profiles-expired')return expired.includes(profile);
     if(accountStatus==='profiles-today')return profile.end===today;
     if(accountStatus==='profiles-next-7')return soon.includes(profile)&&profile.end!==today;
     if(accountStatus==='profiles-unpaid')return profile.amount_pen!=null&&!profile.paid;
@@ -3250,18 +3254,20 @@ function externalControl(page,target=null){
     const [label,tone]=profileState(profile);
     const actions=new Map();const extra=[];
     const line=make('div','cc433-profile-line'+(focusStatus&&matching.has(profile)?' cc444-focused-profile':''));
+    line.dataset.profileState=tone==='red'?'expired':tone==='amber'?'soon':tone==='green'?'active':'other';
     const slot=profile.slot??profiles.indexOf(profile)+1;
     const heading=make('div','cc436-profile-heading');
     const initials=make('span','sp-profile-initials',String(profile.name||'').trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]||'').join('').toUpperCase());
     initials.setAttribute('aria-hidden','true');
     heading.append(initials,make('strong','',profile.name),badge('Perfil '+slot,'blue'),badge(label,tone),
-     badge(tone==='red'?'Libre':'Ocupado',tone==='red'?'green':'blue'));
+     badge('Ocupado',tone==='red'?'red':'blue'));
     heading.append(badge(profile.paid?'Pagado':'Pendiente de pago',profile.paid?'green':'amber'));
     if(accountStatus==='profiles-incomplete'&&relevant.includes(profile)){
      const missingDetails=[!profile.phone?'celular':'',!profile.start||!profile.end?'fechas':''].filter(Boolean);
      heading.append(badge('Por completar: '+missingDetails.join(' y '),'blue'));
     }
     line.append(heading);
+    if(tone==='red')line.append(make('p','cc166-note sp-occupied-note','Este cupo sigue ocupado hasta que archives el perfil.'));
     const dates=make('div','cc436-profile-meta');
     if(profile.start)dates.append(make('span','cc166-note','Inicio: '+displayDate(profile.start)));
     if(profile.end)dates.append(showRemaining(make('span','cc166-note'),profile.end,profile.start),
@@ -3449,12 +3455,16 @@ function externalControl(page,target=null){
      }
     }
     const defaultOrder=['transfer',...(!profile.paid&&profile.amount_pen!=null?['payment']:[]),'notify','modify','renew','archive','payment'];
-    const focusedAction={'profiles-unpaid':'payment','profiles-incomplete':'modify','profiles-date-conflicts':'transfer',
+    const focusedAction={'profiles-expired':'renew','profiles-unpaid':'payment','profiles-incomplete':'modify','profiles-date-conflicts':'transfer',
      'profiles-today':'notify','profiles-next-7':'notify','profiles-soon':'notify'}[accountStatus];
-    const leadKey=[focusedAction,...defaultOrder].find(key=>actions.has(key));
+    const leadKey=[focusedAction,tone==='red'?'renew':null,...defaultOrder].find(key=>actions.has(key));
     if(leadKey){
      const primary=actions.get(leadKey);
      primary.classList.add('cc445-primary-action');line.append(primary);actions.delete(leadKey);
+    }
+    if(actions.has('archive')){
+     const archive=actions.get('archive');
+     archive.classList.add('sp-archive-profile');line.append(archive);actions.delete('archive');
     }
     if(actions.size||extra.length){
      const more=make('details','cc445-actions');
@@ -3470,7 +3480,7 @@ function externalControl(page,target=null){
    if(profileGrid.childElementCount)detail.append(profileGrid);
    if(otherGrid.childElementCount)detail.append(otherProfiles);
    if(!profiles.length)detail.append(make('p','cc166-note','Aún no hay perfiles registrados.'));
-   if(usable&&access.active&&(free==null||free>0)){
+   if(usable&&access.active&&reserved<10000&&(free==null||free>0)){
     const add=button('Agregar perfil',
      ()=>profileDialog(row,add),'cc166-secondary');
     detail.append(add);
