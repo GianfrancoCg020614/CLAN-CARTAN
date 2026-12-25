@@ -169,7 +169,9 @@ def check(browser, origin, width):
 
     # A price returned after changing users must never advance to checkout.
     page.evaluate('cc169OpenCatalog()')
-    if not page.locator('.cc169-buy').count():
+    # When the catalog reopens asynchronously it can restore the selected service directly.
+    expect(page.locator('.cc169-buy:visible, .cc-service:visible').first).to_be_visible()
+    if not buy.is_visible():
         page.locator('.cc-service').click()
     paused['cc_portal_stream_price_for_me'] = None
     with page.expect_request('**/rpc/cc_portal_stream_price_for_me'):

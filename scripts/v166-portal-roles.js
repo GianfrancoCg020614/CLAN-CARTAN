@@ -2419,6 +2419,7 @@ async function adminGrantBonus(person,service,rawAmount,rawReason,btn){
 }
 function admin(page){
  if(!data.admin)return overview(page);
+ if(window.cc479AdminDirectory)return window.cc479AdminDirectory(page,adminAccountRow,()=>verified&&data.admin&&user===session()?.userId);
  if(window.cc394AdminDirectory)return window.cc394AdminDirectory(page,adminAccountRow);
  title(page,'Directorio de usuarios','Registro CLAN permanente, contacto, rol y vigencia. Las autorizaciones especiales tienen una sección propia.');
  if(adminAccountsState==='idle')void loadAdminAccounts();

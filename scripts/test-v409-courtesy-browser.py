@@ -29,11 +29,11 @@ with sync_playwright() as playwright:
             name = request.url.split('/rest/v1/')[-1].split('?')[0]
             if name == 'cc_admins':
                 return route.fulfill(json=[{'user_id': 'fixture-admin'}] if admin[0] else [])
-            if name == 'rpc/cc394_admin_directory':
+            if name == 'rpc/cc479_admin_directory':
                 return route.fulfill(json={'rows': [{
-                    'user_id': CUSTOMER, 'registry_code': 'CLAN-FIXTURE',
+                    'user_id': CUSTOMER, 'verified_email': True, 'state': 'inactive', 'registry_code': 'CLAN-FIXTURE',
                     'registry_alias': 'Cliente de prueba', 'email': 'cliente@example.test',
-                }], 'has_more': False, 'registered_users': 1})
+                }], 'matches': 1, 'total': 1, 'counts': {'inactive': 1}})
             if name == 'rpc/cc409_admin_courtesy':
                 data = request.post_data_json
                 action = data['p_action']
@@ -100,7 +100,7 @@ with sync_playwright() as playwright:
         if width in (390,1366):
             page.screenshot(path=str(OUT / f'negocios-{width}.png'), animations='disabled')
         page.get_by_role('button', name='Buscar un cliente').click()
-        page.locator('.cc246-user-details > summary').click()
+        page.locator('.u-card .u-namelink').click()
         page.get_by_text('Cortesía por negocio', exact=True).click()
         expect(cards).to_have_count(3)
         cobra.get_by_role('button', name='Dar sin vencimiento').click()
