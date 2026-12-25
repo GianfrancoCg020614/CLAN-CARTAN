@@ -1009,12 +1009,6 @@ html[data-cc-theme] :is(#ma1611layer.ma388-layer,#ma1612dialog,#ma3dialog) :is(.
 #cc166-content .sp-profile-grid button {max-width:100%;white-space:normal}
 #cc166-content .sp-profile-grid textarea {width:100%;min-width:0}
 #cc166-content .sp-profile-grid > .cc433-profile-line:has(.cc445-actions[open]) {grid-column:1/-1}
-@media(min-width:390px) and (max-width:580px) {
-  #cc166-content .sp-profile-grid:has(>.cc433-profile-line:nth-child(2)) {
-    grid-template-columns:repeat(2,minmax(0,1fr));
-  }
-}
-
 html[data-cc-theme] :is(#cc166-panel.cc176-admin,#cy53layer.cy371-layer,#mc158layer.mc373-layer,#ma1611layer.ma388-layer)
 :is(.cc166-section-title,.ma1612-top,.mc395-toolbar,.cy371-actions) {
   row-gap:8px;
@@ -1985,3 +1979,16 @@ html[data-cc-theme] #cc166-content .cc441-profile-dialog .cc431-editor > h3 {
   cursor:pointer;
   color:var(--sp-accent);
 }
+
+/* A due date changes the card tint independently of whether its slot is occupied. */
+#cc166-content .sp-account-filters button[data-status=profiles-expired] {--sp-filter-tone:var(--sp-red)}
+#cc166-content .cc430-external :is([data-account-state=expired],[data-profile-state=expired]) {--sp-expiry:var(--sp-red)}
+#cc166-content .cc430-external :is([data-account-state=soon],[data-profile-state=soon]) {--sp-expiry:var(--sp-gold)}
+#cc166-content .cc430-external .cc436-account:is([data-account-state=expired],[data-account-state=soon]) > .cc436-account-summary,
+#cc166-content .cc430-external .sp-profile-grid > .cc433-profile-line:is([data-profile-state=expired],[data-profile-state=soon]) {
+  background:linear-gradient(125deg,color-mix(in srgb,var(--sp-expiry) 19%,var(--sp-surface)),color-mix(in srgb,var(--sp-expiry) 7%,var(--sp-surface)))!important;
+  border-color:color-mix(in srgb,var(--sp-expiry) 57%,var(--sp-line))!important;
+  box-shadow:inset 3px 0 0 var(--sp-expiry);
+}
+#cc166-content .cc430-external .sp-occupied-note {font-size:13px;line-height:1.4;margin:2px 0}
+#cc166-content .cc430-external button.sp-archive-profile {border-color:color-mix(in srgb,var(--sp-red) 50%,var(--sp-line))!important}
