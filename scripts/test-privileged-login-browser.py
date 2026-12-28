@@ -98,7 +98,7 @@ try:
                 elif "cc_privileged_panel_eligible" in request.url:
                     route.fulfill(json=request.post_data_json["p_panel"] == panel)
                 elif "cc_portal_super_resellers?" in request.url:
-                    route.fulfill(json=[{"enabled":True}])
+                    route.fulfill(json=[{"enabled":True}] if panel=="superreseller" else [])
                 elif "cc_memberships?" in request.url:
                     route.fulfill(json=[{"id":"m","business_id":"b","status":"ACTIVE","role":"SUPER_RESELLER"}])
                 elif "cc_businesses?" in request.url:
@@ -118,8 +118,11 @@ try:
             page.wait_for_function("typeof window.cc166OpenPanel==='function'")
             page.evaluate("""uid=>{window.CC_V53_SESSION={root:'https://pqalxtrcyrpmwqdlibqd.supabase.co',key:'fixture',jwt:'normal',userId:uid};cc166OpenPanel()}""",uid)
             expect(page.locator("#cc166-role")).to_contain_text("Cuenta verificada")
-            expect(page.locator("#cc166-nav")).not_to_contain_text("Mis publicaciones")
-            expect(page.locator("#cc166-nav")).not_to_contain_text("Usuarios")
+            # During the staged release, the existing portal still has its original menus.
+            menu=page.locator('#cc166-nav')
+            for role,label in [('admin','Usuarios'),('superreseller','Mis publicaciones')]:
+                if panel==role:expect(menu).to_contain_text(label)
+                else:expect(menu).not_to_contain_text(label)
             page.goto(root + "/control")
             expect(page.get_by_role("heading", name=title)).to_be_visible()
             expect(page.locator(".cc-private-brand img")).to_be_visible()
