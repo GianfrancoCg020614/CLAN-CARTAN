@@ -1,4 +1,4 @@
-import { openPrivilegedEmailStep } from './privileged-email-step.mjs?v=479otp1';
+import { openPrivilegedEmailStep } from './privileged-email-step.mjs?v=479otp2';
 
 export async function beginPrivilegedLogin({ panel, auth, root, key, onVerified, onCancel }) {
   if (!auth?.access_token || !auth?.refresh_token) throw new Error('Respuesta de ingreso incompleta.');
@@ -19,7 +19,8 @@ export async function beginPrivilegedLogin({ panel, auth, root, key, onVerified,
     });
     const result = await response.json();
     if (response.status === 429 && action === 'issue') {
-      return { sent: false, resendAfterSeconds: result.resendAfterSeconds };
+      const seconds = result.resendAfterSeconds;
+      return { sent: false, limited: true, resendAfterSeconds: Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60 };
     }
     if (response.status === 403) throw new Error('Tu cuenta no tiene acceso a este panel.');
     if (response.status === 503 && result.reason === 'delivery') {
@@ -37,7 +38,9 @@ export async function beginPrivilegedLogin({ panel, auth, root, key, onVerified,
   }
 
   const first = await request('issue');
-  if (!first.sent) throw new Error('Alcanzaste el límite de envíos. Espera 15 minutos antes de intentar de nuevo.');
+  if (!first.sent) {
+    throw new Error(`Límite de envíos. Espera al menos ${first.resendAfterSeconds} segundos. Si ya pediste tres códigos, el límite es de 15 minutos desde el primer intento.`);
+  }
   let completed = false;
   const dialog = openPrivilegedEmailStep({
     resendAfterSeconds: first.resendAfterSeconds,

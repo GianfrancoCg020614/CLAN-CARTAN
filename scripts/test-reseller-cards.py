@@ -1,0 +1,130 @@
+"""Order cards and code picker in the real UI with fake accounts and isolated HTTP responses."""
+from datetime import datetime, timedelta
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
+import shutil
+from playwright.sync_api import sync_playwright, expect
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+
+def run(browser,url,width):
+    today=datetime.now(ZoneInfo('America/Lima')).date()
+    def day(n):return (today+timedelta(days=n)).isoformat()
+    def profile(name,slot,days):
+        return dict(name=name,slot=slot,profile_id='id-'+str(slot),start=day(-21),end=day(days),amount_pen=15,paid=True)
+    profiles=[profile('Diego Ríos',1,-3),profile('Andrea Torres',2,3)]
+    account=dict(id='acc',client='Familia Norte',account_email='familia@example.org',service='Netflix',starts_on=day(-30),expires_on=day(6),
+                 capacity=2,profiles=profiles)
+    page=browser.new_page(viewport={'width':width,'height':1220},locale='es-PE',service_workers='block')
+    page.set_default_timeout(10000)
+    errors=[];writes=[];orders=[];cards=[]
+    for i,(name,title,days) in enumerate([('Netflix','Perfil mensual',28),('Netflix','Plan familiar',4),
+             ('Disney+','Cuenta completa',18),('Spotify','Premium',-4),('Max','Estándar',0),('YouTube','Premium',0)]):
+        status='REFUNDED' if i==5 else 'PAID_AWAITING_DELIVERY' if i==4 else 'FULFILLED'
+        orders.append(dict(id=str(i),buyer_id='local',seller_id='demo',title=title,price_pen=12.5,status=status,created_at=day(-4)))
+        cards.append(dict(id=str(i),service=name,supplier='Stream Norte',access_type='Perfil' if i<2 else 'Cuenta completa',
+                          valid_from=day(days-30),valid_until=day(days),lifecycle='ACTIVE'))
+
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    def route(r):
+        req=r.request
+        path=urlsplit(req.url).path
+        if path=='/functions/v1/cc-stream-delivery':
+            writes.append(req.post_data_json)
+            return r.fulfill(json=dict(status='AVAILABLE',code='DEMO',server_time=day(0),expires_at=day(1)))
+        if not path.startswith('/rest/v1/'):
+            return r.continue_() if req.url.startswith(url+'/') else r.abort()
+        n=path.split('/')[-1]
+        result=[]
+        if n=='cc_businesses':result=[dict(id='stream',code='STREAM_BULLS')]
+        if n=='cc_memberships':result=[dict(id='member',business_id='stream',role='RESELLER',status='ACTIVE')]
+        if n=='cc_subscriptions':result=[dict(membership_id='member',status='ACTIVE',start_at='2026-01-01',end_at='2099-12-31')]
+
+        if n=='cc_portal_my_business_access_v316':result=dict(business_access=[dict(
+            service=code,status='ACTIVE' if code=='STREAM_BULLS' else 'INACTIVE',
+            active_until='2099-12-31' if code=='STREAM_BULLS' else None,funding='VERIFIED_REAL')
+            for code in ('STREAM_BULLS','COBRA_YA','MI_COCHERA','MI_ALQUILER')])
+        if n=='cc_portal_my_stream_orders':result=orders
+        if n=='cc_stream_my_order_codes':result=[dict(id=o['id'],order_code='ORD-10000'+o['id']) for o in orders]
+        if n=='cc480_my_delivery_cards':result=cards
+        if n=='cc_finance_wallet':result={'available_pen':0}
+        if n=='cc430_external_status':result={'active':True,'amount_pen':20,'active_until':'2099-12-31'}
+        if n=='cc441_external_services':result=[{'service':s} for s in ('ChatGPT','Disney+','Netflix','Prime Video','Spotify','YouTube')]
+        if n=='cc444_external_attention':result=[dict(service=service,due_today=0,due_soon=1,unpaid=0,incomplete=0,date_conflicts=0) for service in ('','netflix')]
+        if n=='cc455_external_list':result=[account]
+        return r.fulfill(json=result)
+    page.route('**/*',route)
+    page.goto(url,wait_until='domcontentloaded')
+    page.wait_for_function('!!window.cc166OpenPanel')
+    page.evaluate("""()=>{window.CC_V53_SESSION={root:location.origin,key:'fixture',jwt:'test',userId:'local'};
+        CCTheme.set(innerWidth===320?'light':'dark');cc166OpenPanel()}""")
+    expect(page.locator("#cc166-role")).to_contain_text("Cuenta verificada",timeout=15000)
+    page.locator('.cc166-navitem[aria-label="Negocios"]').evaluate('b=>b.click()')
+    page.locator('.cc167-tab').first.click()
+    page.locator('#cc166-panel.sb389-mode').wait_for()
+    expect(page.locator("#cc166-role")).not_to_contain_text("VERIFICANDO")
+
+    def capture(name,selector):
+        item=page.locator(selector).first
+        item.wait_for()
+        page.wait_for_timeout(250)
+        item.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+        page.wait_for_timeout(150)
+        if width==390:
+            page.screenshot(path=OUT/f'{name}-pantalla.jpg',quality=94,animations='disabled')
+        item.screenshot(path=OUT/f'{name}-{width}.jpg',quality=96,animations='disabled')
+        assert item.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),name+' overflow'
+        assert not errors,errors
+    page.locator('.cc166-navitem[aria-label="Mis compras"]').first.evaluate('b=>b.click()')
+    expect(page.locator('.cc480-purchase')).to_have_count(6)
+    expect(page.locator('.cc480-purchase .cc480-consult')).to_have_count(3)
+    capture('compras','.cc480-purchase' if width<700 else '.cc480-purchases')
+    page.locator('.cc480-purchase .cc480-consult').first.click()
+    expect(page.locator('.cc318-lookup input')).to_have_value('ORD-100000')
+    capture('bot','.cc480-bot')
+    assert not writes
+    page.locator('.cc480-submit').click()
+    expect(page.locator('.cc318-code')).to_have_text('DEMO')
+    assert writes==[dict(action='lookup',order_code='ORD-100000')]
+    page.locator('.cc480-choice').click()
+    expect(page.locator('.cc318-code')).to_have_count(0)
+    expect(page.locator('.cc480-pick')).to_have_count(3)
+    capture('pedidos','.cc480-bot')
+    page.locator('.cc480-finder input').fill('spotify')
+    expect(page.locator('.cc480-pick')).to_have_count(0)
+    expect(page.locator('.cc480-finder')).to_contain_text('Sin coincidencias')
+    page.locator('.cc480-finder input').fill('diSneY')
+    page.locator('.cc480-pick').click()
+    expect(page.locator('.cc318-lookup input')).to_have_value('ORD-100002')
+    expect(page.locator('.cc480-bot')).to_have_attribute('data-brand','disney')
+    page.locator('.cc166-navitem[aria-label="Cuentas externas"]').first.evaluate('b=>b.click()')
+    expect(page.locator('.cc436-account-summary')).to_contain_text('2/2 ocupados')
+    capture('cuentas','.sp-external-account')
+    page.locator('.cc480-profiles').click()
+    expect(page.locator('.cc480-external-footer')).to_be_hidden()
+    capture('perfil','.sp-profile-grid .cc433-profile-line')
+    page.locator('.sp-account-detail-title button').first.click()
+    page.locator('.cc480-external-footer .cc480-consult').click()
+    expect(page.locator('.cc480-finder input')).to_have_value('Netflix')
+    expect(page.locator('.cc480-pick')).to_have_count(2)
+    page.locator('.cc480-pick').last.click()
+    expect(page.locator('.cc318-lookup input')).to_have_value('ORD-100001')
+    assert len(writes)==1 and not errors,errors
+    page.close()
+    print('PASS',width,'compra, consulta, selección y cuentas externas')
+if __name__=='__main__':
+    root=Path(__file__).resolve().parents[1]
+    OUT=root/'artifacts'/'cards';OUT.mkdir(parents=True,exist_ok=True)
+    with ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=root)) as server:
+        Thread(target=server.serve_forever,daemon=True).start()
+        try:
+            with sync_playwright() as pw:
+                b=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
+                for w in (390,320,1440):run(b,'http://127.0.0.1:'+str(server.server_port),w)
+                b.close()
+        finally:server.shutdown()

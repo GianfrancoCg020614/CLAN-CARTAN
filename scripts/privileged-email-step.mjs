@@ -8,7 +8,7 @@ export function openPrivilegedEmailStep({ resendAfterSeconds, verify, resend, on
     <button type="button" class="cc-private-email-close" aria-label="Cancelar verificación">×</button>
     <p class="cc-private-email-step">Paso 2 de 2</p>
     <h2 id="cc-private-email-title">Verifica tu ingreso</h2>
-    <p>Ingresa el código de seis dígitos que CLAN CARTAN envió a tu correo. Es válido por 5 minutos.</p>
+    <p>Ingresa el código de seis dígitos que CLAN CARTAN envió a tu correo. Es válido por 5 minutos. Si no lo ves, revisa la carpeta de spam.</p>
     <form class="cc-private-email-form">
       <label for="cc-private-email-code">Código de verificación</label>
       <input id="cc-private-email-code" inputmode="numeric" autocomplete="one-time-code"
@@ -87,10 +87,12 @@ export function openPrivilegedEmailStep({ resendAfterSeconds, verify, resend, on
       const result = await resend({ signal: cancel.signal });
       if (cancel.signal.aborted) return;
       setWait(result?.resendAfterSeconds);
-      if (result?.sent === true) {
+      if (result?.limited) {
+        status.textContent = 'Límite de envíos. Puedes solicitar hasta tres códigos cada 15 minutos. Si el anterior sigue vigente, úsalo aquí.';
+      } else if (result?.sent === true) {
         field.value = '';
         field.focus();
-        status.textContent = 'Enviamos un código nuevo.';
+        status.textContent = 'Enviamos un código nuevo. Usa el último que recibiste.';
       } else {
         status.textContent = 'No se confirmó el envío del código.';
       }

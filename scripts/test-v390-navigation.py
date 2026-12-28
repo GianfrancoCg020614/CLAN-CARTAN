@@ -243,7 +243,7 @@ with sync_playwright() as p:
   page.get_by_role('button',name='Mis compras',exact=True).click()
   assert page.locator('#cc166-nav [aria-label="Mis compras"]').get_attribute('aria-current')=='page'
   assert page.locator('.sb389-exit').is_visible()
-  expect(page.get_by_role('button',name='Ver acceso',exact=True)).to_be_visible()
+  expect(page.get_by_role('button',name='Consultar código',exact=True)).to_be_visible()
   if width==390:page.screenshot(path=str(V411/'pedidos-v419.png'),animations='disabled')
   expect(page.locator('.cc167-order-row').get_by_role('button',name='Soporte',exact=True)).to_have_count(0)
   page.locator('.cc167-order-row .cc446-order-more > summary').click()
@@ -252,7 +252,7 @@ with sync_playwright() as p:
   expect(page.get_by_label('Producto del pedido')).to_have_value('fixture-order')
   if width==390:page.screenshot(path=str(V411/'soporte-v419.png'),animations='disabled')
   page.keyboard.press('Escape')
-  page.get_by_role('button',name='Ver acceso',exact=True).click()
+  page.get_by_role('button',name='Consultar código',exact=True).click()
   expect(page.get_by_label('Número de pedido')).to_have_value('ORD-123456')
   page.locator('.sb389-back').click()
   previous=page.locator('.sb389-back')

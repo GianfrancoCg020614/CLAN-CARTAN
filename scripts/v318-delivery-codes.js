@@ -4,9 +4,9 @@ const E=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=
 const B=(text,fn,primary=false)=>{const b=E('button',primary?'cc166-primary':'cc166-secondary',text);b.type='button';b.onclick=fn;return b;};
 const normalize=value=>{let v=String(value||'').trim().toUpperCase();if(/^\d{6,15}$/.test(v))v='ORD-'+v;return /^ORD-\d{6,15}$/.test(v)?v:null;};
 const methods=[['AUTOMATIC','Código comercial automático'],['AUTHENTICATOR','Autenticador · asistencia del titular'],['MANUAL','Verificación manual'],['DIRECT','Entrega directa · licencia comercial']];
-let owner=null,root=null,cleanups=[],prefill='',accountChoice='',sellerOrder='',tabChoice='accounts';
+let owner=null,root=null,cleanups=[],prefill='',suggestion='',accountChoice='',sellerOrder='',tabChoice='accounts';
 function cleanup(){for(const f of cleanups.splice(0))try{f();}catch(_){}root=null;}
-function reset(){cleanup();owner=null;prefill='';accountChoice='';sellerOrder='';tabChoice='accounts';}
+function reset(){cleanup();owner=null;prefill='';suggestion='';accountChoice='';sellerOrder='';tabChoice='accounts';}
 const date=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString('es-PE',{dateStyle:'medium',timeStyle:'short'}):'Sin iniciar';
 const select=(name,options,value)=>{const e=E('select');e.name=name;for(const [v,label]of options){const o=E('option','',label);o.value=v;e.append(o);}if(value!==undefined)e.value=value;return e;};
 function field(form,label,input){const l=E('label','',label);l.append(input);form.append(l);return input;}
@@ -14,7 +14,7 @@ function input(name,type='text',value=''){const e=E('input');e.name=name;e.type=
 function notice(form,text){const n=E('p','cc318-status',text);n.setAttribute('role','status');form.append(n);return n;}
 function card(parent,title,desc){const box=E('section','cc166-card cc318-card');box.append(E('h2','',title));if(desc)box.append(E('p','cc166-subline',desc));parent.append(box);return box;}
 function scope(page,ctx){
- cleanup();if(owner!==ctx.uid){owner=ctx.uid;prefill='';accountChoice='';sellerOrder='';tabChoice='accounts';}
+ cleanup();if(owner!==ctx.uid){owner=ctx.uid;prefill='';suggestion='';accountChoice='';sellerOrder='';tabChoice='accounts';}
  const host=E('section','cc318-root');root=host;page.append(host);const alive=()=>host.isConnected&&root===host&&window.CC_V53_SESSION?.userId===ctx.uid&&window.CC_V53_SESSION?.jwt===ctx.jwt;
  const after=fn=>{cleanups.push(fn);return fn;};
  const rpc=async(action,data={})=>ctx.api('rpc/cc_stream_delivery_manage','POST',{p_action:action,p_data:data});
@@ -24,19 +24,103 @@ function scope(page,ctx){
 }
 function buyer(s){
  const {host,alive,after,edge,ctx}=s;
- const box=card(host,'Obtener código','Introduce tu número de pedido. Identificaremos automáticamente su entrega autorizada.');
+ const hostTitle=E('div','cc480-code-heading');
+ host.classList.add('cc480-bot');
+ const logo=E('div','cc480-emblem');
+ const heading=E('h2','','Consulta tu ');heading.append(E('span','','código'));
+ const eyebrow=E('small','','BOT DE CÓDIGOS');
+ hostTitle.append(logo,eyebrow,heading);
+ host.append(hostTitle);
+ const tabs=E('div','cc480-switch');
+ const verify=B('Verificar código',()=>selectMode(false));
+ const ordersButton=B('Mis pedidos',()=>selectMode(true));
+ function icon(item,name){const glyph=window.CCIcons?.node(name);if(glyph)item.prepend(glyph);return item;}
+ icon(verify,'shield');icon(ordersButton,'bag');tabs.append(verify,ordersButton);host.append(tabs);
+ const box=E('section','cc480-verify');
+ const finder=E('section','cc480-finder');finder.hidden=true;
+ host.append(box,finder);
+ const step=(n,text)=>{const h=E('h3','cc480-step',text);h.prepend(E('span','',n));return h;};
+ const platform=step('1','Plataforma');
+ const detected=E('small','cc480-detected','De tu pedido');platform.append(detected);
+ const choice=B('',()=>selectMode(true));choice.className='cc480-choice';
+ choice.setAttribute('aria-label','Elegir plataforma y pedido');
  const form=E('form','cc318-lookup');form.noValidate=true;
- const order=field(form,'Número de pedido',input('order_code','text',prefill));order.placeholder='ORD-526272';order.maxLength=19;order.autocomplete='off';order.spellcheck=false;order.required=true;
- const submit=E('button','cc166-primary','Obtener código');submit.type='submit';form.append(submit);const result=E('div','cc318-result');result.setAttribute('aria-live','polite');box.append(form,result);s.footer();
+ const order=field(form,'Número de pedido',input('order_code','text',prefill));
+ order.placeholder='ORD-526272';order.maxLength=19;order.autocomplete='off';order.spellcheck=false;order.required=true;
+ const hint=E('p','cc480-hint');hint.id='cc480-hint';order.setAttribute('aria-describedby',hint.id);
+ const submit=E('button','cc166-primary cc480-submit');submit.type='submit';
+ function ready(){submit.disabled=false;submit.textContent='Consultar código';icon(submit,'key');}
+ ready();form.append(hint,submit);
+ const result=E('div','cc318-result');result.setAttribute('aria-live','polite');
+ box.append(platform,choice,step('2','Tu pedido'),form,result);
+ const search=input('find','search');search.placeholder='Buscar plataforma o pedido';search.autocomplete='off';
+ search.setAttribute('aria-label',search.placeholder);
+ const matches=E('div','cc480-matches');
+ const found=E('p','cc480-hint');found.setAttribute('role','status');
+ const all=B('Ver mis compras',()=>ctx.nav('orders'));all.className='cc480-all';
+ finder.append(search,found,matches,all);
+ const eligible=o=>normalize(o.order_code)&&!['SUSPENDED','CONSUMED','CANCELLED'].includes(o.lifecycle)
+   &&!(Date.parse(o.valid_until)<=Date.now());
+ const source=()=> (ctx.buyerOrders||[]).filter(eligible);
+ const fold=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const label=o=>o.service||o.title||'Servicio';
+ function symbol(service){
+  return service&&window.CCStreamVisual?.serviceMark(service)||window.CCIcons?.node('key')||E('span','','#');
+ }
+ function identify(){
+  const match=source().find(o=>o.order_code===normalize(order.value));
+  const service=match?label(match):order.value?'':suggestion;
+  const mark=symbol(service);
+  logo.replaceChildren(mark);
+  host.dataset.brand=mark.dataset.brand||'default';
+  choice.replaceChildren(symbol(service),E('span','',service||'Elegir de mis pedidos'),E('b','','⌄'));
+  detected.hidden=!match;
+  hint.textContent=match?match.title||service:
+   suggestion&&!order.value?'Elige tu compra de '+suggestion+' o ingresa su número ORD.':
+   'Usa el número ORD de tu compra en CLAN CARTAN.';
+ }
+ function list(){
+  matches.replaceChildren();
+  const q=fold(search.value);
+  const rows=source().filter(o=>fold([label(o),o.title,o.order_code].join(' ')).includes(q));
+  found.textContent=rows.length===0?'Sin coincidencias. Prueba otra búsqueda o escribe tu ORD en «Verificar código».':rows.length===1?'1 pedido disponible':rows.length+' pedidos disponibles';
+  for(const o of rows){
+   const item=B('',()=>{
+    invalidate();prefill=order.value=o.order_code;suggestion='';identify();selectMode(false);submit.focus();
+   });
+   item.className='cc480-pick';item.setAttribute('aria-pressed',String(normalize(order.value)===o.order_code));
+   const body=E('span','');
+   body.append(E('strong','',label(o)),E('small','',o.order_code+(o.title&&o.title!==label(o)?' · '+o.title:'')));
+   item.append(symbol(label(o)),body);
+   if(normalize(order.value)===o.order_code)item.append(E('b','','✓'));
+   matches.append(item);
+  }
+ }
+ function selectMode(showList,focus=true){
+  verify.setAttribute('aria-pressed',String(!showList));ordersButton.setAttribute('aria-pressed',String(showList));
+  box.hidden=showList;finder.hidden=!showList;
+  if(showList){
+   invalidate();search.value=order.value?'':suggestion;list();
+   if(focus){search.focus({preventScroll:true});search.select();}
+  }
+ }
+ search.addEventListener('input',list);
+ finder.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){event.preventDefault();selectMode(false);choice.focus();}
+ });
+ identify();selectMode(false);s.footer();
  let sequence=0,controller=null,timer=null;const clear=()=>{clearTimeout(timer);result.replaceChildren();};after(()=>{controller?.abort();clearTimeout(timer);});
  // The order number is a draft. A short-lived delivery result belongs to
  // the credential that requested it and cannot survive its rotation.
  function invalidate(){
-  sequence++;controller?.abort();submit.disabled=false;submit.textContent='Obtener código';clear();
+  sequence++;controller?.abort();ready();clear();
  }
- order.addEventListener('input',()=>{prefill=order.value;invalidate();});
+ order.addEventListener('input',()=>{prefill=order.value;suggestion='';invalidate();identify();});
  document.addEventListener('cc192-session-refreshed',invalidate);
  after(()=>document.removeEventListener('cc192-session-refreshed',invalidate));
+ if(suggestion&&!order.value){
+  selectMode(true,false);
+ }
  const show=text=>{clear();result.append(E('p','cc318-status',text));};
  function assist(code){const run=sequence,valid=()=>alive()&&run===sequence&&normalize(order.value)===code;const b=B('Solicitar asistencia',async()=>{if(!valid())return;b.disabled=true;try{const r=await ctx.api('rpc/cc_stream_delivery_assistance','POST',{p_order_code:code});if(!valid())return;if(r.status!=='REQUESTED')throw Error('No se puede solicitar asistencia para este pedido.');b.textContent='Solicitud enviada';result.append(E('p','cc318-status','El proveedor recibió tu solicitud en su panel.'));}catch(e){if(valid()){b.disabled=false;result.append(E('p','cc318-status',e.message||'No se pudo enviar la solicitud.'));}}});result.append(b);}
  function display(data,code){
@@ -51,11 +135,11 @@ function buyer(s){
   if(['AUTHENTICATOR','MANUAL','NO_CODE','MAIL_DISCONNECTED','ASSISTANCE_REQUIRED'].includes(data.status))assist(code);
  }
  form.addEventListener('submit',async e=>{e.preventDefault();const code=normalize(order.value);if(!code){show('Escribe un pedido válido, por ejemplo ORD-526272.');order.focus();return;}if(submit.disabled||!alive())return;
-  order.value=code;prefill=code;const run=++sequence;controller?.abort();controller=new AbortController();const cancel=setTimeout(()=>controller.abort(),25000);after(()=>clearTimeout(cancel));
+  order.value=code;prefill=code;identify();const run=++sequence;controller?.abort();controller=new AbortController();const pending=controller;const cancel=setTimeout(()=>pending.abort(),25000);
   clear();result.append(E('p','cc318-status','Consultando entrega autorizada…'));submit.disabled=true;submit.textContent='Consultando…';
   try{const data=await edge({action:'lookup',order_code:code},controller.signal);if(alive()&&run===sequence&&normalize(order.value)===code)display(data,code);}
   catch(error){if(alive()&&run===sequence)show(error.name==='AbortError'?'La consulta tardó demasiado. Puedes volver a intentarlo.':error.message);}
-  finally{clearTimeout(cancel);if(alive()&&run===sequence){submit.disabled=false;submit.textContent='Obtener código';}}
+  finally{clearTimeout(cancel);if(alive()&&run===sequence){ready();}}
  });
 }
 async function overview(s,target,render){target.textContent='Consultando tus datos…';try{const data=await s.rpc('overview');if(s.alive())render(data);}catch(e){if(s.alive()){target.replaceChildren(E('p','cc318-status','No se pudo consultar tu información.'),B('Volver a consultar',()=>void overview(s,target,render)));}}}
@@ -126,7 +210,7 @@ function admin(s){const box=card(s.host,'Entregas y conexiones · Supervisión',
  }).catch(()=>{if(s.alive())content.textContent='No se pudo consultar la supervisión.';});s.footer();}
 window.cc318Render=(page,view,ctx)=>{if(!['codes','delivery','mailboxes','delivery-requests','delivery-admin'].includes(view))return false;const s=scope(page,ctx);if(view==='codes')buyer(s);else if(view==='mailboxes')mailboxes(s);else if(view==='delivery-admin'&&ctx.admin)admin(s);else if(ctx.super&&!ctx.admin){if(view==='mailboxes')mailboxes(s);else supplier(s,view==='delivery-requests');}else{s.host.append(E('p','cc318-status','Esta sección requiere permisos de proveedor.'));s.footer();}return true;};
 function prefillOwner(){const uid=window.CC_V53_SESSION?.userId;if(owner!==uid){reset();owner=uid;}}
-window.cc318PrefillCode=code=>{prefillOwner();prefill=normalize(code)||'';};window.cc318PrefillDelivery=code=>{prefillOwner();sellerOrder=normalize(code)||'';tabChoice='orders';};
+window.cc318PrefillCode=(code,service)=>{prefillOwner();prefill=normalize(code)||'';suggestion=String(service||'').slice(0,100);};window.cc318PrefillDelivery=code=>{prefillOwner();sellerOrder=normalize(code)||'';tabChoice='orders';};
 function init(){if(new URL(location.href).searchParams.get('cc_codes')==='1'){window.cc318CodeIntent=true;if(window.cc318OpenCode)window.cc318OpenCode();else if(!window.CC_V53_SESSION?.jwt)window.cc77Auth?.(false);}
  new MutationObserver(()=>{if(root&&(!root.isConnected||root.closest('[hidden]'))){root.replaceChildren();cleanup();}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});document.addEventListener('cc192-session-ended',reset);document.dispatchEvent(new Event('cc318-ready'));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

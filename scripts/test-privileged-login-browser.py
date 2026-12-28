@@ -73,7 +73,9 @@ try:
                     assert data["panel"] == panel
                     otp_calls.append(data)
                     if data["action"] == "issue":
-                        if fail_next_issue:
+                        if fail_next_issue == "limit":
+                            route.fulfill(status=429, json={"sent":False, "resendAfterSeconds":60})
+                        elif fail_next_issue:
                             route.fulfill(status=503, json={"reason":"delivery"} if panel=="admin" else {"error":"Local delivery error"})
                         else:
                             route.fulfill(json={"sent": True, "challenge": "local-challenge", "resendAfterSeconds": 60})
@@ -145,6 +147,10 @@ try:
                 assert not otp_calls
                 context.close()
                 continue
+            fail_next_issue = "limit"
+            sign_in()
+            expect(page.locator("#cc-real-status")).to_contain_text("Espera al menos 60 segundos")
+            assert not page.evaluate("Boolean(window.CC_V53_SESSION)")
             fail_next_issue = True
             sign_in()
             expect(page.locator("#cc-real-status")).to_contain_text("No se pudo enviar el código" if panel=="admin" else "no está disponible")
@@ -171,7 +177,7 @@ try:
             field.fill("123456")
             dialog.get_by_role("button", name="Verificar", exact=True).click()
             expect(dialog).to_be_hidden()
-            assert [call["action"] for call in otp_calls] == ["issue","issue","issue","verify","verify"]
+            assert [call["action"] for call in otp_calls] == ["issue","issue","issue","issue","verify","verify"]
             assert page.url == root + "/control"
             assert page.evaluate("localStorage.getItem('cc_v192_refresh_token')") is None
             bar = page.locator("#cc166-top-actions")

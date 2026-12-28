@@ -1,0 +1,30 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+await db.exec(`create role anon; create role authenticated; create schema auth; create schema cc_internal;
+create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
+create table public.cc_portal_stream_orders(id uuid,service text,product_id uuid,seller_id uuid,buyer_id uuid,order_code text,created_at timestamptz);
+create table cc_internal.catalog_metadata(product_id uuid,catalog_service text,access_type text);
+create table cc_internal.cc_stream_supplier_profiles(seller_id uuid,public_id text);
+create table cc_internal.sb_order_delivery(order_id uuid,valid_from timestamptz,valid_until timestamptz,lifecycle text);
+create function cc_internal.sb_delivery_resolve_order(text,uuid) returns uuid language sql as $$ select id from public.cc_portal_stream_orders where order_code=$1 and buyer_id=$2 $$;
+insert into public.cc_portal_stream_orders select gen_random_uuid(),'Netflix',gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'ORD-'||n,now() from generate_series(100000,100002) n;
+insert into cc_internal.sb_order_delivery select id,now(),now()+interval '30 days','ACTIVE' from cc_portal_stream_orders;`);
+await db.exec(readFileSync('supabase/patches/reseller-order-cards.sql','utf8'));
+const {rows}=await db.query('select id,buyer_id from cc_portal_stream_orders');
+const query='select * from cc480_my_delivery_cards()';
+await db.exec('set role anon');
+await assert.rejects(db.query(query),/permission denied/);
+await db.exec('set role authenticated');
+assert.deepEqual((await db.query(query)).rows,[]);
+for(const row of rows){
+ await db.query("select set_config('test.uid',$1,false)",[row.buyer_id]);
+ const result=(await db.query(query)).rows;
+ assert.equal(result.length,1);
+ assert.equal(result[0].id,row.id);
+ assert.equal(result[0].lifecycle,'ACTIVE');
+ assert.deepEqual(Object.keys(result[0]),['id','service','supplier','access_type','valid_from','valid_until','lifecycle']);
+}
+console.log('PASS only buyer metadata, no credentials or cross-account records');
+await db.close();
