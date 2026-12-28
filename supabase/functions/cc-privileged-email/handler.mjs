@@ -20,7 +20,7 @@ export function createHandler({ env, fetcher = fetch }) {
   const root = env('SUPABASE_URL');
   const anon = env('SUPABASE_ANON_KEY');
   const service = env('SUPABASE_SERVICE_ROLE_KEY');
-  const mailKey = env('BREVO_API_KEY');
+  const mailKey = env('BREVO_API_KEY_CONTROL');
   const signingSecret = env('CC_PRIVILEGED_OTP_SECRET');
 
   async function call(path, key, token, body) {

@@ -6,7 +6,8 @@ const user = '10000000-0000-4000-8000-000000000001';
 const session = '10000000-0000-4000-8000-000000000002';
 const env = new Map([
   ['SUPABASE_URL', 'https://auth.example.test'], ['SUPABASE_ANON_KEY', 'local-anon'],
-  ['SUPABASE_SERVICE_ROLE_KEY', 'local-service'], ['BREVO_API_KEY', 'local-mail'],
+  ['SUPABASE_SERVICE_ROLE_KEY', 'local-service'], ['BREVO_API_KEY_CONTROL', 'local-mail'],
+  ['BREVO_API_KEY', 'not-for-control'],
   ['CC_PRIVILEGED_OTP_SECRET', 'test-only-secret-for-validation-not-production'],
 ]);
 const token = payload => `test.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.test`;
@@ -40,6 +41,7 @@ const handler = createHandler({
       return Response.json(body.p_digest === issued.p_digest);
     }
     assert.equal(url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(request.headers['api-key'], 'local-mail');
     const mail = JSON.parse(request.body);
     assert.deepEqual(mail.to, [{ email: 'confirmed@example.test' }]);
     codes.push(mail.textContent.match(/\b\d{6}\b/)[0]);
@@ -73,3 +75,10 @@ const detail = await failed.json();
 assert.equal(detail.sent, undefined);
 console.log('PASS role and password checks, verified recipient, server-side digest, and failed-send handling. No email sent.');
 assert.equal(detail.reason,'delivery');
+
+const unconfigured = createHandler({env: name => name === 'BREVO_API_KEY_CONTROL' ? undefined : env.get(name),
+  fetcher: () => {throw new Error('unexpected request');}});
+const noSecret = await unconfigured(new Request(origin + '/otp',{method:'POST',headers:{origin}}));
+assert.equal(noSecret.status,503);
+assert.match((await noSecret.json()).error,/no está disponible/);
+console.log('PASS: private sender uses only BREVO_API_KEY_CONTROL.');
