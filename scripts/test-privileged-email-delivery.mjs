@@ -34,3 +34,10 @@ await assert.rejects(
   { message: 'No se pudo enviar el código de verificación.' },
 );
 console.log('PASS Brevo transport, argument validation and sanitized errors. No email sent.');
+assert.match(mail.htmlContent,/CLAN CARTAN/);
+assert.match(mail.htmlContent,/028164/);
+assert.match(mail.textContent,/5 minutos/);
+assert.match(mail.htmlContent,/5 minutos/);
+assert.doesNotMatch(mail.htmlContent+mail.textContent,/Ubicación|IP:|cf-connecting-ip/i);
+assert.deepEqual(Object.keys(mail).sort(),['htmlContent','sender','subject','textContent','to']);
+console.log('PASS: branded HTML and plain text without network metadata.');

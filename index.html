@@ -4815,7 +4815,7 @@ let privateLogin=null;
 if(privatePanel){
  document.addEventListener('DOMContentLoaded',async()=>{
   try{
-   privateLogin=await import('/scripts/privileged-login.mjs');
+   privateLogin=await import('/scripts/privileged-login.mjs?v=479otp1');
    privateLogin.presentPrivilegedLogin(gate,privatePanel);
   }catch{
    gate.style.display='flex';

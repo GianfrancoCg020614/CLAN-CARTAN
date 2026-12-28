@@ -69,5 +69,7 @@ assert.equal(attempts.length, 2);
 senderAvailable = false;
 const failed = await request(payload);
 assert.equal(failed.status, 503);
-assert.equal((await failed.json()).sent, undefined);
+const detail = await failed.json();
+assert.equal(detail.sent, undefined);
 console.log('PASS role and password checks, verified recipient, server-side digest, and failed-send handling. No email sent.');
+assert.equal(detail.reason,'delivery');
