@@ -86,11 +86,28 @@ try:
                     assert otp_calls[-1].get("code")=="123456"
                     assert request.headers["authorization"]=="Bearer session-only"
                     route.fulfill(json=panel)
+                elif "cc394_admin_overview" in request.url:
+                    route.fulfill(json=dict(users=7,pending_recharges=2,pending_orders=3,user_funds_pen=93))
                 elif "cc479_admin_directory" in request.url:
                     assert panel=="admin" and otp_calls[-1].get("code")=="123456"
-                    route.fulfill(json={"rows":[{"user_id":"fixture","email":"cliente@example.test","state":"inactive",
-                        "verified_email":True,"registry_alias":"Cliente de prueba","available_pen":15,
-                        "purchases_pen":7,"bonus_pen":0}],"total":1,"matches":1,"counts":{"inactive":1}})
+                    params=request.post_data_json
+                    rows=[]
+                    people=[('ADMIN','admin'),('Lucía Torres','active'),('Mateo Rojas','soon'),
+                            ('Daniela Vega','expired'),('Luis Santos','active'),('Andrea Ramos','active'),('Sara Cruz','soon')]
+                    for i,(name,state) in enumerate(people):
+                        if params["p_view"]!="users" and i==0:continue
+                        until={"active":"2027-01-18","soon":"2026-12-30","expired":"2026-12-21"}.get(state)
+                        rows.append(dict(user_id='demo'+str(i),registry_alias=name,state=state,phone="+5100000000"+str(i),
+                            registry_code='CLAN'+str(i+1),email=name.lower().replace(" ",".")+"@example.test",
+                            verified_email=True,is_admin=not i,registered_at='2026-10-16T15:00Z',
+                            available_pen=[0,15,20,10,24,8,12][i],purchases_pen=[0,35,12,24,13,17,18][i],bonus_pen=i*2,
+                            business_access=[] if not until else [dict(service='STREAM_BULLS',
+                              active_until=until+'T16:00:00Z',status='EXPIRED' if state=='expired' else 'ACTIVE')]))
+                    counts={k:sum(r["state"]==k for r in rows) for _,k in people}
+                    results=[r for r in rows if params["p_filter"] in ("all",r["state"])
+                             and params["p_search"].lower() in r["registry_alias"].lower()]
+                    route.fulfill(json=dict(rows=results,total=len(rows),matches=len(results),counts=counts,
+                        server_time='2026-12-28T20:00:00Z'))
                 elif "cc_catalog_facets" in request.url:
                     route.fulfill(json={"categories":categories})
                 elif "cc_catalog_add_category" in request.url:
@@ -187,15 +204,76 @@ try:
             page.screenshot(path=str(out/('private-'+panel+'.jpg')),quality=90)
             if panel == "admin":
                 expect(page.locator("#cc166-publish-form")).to_have_count(0)
-                bar.get_by_text("Usuarios",exact=True).click()
+                page.evaluate("CCTheme.set('dark')")
+                page.set_viewport_size(dict(width=390,height=844))
+                expect(page.locator(".cc394-metric")).to_have_count(4)
+                page.wait_for_timeout(240)
+                page.screenshot(path=str(out/"control-resumen.jpg"),quality=97)
+                page.locator(".cc394-metric[data-tone=users]").click()
+                page.set_viewport_size(dict(width=1366,height=844))
+                expect(page.locator(".u-card")).to_have_count(7)
+                workspace=page.locator(".cc166-workspace")
+                def shot(file):
+                    page.wait_for_timeout(270)
+                    page.screenshot(path=str(out/(file+".jpg")),quality=97,animations="disabled")
+                    assert workspace.evaluate("e=>e.scrollWidth<=e.clientWidth+1"),file
+                    assert bar.locator(".cc-control-tabs").evaluate("e=>e.scrollWidth<=e.clientWidth+1"),file
+                page.evaluate("CCTheme.set('dark')")
+                shot("control-desktop")
+                for w in [390,320]:
+                    page.set_viewport_size(dict(width=w,height=844 if w==390 else 640))
+                    page.mouse.move(0,0)
+                    menu=bar.get_by_role("button",name="Menú",exact=True)
+                    expect(menu).to_be_visible()
+                    shot("control-usuarios-"+str(w))
+                    if w==390:
+                        page.set_viewport_size(dict(width=w,height=687))
+                        shot("control-compacto")
+                        page.set_viewport_size(dict(width=w,height=844))
+                        page.mouse.move(0,0)
+                    workspace.evaluate("w=>w.scrollTop=w.scrollHeight")
+                    page.wait_for_timeout(150)
+                    last=page.locator(".u-card .u-credit").last.bounding_box()
+                    assert last["y"]+last["height"]<bar.locator(".cc-control-tabs").bounding_box()["y"],last
+                    workspace.evaluate("w=>w.scrollTop=0")
+                    menu.click()
+                    expect(bar.locator(".cc-control-options button")).to_have_count(14)
+                    shot("control-menu-"+str(w))
+                    bar.get_by_role("button",name="Cerrar menú").click()
+                    page.locator(".u-chip[data-filter=soon]").click()
+                    expect(page.locator(".u-card")).to_have_count(2)
+                    shot("control-vencen-"+str(w))
+                    page.locator(".u-reset").click()
+                    expect(page.locator(".u-card")).to_have_count(7)
+                    page.locator(".u-filters").select_option("admin")
+                    expect(page.locator(".u-card")).to_have_count(1)
+                    page.locator(".u-filters").select_option("all")
+                    expect(page.locator(".u-card")).to_have_count(7)
+                page.set_viewport_size(dict(width=390,height=844))
+                page.locator(".u-search input").fill("Lucía")
+                expect(page.locator(".u-card")).to_have_count(1)
                 page.locator(".u-card .u-credit").click()
+                shot("control-recarga")
                 expect(page.locator("dialog.u-modal")).to_contain_text("S/ 15.00")
                 page.locator("dialog.u-modal .u-close").click()
-                page.locator(".u-tabs").get_by_text("Directorio de clientes").click()
-                expect(page.locator(".u-card .u-remove")).to_be_visible()
+                page.locator(".u-tabs").get_by_role("button",name="Directorio de clientes").click()
+                expect(page.locator(".u-card .u-remove").first).to_be_visible()
+                shot("control-directorio")
+                page.locator('[aria-label="Contactos eliminados"]').click()
+                expect(page.locator(".u-title")).to_have_text("Eliminados")
+                page.locator('[aria-label="Contactos eliminados"]').click()
+                expect(page.locator(".u-title")).to_have_text("Directorio")
+                page.locator(".u-tabs").get_by_text("Usuarios",exact=True).click()
+                expect(page.locator(".u-card")).to_have_count(7)
+                bar.locator('[data-cc-theme-toggle]').click()
+                shot("control-claro")
+                bar.locator('[data-cc-theme-toggle]').click()
+                bar.get_by_role("button",name="Menú",exact=True).click()
                 bar.get_by_text("Plataformas",exact=True).click()
                 for platform in ["COBRA YA","MI COCHERA","MI ALQUILER","STREAM BULL"]:
                     expect(page.locator("#cc166-content")).to_contain_text(platform)
+                expect(bar.locator("dialog[open]")).to_have_count(0)
+                page.set_viewport_size(dict(width=1366,height=844))
                 bar.get_by_text("Categorías",exact=True).click()
                 page.get_by_placeholder("Nombre de la categoría").fill("Libros")
                 page.get_by_text("＋ Agregar categoría nueva",exact=True).click()
@@ -211,8 +289,12 @@ try:
                 picker.locator('select').select_option('Rayos')
                 expect(picker.locator('.cc-preview')).to_have_attribute('data-effect','Rayos')
                 assert picker.locator('.cc-preview').evaluate("e=>e.style.getPropertyValue('--base')")=='#ce237f'
+                bar.get_by_role("button",name="Menú").click()
+                expect(bar.locator(".cc-control-options button")).to_have_count(5)
+                expect(bar.locator(".cc-control-sheet")).not_to_contain_text("Usuarios")
+                page.keyboard.press("Escape")
                 bar.get_by_text("Mis cuentas", exact=True).click()
-            expect(bar.locator('[aria-current="page"]')).to_have_text("Súper resellers" if panel=="admin" else "Mis cuentas")
+            expect(bar.locator('.cc-control-tabs [aria-current="page"]')).to_have_text("Súper resellers" if panel=="admin" else "Mis cuentas")
             expect(bar).not_to_contain_text("Mis publicaciones" if panel=="admin" else "Súper resellers")
             context.close()
         browser.close()

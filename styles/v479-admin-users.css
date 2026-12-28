@@ -229,3 +229,174 @@ dialog.u-modal.cc479::backdrop{background:#020719b3;backdrop-filter:blur(5px)}
   .cc479.u-directory .u-search input{font-size:16px!important}
  }
 }
+
+/* Compact private directory. The ordinary portal retains its own toolbar. */
+@layer privateNavigation {
+ .u-directory[data-control] {
+  --panel:var(--ctl-panel);--washed:var(--ctl-soft);--line:var(--ctl-line);--text:var(--ctl-ink);
+  --muted:var(--ctl-muted);--accent:var(--ctl-active);--green:var(--ctl-mint);
+ }
+ .u-directory[data-control] [hidden],.u-directory[data-control] .u-pager:has(.u-pages[hidden]),
+ .u-directory[data-control] :is(.u-mark,.u-kicker) {display:none!important}
+ .u-directory[data-control] .u-heading {flex-wrap:nowrap!important;gap:9px!important;margin-bottom:16px!important}
+ .u-directory[data-control] .u-intro {margin-right:auto!important;min-width:0!important;gap:0!important}
+ .u-directory[data-control] .u-intro>div {display:flex!important;align-items:center;gap:9px!important}
+ #cc166-panel .u-directory[data-control] .u-title {
+  font:750 clamp(24px,3vw,30px)/1.16 Inter,system-ui,sans-serif!important;letter-spacing:-.045em!important;
+  color:var(--text)!important;padding:0!important;margin:0!important;border:0!important;
+ }
+ .u-directory[data-control] .u-title::before {display:none!important}
+ .u-directory[data-control] .u-count {
+  border-radius:9px!important;min-width:26px!important;text-align:center;font-size:13px!important;font-weight:700!important;
+  padding:4px 7px!important;background:#8978ff22!important;color:var(--accent)!important;
+ }
+ .u-directory[data-control] .u-tabs {width:auto!important;padding:0!important;border:0!important;background:none!important}
+ .u-directory[data-control] button.u-tab,.u-directory[data-control] .u-heading>.u-action {
+  min-height:40px!important;border:1px solid var(--line)!important;background:var(--panel)!important;
+  border-radius:12px!important;padding:8px 12px!important;color:var(--text)!important;gap:7px!important;
+ }
+ .u-directory[data-control] button.u-tab svg {color:var(--accent)!important}
+ .u-directory[data-control] .u-heading>.u-action {width:40px!important;padding:6px!important;color:var(--muted)!important}
+ .u-directory[data-control] .u-right button[aria-label="Contactos eliminados"] {width:auto!important;padding:6px 11px!important}
+ .u-directory[data-control] .u-tabs button .u-longlabel {margin-left:-4px!important}
+ .u-directory[data-control] .u-tools {
+  padding:0!important;margin-bottom:16px!important;border:none!important;background:transparent!important;gap:12px!important;display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+ }
+ .u-directory[data-control] .u-tools .u-right {display:flex!important;gap:9px!important;min-width:0!important;flex-wrap:nowrap!important;order:-1!important}
+ .u-directory[data-control] .u-search {
+  background:var(--panel)!important;height:46px!important;border-radius:14px!important;min-width:0!important;padding-inline:14px;
+ }
+ .u-directory[data-control] .u-search svg {width:19px!important;height:19px!important}
+ .u-directory[data-control] .u-search input::placeholder {color:var(--muted)!important;opacity:.9;font-size:14px!important}
+ .u-directory[data-control] .u-filterbox {
+  position:relative;width:46px!important;height:46px!important;flex:none;display:grid!important;place-items:center;
+  background:var(--panel)!important;border:1px solid var(--line)!important;border-radius:14px!important;color:var(--muted);
+ }
+ .u-directory[data-control] .u-filterbox svg {width:20px!important;height:20px!important}
+ .u-directory[data-control] .u-filterbox:focus-within {outline:2px solid var(--accent)}
+ .u-directory[data-control] .u-filterbox.u-filtered {color:var(--accent);background:#8a7af91f!important;border-color:var(--accent)}
+ .u-directory[data-control] .u-filterbox select {
+  display:block!important;position:absolute!important;inset:0!important;opacity:0!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;height:100%!important;cursor:pointer;font-size:16px!important;
+ }
+ .u-directory[data-control] .u-chips {
+  display:grid!important;gap:9px!important;order:0!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ }
+ .u-directory[data-control] .u-chip:not([data-filter=active],[data-filter=expired],[data-filter=soon]) {display:none!important}
+ .u-directory[data-control] .u-chip[data-filter=active] {--chip:var(--green)}
+ .u-directory[data-control] .u-chip[data-filter=soon] {--chip:var(--warn)}
+ .u-directory[data-control] .u-chip[data-filter=expired] {--chip:var(--red)}
+ .u-directory[data-control] button.u-chip {
+  display:flex!important;flex-flow:row nowrap!important;align-items:center!important;gap:7px!important;
+  padding:12px 14px!important;border-radius:14px!important;font-size:13px!important;font-weight:600!important;
+  color:var(--chip)!important;background:linear-gradient(120deg,color-mix(in srgb,var(--chip) 10%,var(--panel)),var(--panel))!important;
+  border:1px solid color-mix(in srgb,var(--chip) 16%,var(--line))!important;justify-content:flex-start!important;
+ }
+ .u-directory[data-control] .u-chip svg {width:17px!important;height:17px!important;color:var(--chip)!important}
+ .u-directory[data-control] .u-count-chip {
+  margin-left:auto!important;color:var(--chip)!important;font-size:20px!important;background:transparent!important;padding:0!important;
+  font-weight:750!important;line-height:1.1!important;letter-spacing:-.02em;
+ }
+ .u-directory[data-control] button.u-chip[aria-pressed=true] {
+  border-color:var(--chip)!important;box-shadow:inset 0 0 0 1px var(--chip)!important;
+  background:color-mix(in srgb,var(--chip) 16%,var(--panel))!important;
+ }
+ .u-directory[data-control] button.u-reset {justify-self:start;background:var(--washed)!important;color:var(--accent)!important}
+ .u-directory[data-control] .u-pages {margin-left:auto!important}
+ .u-directory[data-control] .u-grid {gap:14px!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,315px),1fr))!important;align-items:start}
+ .u-directory[data-control] .u-card {
+  padding:15px!important;gap:12px!important;border-radius:19px!important;box-shadow:0 6px 16px #0208190d;
+  background:linear-gradient(125deg,color-mix(in srgb,var(--tint) 4%,var(--panel)),var(--panel) 64%)!important;
+  border:1px solid var(--line)!important;
+ }
+ .u-directory[data-control] .u-card:is([data-state=soon],[data-state=blocked],[data-state=expired]){
+  border-color:color-mix(in srgb,var(--tint) 28%,var(--line));
+  background:linear-gradient(118deg,color-mix(in srgb,var(--tint) 12%,var(--panel)),var(--panel) 90%)!important;
+ }
+ .u-directory[data-control] .u-avatar {
+  height:42px!important;width:42px!important;font:750 15px/1 Inter,system-ui,sans-serif!important;letter-spacing:-.025em;
+ }
+ .u-directory[data-control] .u-card[data-state=admin] .u-avatar {background:linear-gradient(132deg,#8978ff,#5541bf)!important}
+ .u-directory[data-control] .u-nameline {display:flex!important;align-items:center;min-width:0!important;gap:7px!important}
+ .u-directory[data-control] .u-nameline .u-namelink {min-width:0!important;width:auto!important;letter-spacing:-.015em;font-size:16px!important}
+ .u-directory[data-control] .u-nameline button.u-namelink {display:block!important;text-align:left!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+ .u-directory[data-control] .u-sub {font-size:12px!important;text-decoration:none!important;color:var(--muted)!important;line-height:1.35!important}
+ .u-directory[data-control] .u-role {padding:3px 7px!important;border-radius:7px!important;font:650 10px/1.25 Inter,system-ui,sans-serif!important;flex:none}
+ .u-directory[data-control] .u-role svg {width:13px!important;height:13px!important}
+ .u-directory[data-control] .u-avatar {color:white!important}
+ .u-directory[data-control] .u-role[data-role=admin] {background:#867bfc20!important;color:var(--accent)!important}
+ .u-directory[data-control] .u-role[data-role=business] {color:var(--green)!important;background:#17c4901c!important}
+ .u-directory[data-control] button.u-more {width:37px!important;min-height:40px!important;margin-right:-5px!important;color:var(--muted)!important}
+ .u-directory[data-control] button.u-more svg {width:20px!important;height:20px!important}
+ .u-directory[data-control] .u-meta {font-size:11px!important;gap:10px!important;line-height:1.25!important}
+ .u-directory[data-control] .u-joined {margin:0!important}
+ .u-directory[data-control] .u-code {font-variant-numeric:tabular-nums;letter-spacing:.035em;font-weight:700!important}
+ .u-directory[data-control] .u-joined::before {content:"·";margin-right:10px!important}
+ .u-directory[data-control] .u-meta .u-bar {margin-left:auto!important}
+ .u-directory[data-control] .u-meta button.u-profile {
+  border:none!important;background:transparent!important;padding:0 2px!important;min-height:36px!important;
+  margin:-7px 0!important;color:var(--accent)!important;font-size:12px!important;
+ }
+ .u-directory[data-control] .u-totals {
+  border-radius:13px!important;background:color-mix(in srgb,var(--washed) 70%,var(--ctl-bg))!important;padding:11px 0!important;gap:0!important;
+ }
+ .u-directory[data-control] .u-metric {border-radius:0!important;padding:0 4px!important;background:transparent!important;gap:4px!important}
+ .u-directory[data-control] .u-metric+.u-metric {border-left:1px solid color-mix(in srgb,var(--muted) 18%,transparent)}
+ .u-directory[data-control] .u-metric .u-cap {font-size:10px!important;letter-spacing:.075em!important}
+ .u-directory[data-control] .u-metric .u-value {font-size:15px!important;letter-spacing:-.02em;line-height:1.3!important}
+ .u-directory[data-control] .u-due {font-size:12px!important;font-weight:550!important;line-height:1.35!important}
+ .u-directory[data-control] .u-card>.u-bar {gap:9px!important}
+ @container(min-width:645px) {
+  .u-directory[data-control] .u-grid {align-items:stretch!important}
+  .u-directory[data-control] .u-card[data-state=admin] {position:relative;padding-bottom:70px!important}
+  .u-directory[data-control] .u-card[data-state=admin] .u-bar {position:absolute;inset:auto 15px 15px}
+  .u-directory[data-control] .u-card[data-state=admin] button.u-profile {
+   min-height:43px!important;background:var(--washed)!important;border-radius:12px!important;margin:0!important;
+  }
+ }
+ .u-directory[data-control] .u-card>.u-bar :is(button,a.u-wa) {min-height:43px!important;border-radius:12px!important}
+ .u-directory[data-control] .u-bar button.u-credit {
+  background:linear-gradient(115deg,#49e4bc,#29cda4)!important;color:#062e28!important;font-weight:750!important;
+ }
+ .u-directory[data-control] .u-bar .u-wa {width:47px!important}
+ @container(max-width:620px) {
+  .u-directory[data-control] .u-heading {gap:6px!important;margin-bottom:12px!important}
+  .u-directory[data-control] .u-longlabel {display:none!important}
+  .u-directory[data-control] .u-right button[aria-label="Contactos eliminados"] {height:44px!important;min-width:42px!important;padding:5px!important;flex:none!important}
+  .u-directory[data-control] button.u-tab {padding:7px 9px!important;font-size:12px!important}
+  .u-directory[data-control] .u-intro>div {gap:7px!important}
+  .u-directory[data-control] .u-tools {gap:11px!important;margin-bottom:13px!important}
+  .u-directory[data-control] .u-chips {gap:7px!important}
+  .u-directory[data-control] button.u-chip {
+   display:grid!important;grid-template-columns:auto minmax(0,1fr)!important;gap:5px 7px!important;padding:10px 12px!important;
+   font-size:12px!important;text-align:left!important;color:var(--muted)!important;justify-items:start!important;
+  }
+  .u-directory[data-control] .u-filter-label {grid-area:label}
+  .u-directory[data-control] .u-count-chip {margin:0!important}
+  .u-directory[data-control] button.u-chip {grid-template-areas:"dot count" "label label"}
+  .u-directory[data-control] .u-chip svg {grid-area:dot}
+  .u-directory[data-control] .u-count-chip {grid-area:count}
+  .u-directory[data-control] .u-grid {gap:12px!important}
+ }
+ @media(max-width:959px) and (max-height:740px){
+  .u-directory[data-control] .u-heading {margin-bottom:8px!important}
+  .u-directory[data-control] .u-tools {gap:8px!important;margin-bottom:10px!important}
+  .u-directory[data-control] button.u-chip {padding:7px 10px!important;gap:3px 7px!important}
+  .u-directory[data-control] .u-grid {gap:9px!important}
+  .u-directory[data-control] .u-card {padding:11px 13px!important;gap:8px!important}
+  .u-directory[data-control] .u-totals {padding:8px 0!important}
+ }
+ @container(max-width:335px){
+  .u-directory[data-control] button.u-tab svg {display:none!important}
+  .u-directory[data-control] button.u-chip {padding:9px!important;font-size:11px!important}
+  .u-directory[data-control] .u-metric .u-value {font-size:13px!important}
+  .u-directory[data-control] .u-card {padding:12px!important}
+  .u-directory[data-control] .u-heading {gap:5px!important}
+  .u-directory[data-control] .u-intro>div {gap:5px!important}
+  #cc166-panel .u-directory[data-control] .u-title {font-size:21px!important}
+  .u-directory[data-control] button.u-tab {max-width:90px!important;padding:6px!important}
+  .u-directory[data-control] .u-joined::before {margin-right:5px!important}
+  .u-directory[data-control] .u-meta {gap:6px!important}
+  .u-directory[data-control] .u-search input::placeholder {font-size:13px!important}
+ }
+}

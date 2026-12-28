@@ -21,12 +21,24 @@ window.cc394OpenRecords=function(person){if(!S()?.jwt)return;const owner=S().use
 window.cc394AdminDirectory=function(page,renderRow){const owner=S()?.userId,wrap=E('section','cc394-directory');page.append(wrap);wrap.append(E('h2','','Directorio de usuarios'),E('p','','Busca en todas las cuentas. Abre una ficha para consultar sus negocios, saldos y operaciones.'));const search=E('input');search.type='search';search.placeholder='CLAN, nombre, correo, documento o celular';search.setAttribute('aria-label','Buscar cuenta');search.maxLength=120;const msg=status(wrap),rows=E('div','cc171-users'),pager=E('div','cc394-pager');wrap.append(search,rows,pager);let number=0,seq=0,timer;const alive=()=>wrap.isConnected&&S()?.userId===owner;async function load(){const run=++seq;msg.textContent='Buscando…';rows.replaceChildren();pager.replaceChildren();try{const d=await api('cc394_admin_directory',{p_search:search.value.trim(),p_page:number});if(!alive()||run!==seq)return;for(const person of d.rows||[])rows.append(renderRow(person));if(!d.rows?.length)rows.append(E('p','cc166-empty','No se encontraron cuentas con esta búsqueda.'));const prev=B('Anterior',()=>{number--;void load();}),next=B('Siguiente',()=>{number++;void load();});prev.disabled=number===0;next.disabled=!d.has_more;pager.append(prev,E('span','','Página '+(number+1)),next);msg.textContent=d.registered_users+' usuarios registrados · '+(d.rows||[]).length+' en esta página.';}catch(e){if(alive()&&run===seq){msg.textContent=e.message||'No se pudo consultar.';rows.append(B('Reintentar',()=>void load()));}}}search.addEventListener('input',()=>{clearTimeout(timer);seq++;number=0;timer=setTimeout(()=>void load(),300);});void load();};
 window.cc394AdminHome=function(page,nav){
  const owner=S()?.userId,wrap=E('section','cc394-home');
- wrap.append(E('h2','','Control de operaciones'));
+ const privatePanel=!!page.closest('#cc166-panel[data-catalog]');
+ wrap.append(E('h2','',privatePanel?'Resumen':'Control de operaciones'));
  const shortcuts=E('div','cc412-actions');
- if(window.cc409Courtesy)shortcuts.append(B('Gestionar cortesías',()=>nav('courtesy')));
- shortcuts.append(B('Bandeja de soporte',()=>window.cc398Support?.open()));
- wrap.append(shortcuts);
- const msg=status(wrap),grid=E('div','cc394-grid');wrap.append(grid);page.append(wrap);
+ function action(label,glyph,run){
+  const b=B(label,run),icon=privatePanel&&window.CCIcons?.node(glyph);
+  if(icon)b.prepend(icon);
+  shortcuts.append(b);
+ }
+ if(privatePanel){
+  action('Plataformas','building',()=>nav('businesses'));
+  action('Categorías','grid',()=>nav('categories'));
+ }
+ if(window.cc409Courtesy)action(privatePanel?'Cortesías':'Gestionar cortesías','gift',()=>nav('courtesy'));
+ action(privatePanel?'Soporte':'Bandeja de soporte','chat',()=>window.cc398Support?.open());
+ const msg=status(wrap),grid=E('div','cc394-grid');
+ if(privatePanel)wrap.append(msg,grid,E('h3','','Accesos rápidos'),shortcuts);
+ else wrap.append(shortcuts,msg,grid);
+ page.append(wrap);
  async function load(){
   msg.textContent='Actualizando…';
   try{
@@ -37,11 +49,15 @@ window.cc394AdminHome=function(page,nav){
     ['Recargas por revisar',d.pending_recharges,'recharges','warning'],
     ['Pedidos por entregar',d.pending_orders,'pending-sales','delivery'],
     ['Usuarios registrados',d.users,'admin','users'],
-    ['Fondos de usuarios · no son ingresos',money(d.user_funds_pen),'finance','wallet']
+    [privatePanel?'Saldo de usuarios':'Fondos de usuarios · no son ingresos',privatePanel&&d.user_funds_pen==null?'—':money(d.user_funds_pen),'finance','wallet']
    ];
    for(const [label,value,view,tone] of metrics){
     const b=B('',()=>nav(view));b.classList.add('cc394-metric');b.dataset.tone=tone;
-    b.append(E('span','',label),E('strong','',value));grid.append(b);
+    const glyph=privatePanel&&window.CCIcons?.node({warning:'recharge',delivery:'bag',users:'people',wallet:'wallet'}[tone]);
+    if(glyph)b.append(glyph);
+    b.append(E('span','',label),E('strong','',value??'—'));
+    if(privatePanel&&tone==='wallet')b.title='Saldos de los usuarios, excluidos de los ingresos';
+    grid.append(b);
    }
    msg.textContent='';
   }catch(e){

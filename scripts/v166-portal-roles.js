@@ -70,6 +70,7 @@ function restorePanelState(uid){
  }catch(_){return null}
 }
 const catalogControl=location.pathname==='/control';
+const controlMobile=window.matchMedia('(max-width: 959px)');
 function savePanelState(){
  if(catalogControl)return;
  if(!user||!app||!session()?.jwt)return;
@@ -80,6 +81,8 @@ function savePanelState(){
 // Only an actual login or a change of permissions should remount a workspace.
 let panelSession=null,permissions=null,lastCheck=0,retryTimer=null;
 function reset(){
+ controlMobile.onchange=null;
+ app?.querySelector('dialog.cc-control-sheet[open]')?.close();
  clearTimeout(retryTimer);retryTimer=null;lastCheck=0;permissions=null;panelSession=null;
  streamContext=false;
 
@@ -3916,26 +3919,79 @@ function controlNav(){
  header.querySelector('small').textContent='CLAN CARTAN';
  header.querySelector('h1').textContent='Control de catálogo';
  el('cc166-role').textContent=verified?(data.admin?'Administrador':'Súper Reseller'):'Verificando acceso…';
+ const brand=header.firstElementChild;
+ brand.classList.add('cc-control-brand');
+ if(!brand.querySelector('img.cc-control-logo')){
+  const logo=make('img','cc-control-logo');
+  logo.src='/assets/clan-cartan-brand-original.webp';logo.alt='CLAN CARTAN';
+  logo.width=118;logo.height=32;brand.prepend(logo);
+ }
  const bar=el('cc166-top-actions');
- bar.replaceChildren(button('Cerrar sesión',()=>window.ccV192Logout(),'cc166-secondary'));
+ bar.querySelector('dialog[open]')?.close();
+ bar.replaceChildren();
+ const signOut=()=>addPanelIcon(button('Cerrar sesión',()=>window.ccV192Logout(),'cc-control-signout'),'back');
+ controlMobile.onchange=null;
  if(!items.length){
+  bar.append(signOut());
   page.replaceChildren(make('p','cc166-note',verified?'Se requiere permiso y membresía vigente de Súper Reseller.':'Comprobando permisos…'));
   return false;
  }
  const business=data.admin&&(services.some(([code])=>view==='business:'+code)||['stream-operations','recharge-mail','attention'].includes(view));
  if(!business&&!items.some(([id])=>view===id)&&!(view==='supplier-onboarding'&&!data.admin))view=items[0][0];
+ const current=business?'businesses':view==='supplier-onboarding'?'publish':view;
+ const symbols={...navIcons,listings:'store',categories:'grid',businesses:'building',courtesy:'gift',sales:'bag',bonuses:'coins'};
+ const shortcuts=data.admin?['listings','admin','sales','recharges']:['publish','delivery','sales','delivery-requests'];
+ const shortNames={listings:'Catálogo',publish:'Publicar',sales:'Pedidos',delivery:'Mis cuentas','delivery-requests':'Solicitudes'};
  const tabs=make('nav','cc-control-tabs');
  tabs.setAttribute('aria-label','Secciones del panel');
- for(const [id,label] of items){
-  const link=button(label,()=>nav(id),view===id?'cc166-primary':'cc166-secondary');
-  if(view===id)link.setAttribute('aria-current','page');
-  tabs.append(link);
- }
  bar.prepend(tabs);
- requestAnimationFrame(()=>{
-  const selected=tabs.querySelector('[aria-current]');
-  if(selected&&tabs.isConnected)tabs.scrollLeft=Math.max(0,selected.offsetLeft-(tabs.clientWidth-selected.clientWidth)/2);
- });
+ const linkFor=([id,label],compact=false)=>{
+  const link=addPanelIcon(button('',()=>{
+   bar.querySelector('dialog[open]')?.close();
+   if(id!==view)nav(id);
+  },'cc-control-link'),symbols[id]);
+  const text=compact&&id==='sales'&&!data.admin?'Mis ventas':compact?shortNames[id]||label:label;
+  link.append(make('span','',text));link.setAttribute('aria-label',label);
+  if(current===id)link.setAttribute('aria-current','page');
+  return link;
+ };
+ function openMenu(){
+  if(bar.querySelector('dialog[open]'))return;
+  const sheet=make('dialog','cc-control-sheet');
+  sheet.setAttribute('aria-label','Menú de control');
+  const top=make('div','cc-control-sheet-head');
+  const close=addPanelIcon(button('',()=>sheet.close(),'cc-control-close'),'close');
+  close.setAttribute('aria-label','Cerrar menú');
+  top.append(make('h2','','Menú de control'),close);
+  const links=make('nav','cc-control-options');
+  links.setAttribute('aria-label','Todas las secciones');
+  links.append(...items.map(item=>linkFor(item)));
+  const account=make('div','cc-control-account');
+  account.append(make('strong','',session()?.displayName||el('cc166-role').textContent),signOut());
+  sheet.append(top,links,account);bar.append(sheet);
+  sheet.addEventListener('close',()=>sheet.remove(),{once:true});
+  sheet.addEventListener('click',event=>{
+   const r=sheet.getBoundingClientRect();
+   if(event.target===sheet&&(event.clientY<r.top||event.clientX<r.left||event.clientX>r.right))sheet.close();
+  });
+  sheet.showModal();
+ }
+ function layout(){
+  if(!tabs.isConnected)return;
+  bar.querySelector('dialog[open]')?.close();
+  tabs.replaceChildren();
+  if(controlMobile.matches){
+   for(const id of shortcuts)tabs.append(linkFor(items.find(entry=>entry[0]===id),true));
+   const more=addPanelIcon(button('',openMenu,'cc-control-link'),'menu');
+   more.append(make('span','','Menú'));more.setAttribute('aria-haspopup','dialog');
+   if(!shortcuts.includes(current))more.setAttribute('aria-current','page');
+   tabs.append(more);
+  }else{
+   tabs.append(...items.map(item=>linkFor(item)),signOut());
+  }
+ }
+ controlMobile.onchange=layout;
+ layout();
  return true;
 }
 function render(startAtTop=false){
