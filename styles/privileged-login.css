@@ -101,3 +101,51 @@ html[data-cc-private-panel=control] body > #cc166-panel[data-catalog] {
 #cc166-panel[data-catalog] #cc166-top-actions {
  display:flex!important; flex-wrap:wrap; gap:8px;
 }
+
+/* Preserve space for the email field and Turnstile alongside the private brand. */
+@layer privateEntry {
+ html[data-cc-private-panel=control] #cc-real-login .cc-authbox {
+  width:min(100%,850px)!important;max-width:850px!important;min-width:0!important;
+  max-height:none!important;overflow:visible!important;
+  grid-template-columns:minmax(335px,1.2fr) minmax(0,1fr)!important;
+  padding:clamp(20px,3vw,34px)!important;column-gap:clamp(24px,3vw,42px)!important;
+  border-radius:26px!important;
+ }
+ html[data-cc-private-panel=control] #cc-real-login .cc-authbox>small {
+  color:#ffc94b!important;background:#ffc94b15!important;border:1px solid #ffc94b55!important;
+  padding:5px 12px!important;width:auto!important;font-size:12px!important;font-weight:700!important;
+  letter-spacing:.04em!important;line-height:1.25!important;
+ }
+ html[data-cc-private-panel=control] #cc-real-login .cc-authbox h2 {margin-top:7px!important;letter-spacing:-.03em!important}
+ html[data-cc-private-panel=control] #cc-real-login .cc-private-back {
+  display:inline-flex;align-items:center;min-height:40px;text-decoration:underline;text-underline-offset:4px;
+  color:#8aebdc!important;font-weight:600
+ }
+ html[data-cc-theme=light][data-cc-private-panel=control] #cc-real-login .cc-authbox>small {
+  color:#765000!important;border-color:#e3b045!important;background:#fff3c2!important
+ }
+ html[data-cc-theme=light][data-cc-private-panel=control] #cc-real-login .cc-private-back {color:#006d69!important}
+ html[data-cc-private-panel=control] #cc-real-login .cc-private-brand {
+  color:#e6f5ff!important;overflow:hidden;border-radius:19px!important;
+  border:1px solid #386278!important;padding:24px!important;
+  background:
+   radial-gradient(circle at 58% 47%,transparent 0 129px,#86fff528 130px,transparent 131px 160px,#8fdbff21 161px,transparent 162px),
+   radial-gradient(ellipse at 90% 12%,#135b70,transparent 47%),
+   radial-gradient(ellipse at 16% 104%,#2d3874,transparent 49%),#091a31!important
+ }
+ html[data-cc-private-panel=control] #cc-real-login .cc-private-brand strong {color:inherit!important}
+ @media(max-width:735px){
+  html[data-cc-private-panel=control] #cc-real-login .cc-authbox {
+   position:relative;max-width:475px!important;grid-template-columns:minmax(0,1fr)!important;
+   padding:22px clamp(14px,4.5vw,24px)!important;
+  }
+  html[data-cc-private-panel=control] #cc-real-login .cc-private-brand {
+   grid-area:auto!important;justify-items:start;position:absolute;left:clamp(14px,4.5vw,24px);top:18px;
+   margin:0!important;padding:7px 10px!important;border-radius:11px!important;
+   background:linear-gradient(135deg,#0c304c,#081830)!important
+  }
+  html[data-cc-private-panel=control] #cc-real-login .cc-private-brand strong {display:none!important}
+  html[data-cc-private-panel=control] #cc-real-login .cc-private-brand img {width:80px!important}
+  html[data-cc-private-panel=control] #cc-real-login .cc-authbox>small {justify-self:end!important;margin:2px 0 22px!important}
+ }
+}

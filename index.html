@@ -14,7 +14,7 @@
  } else return;
  const base=document.createElement('base');base.href='/';document.head.append(base);
  const robots=document.createElement('meta');robots.name='robots';robots.content='noindex, nofollow';document.head.append(robots);
- for(const href of ['/styles/privileged-login.css','/styles/privileged-email-step.css']){
+ for(const href of ['/styles/privileged-login.css?v=479p2','/styles/privileged-email-step.css']){
   const css=document.createElement('link');css.rel='stylesheet';css.href=href;document.head.append(css);
  }
 })();
