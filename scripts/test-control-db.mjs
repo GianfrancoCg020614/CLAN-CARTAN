@@ -7,6 +7,8 @@ create table public.cc_portal_stream_products(id uuid primary key);
 create function cc_internal.privileged_email_session_verified(text) returns boolean language sql as $$select current_setting('test.role',true)=$1$$;
 create function public.cc_portal_public_catalog_v3() returns setof public.cc_portal_stream_products language sql as $$select * from public.cc_portal_stream_products$$;
 create function public.cc_portal_publish_stream_product_v2(text,text,integer,numeric,numeric,numeric,integer,text,text,text) returns uuid language sql as $$insert into public.cc_portal_stream_products values(gen_random_uuid()) returning id$$;`);
+await db.exec(`reset role;create role authenticator;create role service_role;grant usage on schema cc_internal to authenticated;
+create function cc_internal.privileged_panel_for_actor() returns text language sql as $$select 'superreseller'::text$$;`);
 await db.exec(readFileSync('supabase/patches/control-catalog.sql','utf8'));
 await db.exec('set role authenticated');
 const add="select public.cc_catalog_add_category('Libros')";
@@ -17,8 +19,7 @@ await db.exec("set test.role='superreseller'");await assert.rejects(db.exec(add)
 await db.exec("set role anon");await assert.rejects(db.exec(publish));
 const {rows}=await db.query('select public.cc_catalog_facets() f');
 assert(rows[0].f.categories.includes('Libros'));assert.equal(Object.values(rows[0].f.offers)[0].access_type,'Perfil');
-await db.exec(`reset role;create role authenticator;create role service_role;grant usage on schema cc_internal to authenticated;
-create function cc_internal.privileged_panel_for_actor() returns text language sql as $$select 'superreseller'::text$$;`);
+await db.exec("reset role");
 await db.exec(readFileSync('supabase/patches/control-guard.sql','utf8'));
 await db.exec("set role authenticated;set test.role='none';set request.path='/rpc/cc_portal_purchase_stream_product'");
 const check="select cc_api_guard.require_control_session()";

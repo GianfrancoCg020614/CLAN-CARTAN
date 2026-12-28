@@ -18,6 +18,8 @@ class PortalHandler(SimpleHTTPRequestHandler):
         pass
 
 
+out=Path(__file__).resolve().parents[1]/'artifacts'
+out.mkdir(exist_ok=True)
 uid = "00000000-0000-0000-0000-000000000001"
 server = ThreadingHTTPServer(
     ("127.0.0.1", 0),
@@ -78,6 +80,10 @@ try:
                     else:
                         assert data["challenge"] == "local-challenge"
                         route.fulfill(json={"verified": data["code"] == "123456"})
+                elif "cc_control_session" in request.url:
+                    assert otp_calls[-1].get("code")=="123456"
+                    assert request.headers["authorization"]=="Bearer session-only"
+                    route.fulfill(json=panel)
                 elif "cc479_admin_directory" in request.url:
                     assert panel=="admin" and otp_calls[-1].get("code")=="123456"
                     route.fulfill(json={"rows":[{"user_id":"fixture","email":"cliente@example.test","state":"inactive",
@@ -168,6 +174,8 @@ try:
             bar = page.locator("#cc166-top-actions")
             expect(bar).to_contain_text("Súper resellers" if panel=="admin" else "Mis cuentas")
             expect(bar.locator("button").first).to_be_visible()
+            assert page.locator('.cc166-workspace').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+            page.screenshot(path=str(out/('private-'+panel+'.jpg')),quality=90)
             if panel == "admin":
                 expect(page.locator("#cc166-publish-form")).to_have_count(0)
                 bar.get_by_text("Usuarios",exact=True).click()

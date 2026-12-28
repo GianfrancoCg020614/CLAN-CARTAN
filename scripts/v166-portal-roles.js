@@ -2105,7 +2105,10 @@ async function editProduct(p,kind){
  try{
   await api('rpc/cc_portal_update_stream_product','POST',args);
   if(session()?.userId!==uid||session()?.jwt!==jwt)return;
-  await load();view='publish';render();notice('Producto actualizado correctamente.');
+  await load();
+  if(!data.admin)view='publish';
+  render();notice('Producto actualizado correctamente.');
+  window.cc169RefreshCatalog?.();
  }catch(e){if(session()?.userId===uid)notice('No se actualizó: '+String(e?.message||e));}
 }
 async function publishSave(fd,b){
@@ -3820,11 +3823,12 @@ function restoreAdminReviewDrafts(drafts){
 }
 function controlNav(){
  const items=!verified?[]:data.admin?
-  [['listings','Publicaciones'],['categories','Categorías'],['admin','Usuarios'],['businesses','Plataformas'],
+  [['listings','Publicaciones'],['home','Resumen'],['categories','Categorías'],['admin','Usuarios'],['businesses','Plataformas'],['courtesy','Cortesías'],['external','Cuentas externas'],
    ['finance','Finanzas'],['recharges','Recargas'],['bonuses','Bonos'],['support','Soporte'],['approvals','Súper resellers'],['sales','Pedidos'],['delivery-admin','Entregas y códigos']]:
   data.super?[['publish','Mis publicaciones'],['delivery','Mis cuentas'],['sales','Mis ventas'],['mailboxes','Mis correos'],['delivery-requests','Solicitudes']]:[];
  const page=el('cc166-content');
  app.dataset.catalog='true';
+ app.classList.add('cc176-admin');
  const header=app.querySelector('.cc166-top');
  header.querySelector('small').textContent='CLAN CARTAN';
  header.querySelector('h1').textContent='Control de catálogo';
@@ -3837,11 +3841,18 @@ function controlNav(){
  }
  const business=data.admin&&(services.some(([code])=>view==='business:'+code)||['stream-operations','recharge-mail','attention'].includes(view));
  if(!business&&!items.some(([id])=>view===id)&&!(view==='supplier-onboarding'&&!data.admin))view=items[0][0];
+ const tabs=make('nav','cc-control-tabs');
+ tabs.setAttribute('aria-label','Secciones del panel');
  for(const [id,label] of items){
   const link=button(label,()=>nav(id),view===id?'cc166-primary':'cc166-secondary');
   if(view===id)link.setAttribute('aria-current','page');
-  bar.insertBefore(link,bar.lastChild);
+  tabs.append(link);
  }
+ bar.prepend(tabs);
+ requestAnimationFrame(()=>{
+  const selected=tabs.querySelector('[aria-current]');
+  if(selected&&tabs.isConnected)tabs.scrollLeft=Math.max(0,selected.offsetLeft-(tabs.clientWidth-selected.clientWidth)/2);
+ });
  return true;
 }
 function render(startAtTop=false){
@@ -3893,9 +3904,28 @@ function render(startAtTop=false){
  case 'categories':if(catalogControl&&verified&&data.admin)manageCategories(page);break;
  case 'listings':
   if(catalogControl&&verified&&data.admin){
-   title(page,'Publicaciones','Últimas 100 publicaciones de todos los vendedores');
+   title(page,'Publicaciones','Supervisa los servicios y la disponibilidad de cada proveedor.');
+   const list=make('div','cc-control-list');
+   const more=button('Ver más publicaciones',async()=>{
+    more.disabled=true;
+    try{
+     const rows=await read('cc_portal_stream_products?select=id,seller_id,service,title,price_pen,stock,status&order=created_at.desc,id.desc&limit=100&offset='+list.childElementCount,true);
+     if(list.isConnected)appendListings(rows);
+    }catch{notice('No se cargaron más publicaciones. Vuelve a intentarlo.');}
+    finally{more.disabled=false;}
+   },'cc166-secondary');
+   function appendListings(products){
+    more.hidden=products.length<100;
+    for(const p of products){
+     const item=card(p.title,p.service+' · '+price(p.price_pen)+' · Stock '+p.stock+' · '+(p.status==='ACTIVE'?'Activa':'Pausada'));
+     item.append(make('small','cc166-note','Proveedor '+p.seller_id));
+     if(['ACTIVE','PAUSED'].includes(p.status))
+      item.append(button(p.status==='ACTIVE'?'Pausar':'Reactivar',()=>editProduct(p,'status'),'cc166-secondary'));
+     list.append(item);
+    }
+   }
    if(!data.products.length)page.append(make('p','cc166-note','Sin publicaciones.'));
-   for(const p of data.products)page.append(card(p.title,p.service+' · S/ '+p.price_pen+' · Stock '+p.stock+' · '+p.status+' · '+p.seller_id));
+   appendListings(data.products);page.append(list,more);
   }
   break;
  case 'stream-operations':streamOperations(page);break;
@@ -3993,7 +4023,7 @@ async function load({background=false}={}){
    read('cc_cobra_real_access_periods?select=status,period_end&user_id=eq.'+idp+'&order=period_end.desc&limit=20'),
    readMoves(),
    read('cc_portal_super_resellers?select=enabled,user_id,admin_percent&user_id=eq.'+idp+'&limit=1',true),
-   read('cc_portal_stream_products?select=id,seller_id,service,title,description,duration_days,price_pen,stock,status,flyer_path&order=created_at.desc&limit=100',true),
+   read('cc_portal_stream_products?select=id,seller_id,service,title,description,duration_days,price_pen,stock,status,flyer_path&order=created_at.desc,id.desc&limit=100',true),
    catalogControl?readOwnPriceDetails():[],
    readOrders(),
    read('cc_plans?select=business_id,code,price_pen,is_active&code=eq.STREAM_365&is_active=eq.true'),

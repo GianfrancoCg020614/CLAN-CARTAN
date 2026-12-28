@@ -2562,7 +2562,7 @@ body.light .ccc-v50-maker-divider{background:#d7dce2}
 <link rel="stylesheet" href="styles/v246-admin-users.css?v=316">
 <link rel="stylesheet" href="styles/v260-all-business-ui.css?v=389">
 <link rel="stylesheet" href="styles/v389-stream-premium.css?v=389">
-<link rel="stylesheet" href="/styles/control-catalog.css?v=476">
+<link rel="stylesheet" href="/styles/control-catalog.css?v=479f1">
 <link rel="stylesheet" href="/styles/catalog-art.css?v=477">
 <script src="/scripts/catalog-art.js?v=477" defer></script>
 </head>
@@ -4877,13 +4877,18 @@ async function ccRotateSession(){
    method:'POST',body:JSON.stringify({refresh_token:saved})});
   if(!auth?.access_token||!auth?.refresh_token)throw Error('No se pudo renovar sesión');
   // Guardar la rotación bajo el mismo bloqueo compartido por las pestañas.
-  if(generation===ccAuthGeneration)ccSaveToken(auth.refresh_token);
+  if(generation===ccAuthGeneration){refreshToken=auth.refresh_token;ccSaveToken(refreshToken);}
   return auth;
  };
  if(navigator?.locks?.request)return navigator.locks.request('cc-v192-supabase-refresh',{mode:'exclusive'},run);
  return run();
 }
-async function ccInstallSession(auth,expectedGeneration,restoring=false){
+async function ccVerifiedRole(jwt){
+ return api('/rest/v1/rpc/cc_control_session',{method:'POST',body:'{}'},jwt);
+}
+async function ccInstallSession(auth,expectedGeneration,restoring=false,privateRole=null){
+ if(catalogControl&&(!['admin','superreseller'].includes(privateRole)||await ccVerifiedRole(auth.access_token)!==privateRole))
+  throw Error('No se pudo confirmar el acceso de esta sesión. Vuelve a ingresar.');
  if(!auth?.access_token||!auth?.refresh_token)throw Error('Respuesta de autenticación incompleta');
  const jwt=auth.access_token;
  const me=await api('/auth/v1/user',{},jwt);
@@ -4894,6 +4899,7 @@ async function ccInstallSession(auth,expectedGeneration,restoring=false){
  catch(error){if(ccRequiredPrivilegedPanel(error))throw error;console.warn('Sin respuesta de permisos ADMIN:',error?.message||error)}
  if(expectedGeneration!==ccAuthGeneration)return false;
  const isAdmin=catalogControl&&Array.isArray(admins)&&admins.some(x=>x.user_id===me.id);
+ if(catalogControl&&isAdmin!==(privateRole==='admin'))throw Error('Los permisos cambiaron. Vuelve a ingresar.');
  let authorized=false,commercialRole=null;
  if(!isAdmin){
   let memberships=[];
@@ -4913,8 +4919,8 @@ async function ccInstallSession(auth,expectedGeneration,restoring=false){
  if(!restoring)ccSaveToken(refreshToken);
  gate.style.display='none';
  document.getElementById('cc77back').style.display='none';
- document.getElementById('cc54logout')?.style.setProperty('display','block');
- if(!isAdmin)document.getElementById('cy53open')?.style.setProperty('display','block');
+ if(!catalogControl)document.getElementById('cc54logout')?.style.setProperty('display','block');
+ if(!catalogControl&&!isAdmin)document.getElementById('cy53open')?.style.setProperty('display','block');
  document.getElementById('cc-real-banner')?.remove();
  if(!catalogControl)try{if(typeof cc79AfterLogin==='function')cc79AfterLogin();
  else document.getElementById('cc77home')?.style.setProperty('display','block')}
@@ -4964,6 +4970,13 @@ async function refreshSupabaseSession(){
    if(gen!==ccAuthGeneration||window.CC_V53_SESSION?.userId!==owner)return;
    const me=await api('/auth/v1/user',{},auth.access_token);
    if(gen!==ccAuthGeneration||me?.id!==owner)throw Error('Cuenta distinta. Vuelve a ingresar.');
+   if(catalogControl){
+    const role=await ccVerifiedRole(auth.access_token);
+    if(gen!==ccAuthGeneration||window.CC_V53_SESSION?.userId!==owner)return;
+    if(role!==(window.CC_V53_SESSION.isAdmin?'admin':'superreseller')){
+     await window.ccV192Logout();return;
+    }
+   }
    sessionToken=auth.access_token;refreshToken=auth.refresh_token;
    ccNextRefreshAt=ccRenewalTime(auth);
    window.CC_V53_SESSION.jwt=sessionToken;
@@ -4988,7 +5001,7 @@ window.cc394InstallOAuthSession=auth=>privatePanel?false:ccInstallSession(auth,+
 window.ccV192Logout=async function(){
  const old=sessionToken||window.CC_V53_SESSION?.jwt;
  ccAuthGeneration++;ccEraseToken();refreshToken=null;sessionToken=null;verified=false;
- try{sessionStorage.removeItem('cc_v192_panel_context')}catch(_){}
+ if(!catalogControl)try{sessionStorage.removeItem('cc_v192_panel_context')}catch(_){}
  window.CC_V53_SESSION=null;
  document.dispatchEvent(new Event('cc192-session-ended'));
  try{if(old)await api('/auth/v1/logout?scope=local',{method:'POST'},old)}
@@ -5044,7 +5057,7 @@ async function signIn(event){
    await privateLogin.beginPrivilegedLogin({
     panel,auth,root,key,onCancel:cancel,
     onVerified:async()=>{
-     if(!await ccInstallSession(auth,gen))throw Error('La sesión cambió. Vuelve a ingresar.');
+     if(!await ccInstallSession(auth,gen,false,panel))throw Error('La sesión cambió. Vuelve a ingresar.');
      if(catalogControl){
       document.documentElement.dataset.ccControlVerified='';
       window.cc166OpenPanel?.();

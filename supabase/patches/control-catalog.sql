@@ -13,6 +13,8 @@ create table cc_internal.catalog_metadata(
  access_type text not null check(access_type in ('Cuenta completa','Perfil','Licencia','Otro')),
  catalog_service text not null check(length(btrim(catalog_service)) between 1 and 64)
 );
+alter table cc_internal.catalog_categories enable row level security;
+alter table cc_internal.catalog_metadata enable row level security;
 revoke all on cc_internal.catalog_categories,cc_internal.catalog_metadata from public,anon,authenticated;
 
 create function public.cc_catalog_facets() returns jsonb language sql stable security definer set search_path='' as $$
@@ -51,12 +53,14 @@ begin
 end $$;
 revoke all on function public.cc_control_publish(text,text,integer,numeric,numeric,numeric,integer,text,text,text,text,text,text,text,text) from public,anon;
 grant execute on function public.cc_control_publish(text,text,integer,numeric,numeric,numeric,integer,text,text,text,text,text,text,text,text) to authenticated;
--- Prevent direct use of older publishing entry points outside the verified wrapper.
-do $$
-declare f regprocedure;
-begin
- for f in select oid::regprocedure from pg_proc where pronamespace='public'::regnamespace
-  and proname in ('cc_portal_publish_stream_product','cc_portal_publish_stream_product_v2')
- loop execute format('revoke execute on function %s from public,anon,authenticated',f);end loop;
-end $$;
+create or replace function public.cc_control_session()
+returns text language sql stable security invoker set search_path='' as $$
+ select case when actor is not null and cc_internal.privileged_email_session_verified(actor)
+             then actor end
+ from (select cc_internal.privileged_panel_for_actor() actor) role_check
+$$;
+revoke all on function public.cc_control_session() from public,anon;
+grant execute on function public.cc_control_session() to authenticated;
+
+notify pgrst,'reload schema';
 commit;
