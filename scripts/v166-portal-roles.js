@@ -2009,22 +2009,24 @@ function publish(page){
   else{input=document.createElement('input');input.type=type;if(type==='number'){input.min=key==='days'?'1':'0';input.step=key==='days'||key==='stock'?'1':'0.01';}}
   input.name=key;if(type!=='textarea')input.required=true;if(key==='whatsapp')input.placeholder='51912345678';if(key==='days')input.value='30';if(type!=='textarea')label.append(input);if(['price','distributor'].includes(key)&&window.cc391Usd)label.append(window.cc391Usd.bind(input));form.append(label);
  }
- const service=form.elements.service;
- const extra=make('label','','Nombre del servicio');
- const custom=make('input');custom.name='catalog_service';custom.maxLength=64;
- extra.append(custom);
- const toggle=()=>{custom.required=service.value==='Otro';extra.hidden=!custom.required;extra.style.display=extra.hidden?'none':'';};
- service.addEventListener('change',toggle);toggle();
- const fields=[extra];
- for(const [key,label,values] of [['category','Categoría',[]],['access','Tipo de acceso',['Cuenta completa','Perfil','Licencia','Otro']]]){
-  const field=make('label','',label),select=make('select');
-  select.required=true;select.name=key;select.add(new Option('Selecciona…',''));
-  values.forEach(v=>select.add(new Option(v,v)));
-  if(key==='category')void loadCategories(select);
-  field.append(select);fields.push(field);
+ if(catalogControl){
+  const service=form.elements.service;
+  const extra=make('label','','Nombre del servicio');
+  const custom=make('input');custom.name='catalog_service';custom.maxLength=64;
+  extra.append(custom);
+  const toggle=()=>{custom.required=service.value==='Otro';extra.hidden=!custom.required;extra.style.display=extra.hidden?'none':'';};
+  service.addEventListener('change',toggle);toggle();
+  const fields=[extra];
+  for(const [key,label,values] of [['category','Categoría',[]],['access','Tipo de acceso',['Cuenta completa','Perfil','Licencia','Otro']]]){
+   const field=make('label','',label),select=make('select');
+   select.required=true;select.name=key;select.add(new Option('Selecciona…',''));
+   values.forEach(v=>select.add(new Option(v,v)));
+   if(key==='category')void loadCategories(select);
+   field.append(select);fields.push(field);
+  }
+  service.closest('label').after(...fields);
+  window.ccCatalogArt?.picker(form);
  }
- service.closest('label').after(...fields);
- window.ccCatalogArt?.picker(form);
  const save=make('button','cc166-primary','Publicar servicio');save.type='submit';form.append(save);
  form.addEventListener('submit',e=>{e.preventDefault();void publishSave(new FormData(form),save);});
  window.cc170Flyers?.attachForm(form);
@@ -2130,9 +2132,10 @@ async function publishSave(fd,b){
  }
  b.disabled=true;b.textContent='Publicando…';
   // Conservar la RPC V167 y el MISMO id comercial: no crear un producto por cada imagen.
-  const productId=await api('rpc/cc_control_publish','POST',{
-   p_tone:value('tone')||'#5246dc',p_effect:value('effect')||'Nebulosa y rayos',
-   p_category:value('category'),p_access:value('access'),p_catalog_service:value('catalog_service'),
+  const productId=await api(catalogControl?'rpc/cc_control_publish':'rpc/cc_portal_publish_stream_product_v2','POST',{
+   ...(catalogControl?{
+    p_tone:value('tone')||'#5246dc',p_effect:value('effect')||'Nebulosa y rayos',
+    p_category:value('category'),p_access:value('access'),p_catalog_service:value('catalog_service')}:{}),
    p_service:value('service'),p_title:value('title'),p_duration_days:days,p_price_pen:p,
    p_distributor_price_pen:d,p_cost_pen:c,p_stock:stock,p_whatsapp:value('whatsapp'),p_description:value('description'),
    ...(value('terms')?{p_terms:value('terms')}:{})
@@ -3864,7 +3867,6 @@ function render(startAtTop=false){
  if(!startAtTop&&verified&&!data.admin&&!app.hidden&&
     ['stream-operations','business:STREAM_BULLS'].includes(view)&&access('STREAM_BULLS').ok&&
     el('sb317dialog')?.querySelector('form')&&app.querySelector('#sb195-attention'))return;
- if(!catalogControl&&['publish','sales','delivery','mailboxes','delivery-requests','delivery-admin','admin','approvals','recharges','recharge-mail','finance','bonuses','supplier-onboarding','listings','categories'].includes(view))view='home';
  const canSetSupplier=verified&&!data.admin&&data.superPermission;
  if(verified&&view==='supplier-onboarding'&&(!canSetSupplier||data.supplierProfile?.public_id))view='stream-operations';
  if(canSetSupplier&&data.supplierProfile===null&&!app.hidden&&(!supplierWelcomeShown||view==='publish')){
@@ -4024,7 +4026,7 @@ async function load({background=false}={}){
    readMoves(),
    read('cc_portal_super_resellers?select=enabled,user_id,admin_percent&user_id=eq.'+idp+'&limit=1',true),
    read('cc_portal_stream_products?select=id,seller_id,service,title,description,duration_days,price_pen,stock,status,flyer_path&order=created_at.desc,id.desc&limit=100',true),
-   catalogControl?readOwnPriceDetails():[],
+   readOwnPriceDetails(),
    readOrders(),
    read('cc_plans?select=business_id,code,price_pen,is_active&code=eq.STREAM_365&is_active=eq.true'),
    read('cc_user_details?select=full_name,phone_e164,region,province,district&user_id=eq.'+idp+'&limit=1'),
@@ -4044,9 +4046,9 @@ async function load({background=false}={}){
     (ma[0]?.subscription_until&&!ma[0]?.suspended&&Date.parse(ma[0].subscription_until)>Date.now())||
     cy.some(x=>x.status==='ACTIVE'&&Date.parse(x.period_end)>Date.now());
   const wasAdmin=data.admin;
-  const superEligible=catalogControl&&!!superRoles[0]?.enabled&&activeStream&&(!accesses||accesses.some(x=>x.service==='STREAM_BULLS'&&businessLive(x)));
-  const isAdmin=catalogControl&&admins.some(x=>x.user_id===id);
-  const superPermission=catalogControl&&!!superRoles[0]?.enabled;
+  const superEligible=!!superRoles[0]?.enabled&&activeStream&&(!accesses||accesses.some(x=>x.service==='STREAM_BULLS'&&businessLive(x)));
+  const isAdmin=admins.some(x=>x.user_id===id);
+  const superPermission=!!superRoles[0]?.enabled;
   const supplierAtStart=data.supplierProfile;
   const [ownProducts,supplierProfile]=await Promise.all([
    superEligible&&!isAdmin?read('cc_portal_stream_products?select=id,seller_id,service,title,description,duration_days,price_pen,stock,status,flyer_path&seller_id=eq.'+idp+'&order=created_at.desc&limit=100',true):[],
@@ -4061,7 +4063,7 @@ async function load({background=false}={}){
    superPermission,supplierProfile:supplierAtStart!==data.supplierProfile?data.supplierProfile:supplierProfile,
    reseller:accesses?accesses.some(businessLive):!!currentRoleReseller,accesses,
    members,subs,businesses,real,financeRates:Array.isArray(financeRates)?financeRates:null,financeWallet,
-   mc:mc[0]||null,ma:ma[0]||null,cy,moves,products,priceDetails,orders:catalogControl?shopOrders:shopOrders.filter(o=>o.buyer_id===id),
+   mc:mc[0]||null,ma:ma[0]||null,cy,moves,products,priceDetails,orders:shopOrders,
    requests:data.requests,
    plan:plans.find(p=>p.business_id===streamId)||null,
    profile:details[0]||null,

@@ -4898,7 +4898,7 @@ async function ccInstallSession(auth,expectedGeneration,restoring=false,privateR
  try{admins=await api('/rest/v1/cc_admins?select=user_id&user_id=eq.'+encodeURIComponent(me.id),{},jwt)}
  catch(error){if(ccRequiredPrivilegedPanel(error))throw error;console.warn('Sin respuesta de permisos ADMIN:',error?.message||error)}
  if(expectedGeneration!==ccAuthGeneration)return false;
- const isAdmin=catalogControl&&Array.isArray(admins)&&admins.some(x=>x.user_id===me.id);
+ const isAdmin=Array.isArray(admins)&&admins.some(x=>x.user_id===me.id);
  if(catalogControl&&isAdmin!==(privateRole==='admin'))throw Error('Los permisos cambiaron. Vuelve a ingresar.');
  let authorized=false,commercialRole=null;
  if(!isAdmin){
@@ -4914,7 +4914,7 @@ async function ccInstallSession(auth,expectedGeneration,restoring=false,privateR
  sessionToken=jwt;refreshToken=auth.refresh_token;verified=true;
  ccNextRefreshAt=ccRenewalTime(auth);
  window.CC_V53_SESSION={jwt,userId:me.id,root,key,isAdmin,isReseller:authorized,
-  ...(isAdmin?{}:{commercialRole:!catalogControl&&commercialRole==='SUPER_RESELLER'?'RESELLER':commercialRole}),
+  ...(isAdmin?{}:{commercialRole}),
   displayName:String(me.user_metadata?.full_name||me.user_metadata?.display_name||me.email?.split('@')[0]||'Usuario')};
  if(!restoring)ccSaveToken(refreshToken);
  gate.style.display='none';

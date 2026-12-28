@@ -1,17 +1,26 @@
 # Catálogo y acceso por /control
 
-La ruta pública conserva compras y búsquedas. El menú de ventas y administración requiere iniciar sesión desde /control y verificar el código enviado por correo. El rol se consulta en Supabase. El enlace no aparece en el catálogo. La URL no es un secreto ni concede permisos.
+El catálogo permite buscar servicios, proveedores y tipos de acceso. Las categorías de publicaciones anteriores se estiman por servicio. El tipo de acceso antiguo solo se deduce de títulos explícitos.
 
-## Preparación en un entorno de prueba
+## Primera etapa
 
-1. Comprobar las funciones de autorización y de código de correo descritas en ACCESO-PRIVADO-MFA.md. Para este flujo no activar el hook global de privileged-panel-enforcement.sql, que también exigiría OTP al comprar.
-2. Probar control-catalog.sql y control-guard.sql en una copia aislada con el portal actualizado. La primera migración sustituye la publicación directa por cc_control_publish y revoca las entradas anteriores. La segunda configura el hook para las RPC administrativas y comerciales indicadas. Revisar cualquier hook existente antes de combinarlos.
-3. Comprobar correo real, caducidad y cierre de sesión con cuentas de prueba. Validar la propiedad de cuentas, los pedidos de compradores y vendedores y los permisos de tablas, Storage y Edge Functions de cada plataforma. El hook solo cubre las RPC indicadas. No habilitar en producción hasta validar los accesos de cada módulo.
-4. Revisar las publicaciones antiguas. Las categorías previas se estiman por servicio y el tipo de acceso solo se deduce de títulos explícitos. Las nuevas publicaciones guardan los datos en la misma transacción.
+La dirección /control no se anuncia en el catálogo. La URL por sí misma no concede permisos. El panel comprueba el rol, solicita el código de correo y vuelve a verificar la sesión en Supabase antes de mostrar las herramientas. La sesión del panel privado se conserva en memoria, separada de la del portal habitual.
+
+Esta entrega mantiene los permisos anteriores en el portal habitual mientras se comprueba la recepción del correo y el acceso real a /control. El código de correo protege la nueva entrada. Durante esta transición, el acceso administrativo y la venta aún no se limitan a /control.
+
+- La base requiere las funciones de autorización y correo descritas en ACCESO-PRIVADO-MFA.md y el servicio cc-privileged-email.
+- Aplicar control-catalog.sql una sola vez. Crea los datos de diseño y las categorías. Las funciones nuevas comprueban el código validado en la sesión. La categoría y el diseño se guardan en la misma operación que la oferta.
+- Comprobar con cuentas autorizadas el inicio de sesión, la recepción del correo y la salida en /control. Nunca compartir los códigos.
+- Para el cambio definitivo, probar primero las políticas de datos, Storage y las funciones de cada plataforma junto con la interfaz de permisos separados. El archivo control-guard.sql revoca las entradas antiguas de publicación y configura el control de operaciones de PostgREST. No aplicarlo por separado. No instalar el control global de privileged-panel-enforcement.sql que también exigiría un código al comprar.
 
 ## Pruebas locales
 
-Desde la raíz, con Python, Chromium y Playwright instalados, ejecutar
-`python3 scripts/test-control-search.py` y `python3 scripts/test-privileged-login-browser.py`.
+Con Python, Chromium y Playwright, ejecutar desde la raíz
+
+- `python3 scripts/test-control-search.py`
+- `python3 scripts/test-privileged-login-browser.py`
+- `python3 scripts/test-v479-external-slots.py`
+
 Con @electric-sql/pglite instalado, ejecutar `node scripts/test-control-db.mjs`.
-Las pruebas usan datos simulados. No envían correos, generan ventas ni prueban el servicio real.
+
+Estas pruebas usan datos simulados. No envían correos ni generan ventas.
