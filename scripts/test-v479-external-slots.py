@@ -19,7 +19,7 @@ def run(browser,url,width):
         return dict(name=name,slot=slot,profile_id='id-'+str(slot),start=day(-21),end=day(days),amount_pen=15,paid=True)
     profiles=[profile('Diego Ríos',1,-3),profile('Andrea Torres',2,3)]
     account=dict(id='acc',client='Familia Norte',service='Netflix',starts_on=day(-30),expires_on=day(6),
-                 capacity=2,profiles=profiles)
+                 capacity=2,profiles=profiles,account_email='norte@example.com')
     page=browser.new_page(viewport={'width':width,'height':920},locale='es-PE',service_workers='block')
     page.set_default_timeout(10000)
     errors=[];writes=[]
@@ -83,6 +83,21 @@ def run(browser,url,width):
         assert 'rgb(255, 207, 69)' in style,style
     check_selection(service,'Todas')
     check_selection(quick,'Todas')
+    expect(page.locator('.cc443-tile[data-key=date_conflicts]')).to_be_hidden()
+    page.screenshot(path=str(OUT/f'{width}-list.jpg'),quality=96,animations='disabled')
+    if width<800:
+        expand=page.get_by_role('button',name='Ver todos los servicios')
+        expand.click()
+        assert service.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        page.get_by_role('button',name='Contraer servicios').click()
+    page.locator('.sp-register-account').click()
+    editor=page.locator('.ea-editor')
+    expect(editor.locator('.ea-form-part')).to_have_count(4)
+    editor.locator('select[aria-label="Servicio"]').select_option('Netflix')
+    expect(editor.get_by_label('Cupos de la cuenta')).to_have_value('5')
+    page.wait_for_timeout(220)
+    page.screenshot(path=str(OUT/f'{width}-form.jpg'),quality=96,animations='disabled')
+    editor.get_by_role('button',name='Cancelar').click()
     for name in ('YouTube','Todas','Netflix'):
         service.get_by_role('button',name=name,exact=True).click()
         check_selection(service,name)
@@ -108,6 +123,14 @@ def run(browser,url,width):
     expect(page.locator('.cc444-focused-profile')).to_contain_text('Diego Ríos')
     filters.select_option('all')
     expect(page.locator('.cc444-focused-profile')).to_have_count(0)
+    service.get_by_role('button',name='Netflix',exact=True).click()
+    expect(page.locator('.cc430-external[aria-busy=true]')).to_have_count(0)
+    page.locator('.cc480-profiles').click()
+    expect(page.locator('.ea-heading')).to_be_hidden()
+    page.wait_for_timeout(220)
+    page.screenshot(path=str(OUT/f'{width}-detalle.jpg'),quality=96,animations='disabled')
+    page.get_by_role('button',name='Volver a cuentas').click()
+    check_selection(service,'Netflix')
     summary.click()
     expired=page.locator('[data-profile-state=expired]')
     soon=page.locator('[data-profile-state=soon]')
@@ -148,6 +171,10 @@ def run(browser,url,width):
     expect(summary).to_contain_text('1 libre')
     expect(expired).to_have_count(0)
     expect(add).to_be_visible()
+    add.click()
+    expect(dialog.locator('.ea-connections')).to_be_visible()
+    page.screenshot(path=str(OUT/f'{width}-profile.jpg'),quality=96,animations='disabled')
+    dialog.get_by_text('Cancelar',exact=True).click()
     assert len(writes)==2 and writes[0]['p_request']==writes[1]['p_request']
     assert not errors,errors
     page.close()

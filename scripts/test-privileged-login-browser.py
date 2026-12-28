@@ -86,6 +86,8 @@ try:
                     assert otp_calls[-1].get("code")=="123456"
                     assert request.headers["authorization"]=="Bearer session-only"
                     route.fulfill(json=panel)
+                elif "cc430_external_status" in request.url:
+                    route.fulfill(json=dict(active=False,amount_pen=20))
                 elif "cc394_admin_overview" in request.url:
                     route.fulfill(json=dict(users=7,pending_recharges=2,pending_orders=3,user_funds_pen=93))
                 elif "cc479_admin_directory" in request.url:
@@ -268,6 +270,13 @@ try:
                 bar.locator('[data-cc-theme-toggle]').click()
                 shot("control-claro")
                 bar.locator('[data-cc-theme-toggle]').click()
+                bar.get_by_role("button",name="Menú",exact=True).click()
+                bar.get_by_text("Cuentas externas",exact=True).click()
+                grant=page.locator(".ea-grant")
+                grant.get_by_role("button",name="15 días",exact=True).click()
+                expect(grant.get_by_label("Días de cortesía")).to_have_value("15")
+                expect(page.locator(".cc430-list")).to_have_count(0)
+                shot("control-externas")
                 bar.get_by_role("button",name="Menú",exact=True).click()
                 bar.get_by_text("Plataformas",exact=True).click()
                 for platform in ["COBRA YA","MI COCHERA","MI ALQUILER","STREAM BULL"]:

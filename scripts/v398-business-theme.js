@@ -26,10 +26,11 @@ function apply(){
 function set(next,persist=true){
  if(next!=='light'&&next!=='dark')return;
  if(persist){explicit=next;try{localStorage.setItem(KEY,next);}catch{}}
- value=next;apply();
+ value=next;apply();ensure();
 }
 function ensure(){
  scheduled=false;
+ document.querySelectorAll('.cc117-theme[data-cc-theme-toggle]').forEach(paintButton);
  for(const [selector,hostSelector]of [
   ['#mc158layer','.mc395-toolbar'],['#cy53layer.cy371-layer','.cc398-theme-bar'],
   ['#ma1611layer.ma388-layer','.ma1612-top,.ma3-header,.ma4-head'],['#cc166-panel','#cc166-top-actions']

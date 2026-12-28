@@ -20,7 +20,7 @@ with sync_playwright() as p:
    # Snapshot timestamps remain realistic relative to test execution.
    from datetime import datetime,timezone,timedelta
    now=datetime.now(timezone.utc);iso=lambda d:d.isoformat()
-   accounts=[{'id':'a1','owner_id':UID,'code':'CT-001','alias':'Principal de prueba','service':'Netflix','state':'ACTIVE','provider_allows_reassignment':True,'start_at':iso(now-timedelta(days=1)),'end_at':iso(now+timedelta(days=10)),'capacity':12},{'id':'a2','owner_id':UID,'code':'CT-002','alias':'Cuenta libre','service':'Netflix','state':'ACTIVE','provider_allows_reassignment':True,'start_at':iso(now-timedelta(days=1)),'end_at':iso(now+timedelta(days=10)),'capacity':1}]
+   accounts=[{'id':'a1','owner_id':UID,'code':'CT-001','alias':'Principal de prueba','service':'Netflix','state':'ACTIVE','provider_allows_reassignment':True,'start_at':iso(now-timedelta(days=1)),'end_at':iso(now+timedelta(days=10)),'capacity':12},{'id':'a2','owner_id':UID,'code':'CT-002','alias':'Cuenta libre','service':'Disney+','state':'ACTIVE','provider_allows_reassignment':True,'start_at':iso(now-timedelta(days=1)),'end_at':iso(now+timedelta(days=10)),'capacity':1}]
    slots=[{'id':'s'+str(i),'account_id':'a1' if i<12 else 'a2','position':i+1 if i<12 else 1} for i in range(13)]
    clients=[{'id':'c'+str(i),'owner_id':UID,'alias':'José Rodríguez' if i==0 else 'Cliente '+str(i),'phone_e164':'+51987654321' if i==0 else '+51900000000','email':'cliente'+str(i)+'@example.test'} for i in range(12)]
    contracts=[{'id':'ct'+str(i),'owner_id':UID,'client_id':'c'+str(i),'status':'ACTIVE','service':'Netflix','start_at':iso(now-timedelta(days=1)),'end_at':iso(now+timedelta(days=1)),'price_pen':15,'paid_pen':0} for i in range(12)]
@@ -97,6 +97,19 @@ with sync_playwright() as p:
     assert page.locator('.cc412-priorities').count()==0
    if paid:
     page.locator('#sb195-attention .sb195-entry').first.wait_for();assert page.locator('.sb195-entry').count()==(5 if width<=850 else 8)
+    if role=='reseller':
+     services=page.locator('.sp-dashboard-services')
+     for label,count in [('Disney+',0),('Netflix',12),('Todas',12)]:
+      services.get_by_role('button',name=label,exact=True).click()
+      selected=services.locator('[aria-pressed=true]')
+      assert selected.inner_text().strip()==label
+      assert 'rgb(255, 207, 69)' in selected.evaluate('e=>getComputedStyle(e).backgroundImage')
+      assert page.locator('.sb195-tile.active strong').inner_text()==str(count)
+     dates=page.locator('.sb195-chips')
+     for label in ['Hoy','Mañana','Hasta 3 días','Hasta 7 días']:
+      dates.get_by_text(label,exact=True).click()
+      assert 'rgb(255, 207, 69)' in dates.locator('[aria-pressed=true]').evaluate('e=>getComputedStyle(e).backgroundImage')
+      assert bool(page.locator('.sb195-entry').count())==(label!='Hoy')
     search=page.locator('.sb195-search');page.evaluate('window.__search=document.querySelector(".sb195-search")');search.fill('jose rodriguez');assert page.locator('.sb195-entry').count()==1;assert page.evaluate('__search===document.querySelector(".sb195-search")')
     search.fill('654321');assert page.locator('.sb195-entry').count()==1;search.fill('');assert page.locator('.sb195-entry').count()==(5 if width<=850 else 8)
     page.locator('.sb389-pages button',has_text='Siguiente').click();assert page.locator('.sb195-entry').count()==(5 if width<=850 else 4);page.locator('.sb389-pages button',has_text='Anterior').click()

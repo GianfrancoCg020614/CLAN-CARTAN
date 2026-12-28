@@ -2,10 +2,10 @@
 (function(){
 'use strict';
 const names=[
- {key:'cobra',matcher:/cobra\s*ya|cobraya/i,title:'COBRA YA',tag:'Control de préstamos',description:'Administra tus préstamos, registra pagos, controla vencimientos y mantén tus cobranzas organizadas.'},
- {key:'cochera',matcher:/mi\s*cochera/i,title:'MI COCHERA',tag:'Gestión de vehículos',description:'Controla el ingreso, salida y permanencia de autos, motos y carritos con registros organizados.'},
- {key:'alquiler',matcher:/mi\s*alquiler/i,title:'MI ALQUILER',tag:'Administración de habitaciones',description:'Gestiona tus cuartos, inquilinos, mensualidades y pagos pendientes desde un solo lugar.'},
- {key:'stream',matcher:/stream\s*bull/i,title:"STREAM BULL'S",tag:'Entretenimiento y servicios digitales',description:'Netflix, HBO, Disney+, YouTube, ChatGPT y otras plataformas desde un solo catálogo.'}
+ {key:'cobra',matcher:/cobra\s*ya|cobraya/i,title:'COBRA YA',tag:'Control de préstamos',description:'Registra abonos y revisa qué cuotas vencen hoy.'},
+ {key:'cochera',matcher:/mi\s*cochera/i,title:'MI COCHERA',tag:'Gestión de vehículos',description:'Controla entradas, salidas y cobros de vehículos.'},
+ {key:'alquiler',matcher:/mi\s*alquiler/i,title:'MI ALQUILER',tag:'Habitaciones y locales',description:'Organiza tus inmuebles, contratos y mensualidades.'},
+ {key:'stream',matcher:/stream\s*bull/i,title:"STREAM BULL'S",tag:'Servicios digitales',description:'Compara servicios, precios y proveedores del catálogo.'}
 ];
 let busy=false;
 function apply(){
@@ -217,6 +217,9 @@ function init(){
   const target=document.getElementById(link.hash.slice(1));
   if(!target)return;
   event.preventDefault();
+  for(const choice of home.querySelectorAll('.cc447-shortcuts a')){
+   if(choice===link)choice.setAttribute('aria-current','location');else choice.removeAttribute('aria-current');
+  }
   target.focus({preventScroll:true});
   target.closest('.cc77card,.ma1611-card')?.classList.add('cc447-highlight');
   (target.closest('.cc77card,.ma1611-card')||target).scrollIntoView({block:'start',
@@ -224,7 +227,10 @@ function init(){
  });
  home?.addEventListener('focusout',event=>{
   const card=event.target.closest('.cc447-highlight');
-  if(card&&!card.contains(event.relatedTarget))card.classList.remove('cc447-highlight');
+  if(card&&!card.contains(event.relatedTarget)){
+   card.classList.remove('cc447-highlight');
+   home.querySelector('.cc447-shortcuts [aria-current]')?.removeAttribute('aria-current');
+  }
  });
  const grid=document.querySelector('#cc77home .cc77cards');if(!grid)return;
  apply();

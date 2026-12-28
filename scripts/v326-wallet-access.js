@@ -44,7 +44,8 @@ function slots(){
   const panel=host.closest('#cc166-panel');
   if(!identity()||(panel?.dataset.cc401Wallet==='true'&&panel.querySelector('.cc-wallet-overview'))){badge?.remove();continue;}
   if(!badge){badge=node('div','cc326-wallet-summary');badge.setAttribute('role','status');badge.setAttribute('aria-live','polite');host.append(badge);}
-  set(badge,'Billetera CLAN CARTAN · '+(value===null?(error||'Consultando saldo…'):money(value)));
+  const label=panel?'Saldo · ':'Billetera CLAN CARTAN · ';
+  set(badge,label+(value===null?(error||'Consultando saldo…'):money(value)));
  }
  // Fallback de fixtures y catálogos sin cabecera. Un único saldo por cabecera.
  const section=document.querySelector('#productos .v23-catalog-section .section-head');

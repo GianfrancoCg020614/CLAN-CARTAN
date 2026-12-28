@@ -31,7 +31,7 @@
 <script src="/scripts/ui-icons.js?v=470"></script>
 <link rel="stylesheet" href="/styles/v409-courtesy.css?v=413">
 <script src="/scripts/v409-courtesy.js?v=413" defer></script>
-<script src="scripts/v398-business-theme.js?v=414"></script>
+<script src="scripts/v398-business-theme.js?v=479e1"></script>
 <meta name="cc-clan-feature-version" content="V172-20261023">
 <meta name="cc-turnstile-sitekey" content="0x4AAAAAAFgi3l7LiJrucZTP">
 <style>
@@ -2562,6 +2562,8 @@ body.light .ccc-v50-maker-divider{background:#d7dce2}
 <link rel="stylesheet" href="styles/v246-admin-users.css?v=316">
 <link rel="stylesheet" href="styles/v260-all-business-ui.css?v=389">
 <link rel="stylesheet" href="styles/v389-stream-premium.css?v=389">
+<link rel="stylesheet" href="/styles/platform.css?v=479e1">
+<link rel="stylesheet" href="/styles/external-workspace.css?v=479e1">
 <link rel="stylesheet" href="/styles/control-catalog.css?v=479p1">
 <link rel="stylesheet" href="/styles/catalog-art.css?v=477">
 <script src="/scripts/catalog-art.js?v=477" defer></script>
@@ -3187,7 +3189,35 @@ function searchStore(input){
   if(target){target.focus();try{target.setSelectionRange(index,index)}catch{}}
 }
 function categories(){return ['Todos',...new Set(db.products.filter(p=>p.approved).map(p=>p.category))]}
-function cc117SelectCategory(category){ui.storeCategory=category;ui.selectedProduct=null;if(ui.face==='store'&&document.getElementById('cc117-search')){for(const b of document.querySelectorAll('.cc117-category-item')){const active=b.dataset.category===category;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}document.dispatchEvent(new Event('cc399-catalog-filter'));return;}render();}
+function cc117RevealCategory(strip){
+ const current=strip.querySelector('[aria-pressed=true]');
+ if(!current)return;
+ const item=current.getBoundingClientRect(),area=strip.getBoundingClientRect();
+ if(item.left<area.left||item.right>area.right){
+  strip.scrollBy({left:item.left-area.left-(area.width-item.width)/2,
+   behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ }
+}
+function cc117ToggleCategories(button){
+ const strip=document.getElementById('cc117-categories');
+ const open=strip.toggleAttribute('data-expanded');
+ button.setAttribute('aria-expanded',String(open));
+ button.setAttribute('aria-label',open?'Contraer categorías':'Ver todas las categorías');
+ if(!open)cc117RevealCategory(strip);
+}
+function cc117SelectCategory(category){
+ ui.storeCategory=category;ui.selectedProduct=null;
+ const strip=document.getElementById('cc117-categories');
+ if(ui.face!=='store'||!strip){render();return;}
+ for(const option of strip.querySelectorAll('.cc117-category-item')){
+  const active=option.dataset.category===category;
+  option.classList.toggle('active',active);
+  option.setAttribute('aria-pressed',String(active));
+ }
+ if(strip.hasAttribute('data-expanded'))cc117ToggleCategories(strip.nextElementSibling);
+ else cc117RevealCategory(strip);
+ document.dispatchEvent(new Event('cc399-catalog-filter'));
+}
 function cc117CategoryButton(category){
   const icon=window.CCIcons?.svg(({Todos:'grid',Streaming:'screen',Recursos:'box'})[category])||'';
   return '<button type="button" class="cc117-category-item'+(ui.storeCategory===category?' active':'')+'" data-category="'+esc(category)+'" onclick="cc117SelectCategory('+esc(JSON.stringify(category))+')" aria-pressed="'+(ui.storeCategory===category)+'">'+icon+esc(category)+'</button>';
@@ -3201,7 +3231,7 @@ function renderStore(){
   <button class="cc117-store-brand" type="button" onclick="cc77Home()" aria-label="Volver al inicio de CLAN CARTAN"><span class="brand-emblem brand-emblem-logo" aria-hidden="true"></span><span class="cc117-brand-name">STREAM <em>BULL'S</em><small>Catálogo · CLAN CARTAN</small></span></button>
   <nav class="cc117-actions-top" aria-label="Menú principal">
    <button type="button" class="cc117-link" onclick="cc77Home()">${window.CCIcons?.svg('back')||'←'} <span>CLAN CARTAN</span></button>
-   <button type="button" class="cc117-theme" onclick="window.CCTheme?CCTheme.toggle():switchTheme()" aria-label="Cambiar modo día o noche">◐</button>
+   <button type="button" class="cc117-theme" data-cc-theme-toggle aria-label="Cambiar modo día o noche">◐</button>
    ${window.CC_V53_SESSION?.jwt?'<button type="button" class="cc117-register" onclick="cc77Home()">Mi perfil</button>':'<button type="button" class="cc117-login" onclick="cc77Auth(false)">Ingresar</button><button type="button" class="cc117-register" onclick="cc77Auth(true)">Crear cuenta</button>'}
   </nav>
  </div>
@@ -3216,7 +3246,11 @@ function renderStore(){
      <datalist id="cc423-suggestions"></datalist>
      <button type="button" id="cc423-clear" hidden aria-label="Limpiar búsqueda" onclick="const field=document.getElementById('cc117-search');field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));field.focus()">✕</button>
     </div>
-    <nav class="cc117-category-strip" aria-label="Categorías de productos">${['Todos','Streaming','Recursos','Entrenamiento','Audio y música','Inteligencia artificial','Videojuegos'].map(cc117CategoryButton).join('')}</nav>
+    <div class="cc-category-options">
+     <nav id="cc117-categories" class="cc117-category-strip" aria-label="Categorías de productos">${['Todos','Streaming','Recursos','Entrenamiento','Audio y música','Inteligencia artificial','Videojuegos'].map(cc117CategoryButton).join('')}</nav>
+     <button type="button" class="cc-expand-categories" aria-controls="cc117-categories" aria-expanded="false"
+      aria-label="Ver todas las categorías" onclick="cc117ToggleCategories(this)"><span aria-hidden="true">⌄</span></button>
+    </div>
    </div>
    <div class="v23-shop-note">Consultando catálogo…</div>
   </div>
@@ -5899,7 +5933,7 @@ body:has(#cc77home:not([style*="display: none"])) #app .a1-portal { display:none
   <header class="cc77top"><div class="cc77brand"><span class="cc78main-logo" aria-label="Logo original de CLAN CARTAN"></span><span>CLAN CARTAN<small>EIRL. · Plataforma de negocios digitales</small></span></div><div class="cc77actions"><div id="cc95-user" style="display:none;align-items:center;gap:9px;background:#10253e;border:1px solid #345574;border-radius:30px;padding:6px 13px 6px 6px;color:#fff"><span id="cc95-avatar" style="width:35px;height:35px;display:grid;place-items:center;border-radius:50%;background:#159be2;font-weight:800">U</span><span style="display:flex;flex-direction:column;line-height:1.2"><strong id="cc95-name" style="font-size:13px">Usuario</strong><small id="cc95-role" style="color:#80def6">Usuario</small></span><div id="cc116-account-balances" class="cc116-account-balances" aria-label="Saldos de tus billeteras reales y de prueba"><span class="cc127-wallet-pill">COBRA · Real <b id="cc116-cobra">S/ --</b><small id="cc127-cobra-test">Prueba S/ --</small></span><span class="cc127-wallet-pill">BULL · Real <b id="cc116-bull">S/ --</b><small id="cc127-bull-test">Prueba S/ --</small></span><span class="cc127-wallet-pill">COCHERA · Total <b id="mc158-home-wallet">S/ --</b></span></div><button type="button" class="cc116-recharge" onclick="cc116OpenRecharge()">＋ Recargar</button><button type="button" class="cc118-logout cc118-profile-logout" onclick="cc54SwitchAccount()" aria-label="Cerrar sesión" title="Cerrar sesión"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button></div><button type="button" id="cc92-admin-button" style="display:none;background:#f0c76c;color:#111b2d;font-weight:900;border-color:#f0c76c" onclick="cc92OpenAdmin()">⚙ PANEL ADMIN</button><button type="button" class="cc98-guest-action" onclick="cc77Auth(false)">Ingresar</button><button type="button" class="primary cc98-guest-action" onclick="cc77Auth(true)">Crear cuenta</button></div></header>
   <div class="cc77intro">
    <h1><span>Cuatro negocios.</span> <span>Una sola cuenta.</span></h1>
-   <p>Organiza tus préstamos, alquileres y cobros, o explora el catálogo de servicios digitales de STREAM BULL’S.</p>
+   <p>Gestiona tus cobros y alquileres o explora el catálogo de servicios digitales.</p>
   </div>
   <div class="cc447-directory">
    <h2 id="cc447-negocios" tabindex="-1">Nuestros negocios</h2>
@@ -6203,7 +6237,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <link rel="stylesheet" href="styles/v158-mi-cochera.css?v=406">
 <link rel="stylesheet" href="styles/v159-cobra-logo-cleanup.css?v=159">
 <link rel="stylesheet" href="styles/v160-stream-bulls-brand.css?v=160">
-<script src="scripts/v158-mi-cochera.js?v=479" defer></script>
+<script src="scripts/v158-mi-cochera.js?v=479e1" defer></script>
 <link rel="stylesheet" href="styles/v172-clan-referrals.css?v=172">
 <script src="scripts/v160-invitation-register.js?v=373" defer></script>
 <script src="scripts/v172-clan-referrals.js?v=172" defer></script>
@@ -6227,7 +6261,9 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <script src="scripts/v394-account-admin.js?v=479p1"></script>
 <script src="scripts/v479-admin-users.js?v=479p1"></script>
 <script src="scripts/v394-social-auth.js?v=394"></script>
-<script src="scripts/v151-portal-polish.js?v=479p1"></script>
+<link id="cc169-public-catalog-style" rel="stylesheet" href="styles/v169-catalogo-perfil.css?v=452">
+<script id="cc169-public-catalog-script" src="scripts/v169-catalogo-unico.js?v=479e1" defer></script>
+<script src="scripts/v151-portal-polish.js?v=479e1"></script>
 <script src="scripts/v311-business-dialogs.js?v=317" defer></script>
 <link rel="stylesheet" href="styles/v318-delivery-codes.css?v=319">
 <script src="scripts/v318-delivery-codes.js?v=479b1" defer></script>
@@ -6238,12 +6274,10 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 
 <!-- V217: portada aprobada sobre el proyecto original. Funciones de botones intactas. -->
 <link rel="stylesheet" href="styles/v217-home.css?v=456">
-<script src="scripts/v217-home.js?v=447" defer></script>
+<script src="scripts/v217-home.js?v=479e1" defer></script>
 <link rel="stylesheet" href="styles/v224-day.css?v=398">
 <script src="scripts/v223-contacto-portada.js?v=223" defer></script>
 <!-- STREAMBULLS: catálogo unificado y estilos de navegación (carga efectiva). -->
-<link rel="stylesheet" href="styles/v169-catalogo-perfil.css?v=452">
-<script src="scripts/v169-catalogo-unico.js?v=479-control" defer></script>
 
 <!-- V252: estilos críticos inline al final del documento para evitar caché y precedencias históricas. -->
 
@@ -6271,7 +6305,7 @@ body:not(.light) .ccc-v14-panel .table tr:hover td{background:#0a344a55!importan
 
 
 <link rel="stylesheet" href="styles/v326-wallet-access.css?v=326">
-<script src="scripts/v326-wallet-access.js?v=478" defer></script>
+<script src="scripts/v326-wallet-access.js?v=479e1" defer></script>
 
 <link rel="stylesheet" href="/styles/cobra-v371.css?v=372">
 <script src="/scripts/cobra-v372-tools.js?v=420" defer></script>

@@ -101,7 +101,9 @@
         const card=button('',()=>{selected=key;duration=access='';redraw()},'cc-service');
         const mark=window.CCStreamVisual?.serviceMark(service(offers[0]));
         if(mark)card.append(mark);
+        const sellers=new Set(offers.map(o=>o.seller_id||o.seller_name||o.seller_display_name).filter(Boolean));
         card.append(text('small','',category(offers[0])),text('strong','',service(offers[0])),
+          text('span','cc-offer-count',sellers.size?sellers.size+(sellers.size===1?' proveedor':' proveedores'):'Varias opciones'),
           text('span','','Desde '+money(Math.min(...offers.map(o=>Number(o.price_pen))))),
           text('b','','Comparar '+offers.length+' ofertas →'));
         grid.append(card);
@@ -113,13 +115,24 @@
       function filter(label,options,value,change){
         const select=text('select');select.setAttribute('aria-label',label);
         for(const [key,name] of options)select.add(new Option(name,key));
+        const fallback=String(options[0][0]);
+        // A refreshed catalog can drop the last offer matching the old selection.
+        if(!options.some(([key])=>String(key)===value)){value=fallback;change(value);}
         select.value=value;
-        select.onchange=()=>{change(select.value);redraw();document.querySelector('.cc-compare select[aria-label="'+label+'"]')?.focus()};
+        select.dataset.filtered=String(value!==fallback);
+        select.onchange=()=>{
+          change(select.value);redraw();
+          document.querySelector('.cc-compare select[aria-label="'+label+'"]')?.focus({preventScroll:true});
+        };
         bar.append(select);
       }
       filter('Duración',[['','Toda duración'],...[...new Set(offers.map(o=>Number(o.duration_days)))].sort((a,b)=>a-b).map(n=>[String(n),n+' días'])],duration,v=>duration=v);
       filter('Acceso',[['','Todo acceso'],...[...new Set(offers.map(type))].map(v=>[v,v])],access,v=>access=v);
       filter('Orden',[['price','Menor precio'],['duration','Mayor duración'],['seller','Proveedor A–Z']],sort,v=>sort=v);
+      if(duration||access||sort!=='price')bar.append(button('Limpiar filtros',()=>{
+        duration=access='';sort='price';redraw();
+        document.querySelector('.cc-compare select')?.focus({preventScroll:true});
+      },'cc-clear-comparison'));
       holder.append(bar);
       const filtered=offers.filter(o=>(!duration||String(o.duration_days)===duration)&&(!access||type(o)===access));
       filtered.sort((a,b)=>sort==='duration'?b.duration_days-a.duration_days:sort==='seller'?seller(a).localeCompare(seller(b),'es'):a.price_pen-b.price_pen);
