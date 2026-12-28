@@ -48,6 +48,7 @@ try:
             otp_calls, auth_calls = [], []
             fail_next_issue = False
 
+            deny_session = True
             categories = ["Streaming"]
             def intercept(route):
                 request = route.request
@@ -83,7 +84,7 @@ try:
                 elif "cc_control_session" in request.url:
                     assert otp_calls[-1].get("code")=="123456"
                     assert request.headers["authorization"]=="Bearer session-only"
-                    route.fulfill(json=panel)
+                    route.fulfill(json='denied' if deny_session else panel)
                 elif "cc479_admin_directory" in request.url:
                     assert panel=="admin" and otp_calls[-1].get("code")=="123456"
                     route.fulfill(json={"rows":[{"user_id":"fixture","email":"cliente@example.test","state":"inactive",
@@ -98,7 +99,7 @@ try:
                 elif "cc_privileged_panel_eligible" in request.url:
                     route.fulfill(json=request.post_data_json["p_panel"] == panel)
                 elif "cc_portal_super_resellers?" in request.url:
-                    route.fulfill(json=[{"enabled":True}] if panel=="superreseller" else [])
+                    route.fulfill(json=[{"enabled":True}])
                 elif "cc_memberships?" in request.url:
                     route.fulfill(json=[{"id":"m","business_id":"b","status":"ACTIVE","role":"SUPER_RESELLER"}])
                 elif "cc_businesses?" in request.url:
@@ -118,11 +119,8 @@ try:
             page.wait_for_function("typeof window.cc166OpenPanel==='function'")
             page.evaluate("""uid=>{window.CC_V53_SESSION={root:'https://pqalxtrcyrpmwqdlibqd.supabase.co',key:'fixture',jwt:'normal',userId:uid};cc166OpenPanel()}""",uid)
             expect(page.locator("#cc166-role")).to_contain_text("Cuenta verificada")
-            # During the staged release, the existing portal still has its original menus.
-            menu=page.locator('#cc166-nav')
-            for role,label in [('admin','Usuarios'),('superreseller','Mis publicaciones')]:
-                if panel==role:expect(menu).to_contain_text(label)
-                else:expect(menu).not_to_contain_text(label)
+            expect(page.locator("#cc166-nav")).not_to_contain_text("Mis publicaciones")
+            expect(page.locator("#cc166-nav")).not_to_contain_text("Usuarios")
             page.goto(root + "/control")
             expect(page.get_by_role("heading", name=title)).to_be_visible()
             expect(page.locator(".cc-private-brand img")).to_be_visible()
@@ -168,10 +166,17 @@ try:
             expect(dialog.get_by_role("status")).to_contain_text("no es válido")
             expect(dialog.get_by_role("button", name="Reenviar en", exact=False)).to_be_disabled()
 
+            # Successful email verification alone cannot authorize a mismatched session.
+            field.fill("123456")
+            dialog.get_by_role("button", name="Verificar", exact=True).click()
+            expect(dialog.get_by_role("status")).to_contain_text("No se pudo completar")
+            assert not page.evaluate("Boolean(window.CC_V53_SESSION)")
+            assert not page.locator('#cc166-panel').count()
+            deny_session = False
             field.fill("123456")
             dialog.get_by_role("button", name="Verificar", exact=True).click()
             expect(dialog).to_be_hidden()
-            assert [call["action"] for call in otp_calls] == ["issue","issue","issue","verify","verify"]
+            assert [call["action"] for call in otp_calls] == ["issue","issue","issue","verify","verify","verify"]
             assert page.url == root + "/control"
             assert page.evaluate("localStorage.getItem('cc_v192_refresh_token')") is None
             bar = page.locator("#cc166-top-actions")

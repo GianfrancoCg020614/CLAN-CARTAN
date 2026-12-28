@@ -8,6 +8,9 @@ from playwright.sync_api import sync_playwright, expect
 import shutil
 
 class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path=='/control':self.path='/index.html'
+        return super().do_GET()
     def log_message(self,*args): pass
 
 def run(browser,base,width):
@@ -63,10 +66,12 @@ def run(browser,base,width):
                 result=dict(confirmed=True,blocked=who['blocked'])
         r.fulfill(json=result)
     p.route('**/*',route)
-    p.goto(base,wait_until='domcontentloaded')
+    p.goto(base+'/control',wait_until='domcontentloaded')
     p.wait_for_function('!!window.cc166OpenPanel && !!window.cc479AdminDirectory')
-    p.evaluate("""()=>{window.CC_V53_SESSION={root:location.origin,key:'test',jwt:'mock',userId:'mock-admin',isAdmin:true};CCTheme.set('dark');cc166OpenPanel()}""")
-    p.locator('.cc166-navitem[aria-label="Usuarios"]').evaluate('b=>b.click()')
+    # Post-OTP fixture. test-privileged-login-browser.py covers admission.
+    p.wait_for_function("document.documentElement.hasAttribute('data-cc-private-ready')")
+    p.evaluate("""()=>{document.documentElement.dataset.ccControlVerified='';document.getElementById('cc-real-login').style.display='none';window.CC_V53_SESSION={root:location.origin,key:'test',jwt:'mock',userId:'mock-admin',isAdmin:true};CCTheme.set('dark');cc166OpenPanel()}""")
+    p.locator('#cc166-top-actions').get_by_role('button',name='Usuarios',exact=True).click()
     cards=p.locator('.u-card')
     expect(cards).to_have_count(20)
     def shot(label):
