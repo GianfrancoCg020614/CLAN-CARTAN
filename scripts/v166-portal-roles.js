@@ -2598,7 +2598,7 @@ function externalControl(page,target=null){
  attention.setAttribute('aria-label','Perfiles que requieren atención');
  const filter=make('select','');filter.setAttribute('aria-label','Estado de la cuenta o perfil');
  const quickFilters=make('div','sp-account-filters');
- quickFilters.setAttribute('role','group');quickFilters.setAttribute('aria-label','Filtros rápidos de cuentas');
+ quickFilters.setAttribute('role','group');
  const signals=[
   ['profiles-today','Vencen hoy','due_today','red'],
   ['profiles-next-7','Próximos 7 días','due_soon','amber'],
@@ -2606,15 +2606,31 @@ function externalControl(page,target=null){
   ['profiles-incomplete','Faltan datos','incomplete','blue'],
   ['profiles-date-conflicts','Perfiles que vencen después de su cuenta','date_conflicts','amber']
  ];
+ // Move only the filter strip. The page and any open account keep their scroll position.
+ function selectFilter(strip,key,value,reveal=true){
+  for(const chip of strip.children){
+   const selected=chip.dataset[key]===value;
+   chip.setAttribute('aria-pressed',String(selected));
+   if(!selected||!reveal||!strip.clientWidth)continue;
+   const r=chip.getBoundingClientRect(),box=strip.getBoundingClientRect();
+   const by=r.left<box.left+5?r.left-box.left-5:r.right>box.right-5?r.right-box.right+5:0;
+   if(by)strip.scrollBy({left:by,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+ }
+ function syncStatus(){
+  filter.value=accountStatus;
+  filter.dataset.filtered=String(accountStatus!=='all');
+  selectFilter(quickFilters,'status',accountStatus);
+  selectFilter(attention,'state',accountStatus,false);
+ }
  function pickStatus(value){
-  accountStatus=value;filter.value=value;offset=0;
-  for(const chip of quickFilters.children)chip.setAttribute('aria-pressed',String(chip.dataset.status===value));
+  accountStatus=value;offset=0;syncStatus();
   void refresh(null,true);
  }
  if(!admin){
   const searchForm=make('form','cc166-form cc431-search');
   const search=make('input','');search.type='search';search.maxLength=120;
-  search.placeholder='Buscar por cuenta, correo o perfil';search.setAttribute('aria-label',search.placeholder);
+  search.placeholder='Cuenta, correo o perfil';search.setAttribute('aria-label','Buscar por cuenta, correo o perfil');
   const submit=make('button','cc166-secondary','Buscar');submit.type='submit';
   const states=[['all','Todas'],['active','Activas'],['soon','Cuentas por vencer'],['expired','Cuentas vencidas'],['planned','Por iniciar'],
    ['profiles-soon','Perfiles por vencer'],['profiles-expired','Perfiles vencidos'],...signals.map(([value,label])=>[value,label]),['slots-free','Con cupos libres']];
@@ -2631,6 +2647,7 @@ function externalControl(page,target=null){
    attention.append(tile);
   }
   filter.addEventListener('change',()=>pickStatus(filter.value));
+  quickFilters.setAttribute('aria-label','Filtrar por estado');
   const searchField=make('div','sp-account-search');
   const searchIcon=window.CCIcons?.node('search');
   if(searchIcon)searchField.append(searchIcon);
@@ -2719,6 +2736,7 @@ function externalControl(page,target=null){
  }
  function renderServiceTabs(services){
   const tabs=[['','Todas'],...services.map(row=>[row.service,row.service])];
+  if(serviceFilter&&!tabs.some(([value])=>value===serviceFilter))tabs.push([serviceFilter,serviceFilter]);
   const currentTabs=Array.from(serviceTabs.children);
   if(tabs.length===currentTabs.length&&tabs.every(([value],i)=>value===currentTabs[i].dataset.service)){
    for(const control of currentTabs)control.setAttribute('aria-pressed',String(serviceFilter===control.dataset.service));
@@ -2729,14 +2747,16 @@ function externalControl(page,target=null){
    const tab=button(label,()=>{
     if(serviceFilter===value)return;
     serviceFilter=value;offset=0;
-    for(const control of serviceTabs.querySelectorAll('button'))control.setAttribute('aria-pressed',String(control===tab));
+    selectFilter(serviceTabs,'service',value);
     void refresh(null,true);
    },'cc166-secondary');
-   const mark=value&&window.CCStreamVisual?.serviceMark(label);
+   const mark=value?window.CCStreamVisual?.serviceMark(label):window.CCIcons?.node('grid');
    if(mark)tab.prepend(mark);
+   tab.title=label;
    tab.dataset.service=value;tab.setAttribute('aria-pressed',String(serviceFilter===value));
    serviceTabs.append(tab);
   }
+  selectFilter(serviceTabs,'service',serviceFilter);
  }
  const renewalMethods=new Map([
   ['yape','Yape'],['plin','Plin'],['dale','DALE - Lemon'],
@@ -3575,9 +3595,8 @@ function externalControl(page,target=null){
  function restoreFilters(){
   if(!displayed)return;
   ({query,accountStatus,serviceFilter,offset}=displayed);
-  filter.value=accountStatus;
-  for(const chip of quickFilters.children)chip.setAttribute('aria-pressed',String(chip.dataset.status===accountStatus));
-  for(const tab of serviceTabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.service===serviceFilter));
+  syncStatus();
+  selectFilter(serviceTabs,'service',serviceFilter);
  }
  // A search can complete after the operator opened an editor on the old list.
  const editorNotice='Guarda o cancela la edición antes de cambiar la lista.';

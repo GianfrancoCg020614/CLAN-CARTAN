@@ -31,9 +31,19 @@ def run(browser,url,width):
             return r.continue_() if req.url.startswith(url+'/') else r.abort()
         n=path.split('/')[-1]
         result=[]
+        if width==390:
+            if n=='cc_businesses':result=[dict(id='stream',code='STREAM_BULLS')]
+            if n=='cc_memberships':result=[dict(id='member',business_id='stream',role='SUPER_RESELLER',status='ACTIVE')]
+            if n=='cc_subscriptions':result=[dict(membership_id='member',status='ACTIVE',start_at='2026-01-01',end_at='2099-12-31')]
+            if n=='cc_portal_super_resellers':result=[dict(user_id='local',enabled=True,admin_percent=20)]
+            if n=='cc_portal_my_business_access_v316':result=dict(business_access=[dict(
+                service=code,status='ACTIVE' if code=='STREAM_BULLS' else 'INACTIVE',
+                active_until='2099-12-31' if code=='STREAM_BULLS' else None,funding='VERIFIED_REAL')
+                for code in ('STREAM_BULLS','COBRA_YA','MI_COCHERA','MI_ALQUILER')])
         if n=='cc_finance_wallet':result={'available_pen':0}
         if n=='cc430_external_status':result={'active':True,'amount_pen':20,'active_until':'2099-12-31'}
-        if n=='cc441_external_services':result=[{'service':'Netflix'}]
+        if n=='cc441_external_services':result=[{'service':s} for s in ('ChatGPT','Disney+','Netflix','Prime Video','Spotify','YouTube')]
+        if n=='cc444_external_attention':result=[dict(service=service,due_today=0,due_soon=1,unpaid=0,incomplete=0,date_conflicts=0) for service in ('','netflix')]
         if n=='cc455_external_list':
             state=req.post_data_json['p_status']
             if (state=='profiles-expired' and not any(p['end']<day(0) for p in profiles)) or (state=='slots-free' and len(profiles)>=2):
@@ -52,11 +62,44 @@ def run(browser,url,width):
     page.wait_for_function('!!window.cc166OpenPanel')
     page.evaluate("""()=>{window.CC_V53_SESSION={root:location.origin,key:'fixture',jwt:'test',userId:'local'};
         CCTheme.set('dark');cc166OpenPanel()}""")
+    if width==390:
+        expect(page.locator("#cc166-role")).to_contain_text("Cuenta verificada",timeout=15000)
+        page.locator('.cc166-navitem[aria-label="Negocios"]').evaluate('b=>b.click()')
+        page.locator('.cc167-tab').first.click()
+        page.locator('#cc166-panel.sb389-mode').wait_for()
+        expect(page.locator("#cc166-role")).not_to_contain_text("VERIFICANDO")
     page.locator('.cc166-navitem[aria-label="Cuentas externas"]').evaluate('b=>b.click()')
     summary=page.locator('.cc436-account-summary')
     expect(summary).to_contain_text('2/2 ocupados')
     expect(summary).to_contain_text('0 libres')
     expect(summary).to_contain_text('1 vencido sin archivar')
+    service=page.locator('.cc441-service-tabs')
+    quick=page.locator('.sp-account-filters')
+    def check_selection(strip,expected):
+        target=strip.locator('[aria-pressed=true]')
+        expect(target).to_have_count(1)
+        expect(target).to_contain_text(expected)
+        style=target.evaluate('e=>getComputedStyle(e).backgroundImage')
+        assert 'rgb(255, 207, 69)' in style,style
+    check_selection(service,'Todas')
+    check_selection(quick,'Todas')
+    for name in ('YouTube','Todas','Netflix'):
+        service.get_by_role('button',name=name,exact=True).click()
+        check_selection(service,name)
+        page.wait_for_timeout(310)
+        assert service.evaluate('e=>{const r=e.querySelector("[aria-pressed=true]").getBoundingClientRect(),s=e.getBoundingClientRect();return r.left>=s.left-1&&r.right<=s.right+1}')
+    for theme in ('dark','light'):
+        page.evaluate('t=>CCTheme.set(t)',theme)
+        page.wait_for_timeout(180)
+        check_selection(service,'Netflix')
+        assert page.locator('.cc166-workspace').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        page.screenshot(path=str(OUT/f'{width}-filtros-{theme}.jpg'),quality=95,animations='disabled')
+    quick.get_by_text('Por vencer',exact=True).click()
+    check_selection(quick,'Por vencer')
+    check_selection(service,'Netflix')
+    service.get_by_role('button',name='Todas',exact=True).click()
+    check_selection(service,'Todas')
+    check_selection(quick,'Por vencer')
     filters=page.get_by_label('Estado de la cuenta o perfil')
     filters.select_option('slots-free')
     expect(summary).to_have_count(0)
@@ -118,6 +161,6 @@ if __name__=='__main__':
         try:
             with sync_playwright() as pw:
                 b=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
-                for w in (1440,390,320):run(b,'http://127.0.0.1:'+str(server.server_port),w)
+                for w in (390,320,1440):run(b,'http://127.0.0.1:'+str(server.server_port),w)
                 b.close()
         finally:server.shutdown()

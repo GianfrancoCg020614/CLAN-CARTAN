@@ -1992,3 +1992,85 @@ html[data-cc-theme] #cc166-content .cc441-profile-dialog .cc431-editor > h3 {
 }
 #cc166-content .cc430-external .sp-occupied-note {font-size:13px;line-height:1.4;margin:2px 0}
 #cc166-content .cc430-external button.sp-archive-profile {border-color:color-mix(in srgb,var(--sp-red) 50%,var(--sp-line))!important}
+
+/* External accounts — independent state and service selections. */
+@layer externalFilters {
+ .cc430-external :is(.cc441-service-tabs,.sp-account-filters) {
+  gap:8px!important; padding:4px 3px 9px!important; margin:0!important;
+  overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--sp-line) transparent;
+ }
+ .cc430-external :is(.cc441-service-tabs,.sp-account-filters) button {
+  position:relative; flex:none!important;align-items:center!important;justify-content:center!important;
+  min-height:42px!important;padding:7px 12px!important;gap:7px!important;
+  font-size:13px!important;line-height:1.24!important;font-weight:650!important;
+  color:var(--sp-text)!important;background:var(--sp-surface)!important;
+  border:1px solid color-mix(in srgb,var(--sp-line) 74%,transparent)!important;
+  box-shadow:0 2px 5px #0000000c!important;border-radius:14px!important;
+ }
+ .cc430-external .cc441-service-tabs button {
+  display:flex!important;flex-direction:column!important;min-height:72px!important;min-width:78px!important;
+  border-radius:17px!important;max-width:154px!important;overflow-wrap:anywhere;white-space:normal!important;
+  padding:9px 10px!important;gap:6px!important;
+ }
+ .cc430-external .cc441-service-tabs button > svg {width:24px!important;height:24px!important}
+ .cc430-external .cc441-service-tabs .sp-service-mark {
+  inline-size:28px!important;block-size:28px!important;border-radius:10px!important;
+ }
+ .cc430-external :is(.sp-account-filters,.cc441-service-tabs) button[aria-pressed=true],
+ .cc430-external .cc443-attention .cc443-tile[aria-pressed=true],
+ .cc430-external .cc431-search > select[data-filtered=true] {
+  background:linear-gradient(125deg,#ffe895,#ffcf45 78%)!important;
+  color:#231c08!important;border-color:#ffc324!important;font-weight:760!important;
+  box-shadow:inset 0 1px 0 #fff7,0 3px 12px #f4ba202b!important;
+ }
+ .cc430-external :is(.sp-account-filters,.cc441-service-tabs) button[aria-pressed=true] > svg,
+ .cc430-external .cc443-attention .cc443-tile[aria-pressed=true] > :is(strong,span,svg) {color:#231c08!important}
+ .cc430-external .cc441-service-tabs button[aria-pressed=true]::after {
+  content:'';position:absolute;top:8px;right:8px;width:4px;height:8px;
+  border:solid #493500;border-width:0 2px 2px 0;transform:rotate(45deg);
+ }
+ .cc430-external .cc431-search > select[data-filtered=true] {color-scheme:light}
+ .cc430-external .cc431-search :is(input,select,button) {border-radius:14px!important;min-height:46px!important;margin:0!important}
+ .cc430-external .cc431-search input {padding-inline-start:40px!important}
+ .cc430-external .cc431-search button {font-weight:700!important}
+ .cc430-external .cc431-search {margin:12px 0 10px!important;gap:8px!important}
+ .cc430-external .cc443-attention {margin-top:6px!important}
+ .cc430-external .cc443-attention {gap:10px!important}
+ .cc430-external .cc443-tile {border-radius:17px!important;padding:12px!important;column-gap:8px!important;row-gap:3px!important}
+ .cc430-external .cc443-tile > span {font-size:13px!important;line-height:1.3!important;font-weight:550!important}
+ html[data-cc-theme=light] .cc430-external .cc443-tile:not([aria-pressed=true]) {
+  --signal:var(--sp-blue);
+  background:linear-gradient(125deg,color-mix(in srgb,var(--signal) 14%,white),white)!important;
+  border-color:color-mix(in srgb,var(--signal) 34%,white)!important;
+ }
+ html[data-cc-theme=light] .cc430-external .cc443-tile[data-tone=red]:not([aria-pressed=true]) {--signal:var(--sp-red)}
+ html[data-cc-theme=light] .cc430-external .cc443-tile[data-tone=amber]:not([aria-pressed=true]) {--signal:var(--sp-gold)}
+ html[data-cc-theme=light] .cc430-external .cc443-tile[data-tone=violet]:not([aria-pressed=true]) {--signal:var(--sp-violet)}
+ html[data-cc-theme=light] .cc430-external .cc443-tile:not([aria-pressed=true]) > :is(strong,span,svg) {color:var(--signal)!important}
+ html[data-cc-theme=light] .cc430-external .cc443-tile:not([aria-pressed=true]) > svg {background:color-mix(in srgb,var(--signal) 10%,transparent)!important}
+ @media(max-width:370px) {
+  .cc430-external .cc443-tile {padding:9px!important;column-gap:6px!important}
+  .cc430-external .cc443-tile > svg {padding:5px!important;width:17px!important;height:17px!important}
+  .cc430-external .cc443-tile > span {font-size:12px!important}
+ }
+ .cc430-external :is(.cc431-search,.sp-account-filters,.cc441-service-tabs,.cc443-attention) :focus-visible {
+  outline:2px solid var(--sp-accent)!important;outline-offset:2px!important
+ }
+ @media (max-width:570px){
+  .cc430-external .cc431-search > select {width:100%!important;max-width:none!important;justify-self:stretch!important;grid-column:1/-1!important;font-size:16px!important}
+  .cc430-external .cc431-search input {font-size:16px!important}
+  .cc430-external .cc441-service-tabs button {min-width:74px!important;min-height:68px!important;font-size:12px!important}
+  .cc430-external :is(.cc441-service-tabs,.sp-account-filters) {scrollbar-width:none}
+ }
+ @media(prefers-reduced-motion:no-preference){
+  .cc430-external :is(.cc441-service-tabs,.sp-account-filters,.cc443-attention) button {
+   transition:box-shadow .18s ease,border-color .18s ease,color .15s ease,transform .14s ease!important;
+  }
+  .cc430-external :is(.cc441-service-tabs,.sp-account-filters,.cc443-attention) button:active {transform:scale(.97)!important}
+ }
+ @media(hover:hover){
+  .cc430-external :is(.sp-account-filters,.cc441-service-tabs) button[aria-pressed=false]:hover {
+   background:var(--sp-elevated)!important;border-color:var(--sp-gold)!important;
+  }
+ }
+}

@@ -74,7 +74,7 @@ def run(browser,width):
     expect(amount).to_contain_text('51')
     assert page.evaluate("amountBefore.isConnected"),'Se reconstruyó el saldo'
     page.locator('.cc166-navitem[aria-label="Cuentas externas"]').evaluate('b=>b.click()')
-    field=page.get_by_placeholder('Buscar por cuenta, correo o perfil')
+    field=page.get_by_label('Buscar por cuenta, correo o perfil')
     expect(page.locator('.cc436-account-summary')).to_have_count(20)
     field.fill('Consulta sin enviar')
     field.evaluate('e=>{window.inputBefore=e;e.setSelectionRange(2,7)}')
