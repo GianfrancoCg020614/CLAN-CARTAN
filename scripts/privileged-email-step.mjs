@@ -8,7 +8,7 @@ export function openPrivilegedEmailStep({ resendAfterSeconds, verify, resend, on
     <button type="button" class="cc-private-email-close" aria-label="Cancelar verificación">×</button>
     <p class="cc-private-email-step">Paso 2 de 2</p>
     <h2 id="cc-private-email-title">Verifica tu ingreso</h2>
-    <p>Ingresa el código de seis dígitos enviado a tu correo registrado.</p>
+    <p>Ingresa el código de seis dígitos que CLAN CARTAN envió a tu correo. Es válido por 5 minutos.</p>
     <form class="cc-private-email-form">
       <label for="cc-private-email-code">Código de verificación</label>
       <input id="cc-private-email-code" inputmode="numeric" autocomplete="one-time-code"

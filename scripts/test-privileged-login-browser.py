@@ -75,7 +75,7 @@ try:
                     otp_calls.append(data)
                     if data["action"] == "issue":
                         if fail_next_issue:
-                            route.fulfill(status=503, json={"error": "Local delivery error"})
+                            route.fulfill(status=503, json={"reason":"delivery"} if panel=="admin" else {"error":"Local delivery error"})
                         else:
                             route.fulfill(json={"sent": True, "challenge": "local-challenge", "resendAfterSeconds": 60})
                     else:
@@ -145,7 +145,7 @@ try:
                 continue
             fail_next_issue = True
             sign_in()
-            expect(page.locator("#cc-real-status")).to_contain_text("no está disponible")
+            expect(page.locator("#cc-real-status")).to_contain_text("No se pudo enviar el código" if panel=="admin" else "no está disponible")
             assert not page.evaluate("Boolean(window.CC_V53_SESSION)")
             assert page.evaluate("localStorage.getItem('cc_v192_refresh_token')") is None
             fail_next_issue = False

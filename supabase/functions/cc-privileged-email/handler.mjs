@@ -100,7 +100,12 @@ export function createHandler({ env, fetcher = fetch }) {
       if (accepted !== true) return reply(429, { sent: false, resendAfterSeconds: 60 });
       await sendPrivilegedEmailCode({ apiKey: mailKey, verifiedEmail: user.email, code: digits, panel, fetcher });
       return reply(200, { sent: true, challenge: id, resendAfterSeconds: 60 });
-    } catch {
+    } catch (error) {
+      if (Number.isInteger(error?.deliveryStatus)) {
+        console.error('CC_OTP_DELIVERY_FAILURE', error.deliveryStatus);
+        return reply(503,{reason:'delivery',error:'No se pudo enviar el código al correo registrado.'});
+      }
+      console.error('CC_OTP_SERVICE_FAILURE');
       return reply(503, { error: 'No se pudo completar la verificación por correo.' });
     }
   };

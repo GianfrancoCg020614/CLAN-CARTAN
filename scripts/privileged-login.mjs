@@ -1,4 +1,4 @@
-import { openPrivilegedEmailStep } from './privileged-email-step.mjs';
+import { openPrivilegedEmailStep } from './privileged-email-step.mjs?v=479otp1';
 
 export async function beginPrivilegedLogin({ panel, auth, root, key, onVerified, onCancel }) {
   if (!auth?.access_token || !auth?.refresh_token) throw new Error('Respuesta de ingreso incompleta.');
@@ -22,6 +22,9 @@ export async function beginPrivilegedLogin({ panel, auth, root, key, onVerified,
       return { sent: false, resendAfterSeconds: result.resendAfterSeconds };
     }
     if (response.status === 403) throw new Error('Tu cuenta no tiene acceso a este panel.');
+    if (response.status === 503 && result.reason === 'delivery') {
+      throw new Error('No se pudo enviar el código de CLAN CARTAN. Espera antes de volver a solicitarlo.');
+    }
     if (!response.ok) throw new Error('La verificación por correo no está disponible. Intenta de nuevo.');
     if (action === 'issue') {
       if (result.sent !== true || typeof result.challenge !== 'string'
@@ -34,7 +37,7 @@ export async function beginPrivilegedLogin({ panel, auth, root, key, onVerified,
   }
 
   const first = await request('issue');
-  if (!first.sent) throw new Error('Alcanzaste el límite de envíos. Intenta más tarde.');
+  if (!first.sent) throw new Error('Alcanzaste el límite de envíos. Espera 15 minutos antes de intentar de nuevo.');
   let completed = false;
   const dialog = openPrivilegedEmailStep({
     resendAfterSeconds: first.resendAfterSeconds,
