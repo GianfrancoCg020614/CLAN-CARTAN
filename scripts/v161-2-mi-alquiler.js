@@ -35,7 +35,7 @@ const stateOptions=[['free','Libres','✓'],['occupied','Ocupadas','🔑'],['dis
 const tenantText=t=>[t?.full_name,t?.document_number,t?.vehicle_plate,t?.whatsapp,String(t?.whatsapp||'').replace(/\D/g,'')].join(' ');
 const unitText=u=>[ucode(u),u.alias,u.floor,prop(u.property_id).name,prop(u.property_id).address,tenantText(tenancy(currentLease(u.id)?.tenant_id))].join(' ');
 function note(msg,error){const el=$('ma1612dialogstatus')||$('ma1612notice');if(el){el.textContent=String(msg);el.classList.toggle('error',!!error);}else if(error)console.warn('MI ALQUILER: '+msg);}
-function section(title,summary,content){return '<div class="ma1612-top"><div><small>MI ALQUILER</small><h3>'+title+'</h3><p>'+summary+'</p></div><button type="button" class="cc-ui-icon-label" data-ma-action="reload">'+(window.CCIcons?.svg('refresh')||'↻')+' Actualizar</button></div><p id="ma1612notice" role="status"></p>'+content;}
+function section(title,summary,content){return '<div class="ma1612-top"><div><small>MI ALQUILER</small><h3>'+title+'</h3><p>'+summary+'</p></div><button type="button" class="cc-ui-icon-label" data-ma-action="reload" title="Actualizar Mi Alquiler" aria-label="Actualizar Mi Alquiler">'+(window.CCIcons?.svg('refresh')||'↻')+' Actualizar</button></div><p id="ma1612notice" role="status"></p>'+content;}
 // Preserve pending reads and saves only while the original login is active.
 const sameLogin=(login,actor)=>session()===login&&!!login?.jwt&&login.userId===actor;
 async function refresh(seq){
@@ -69,7 +69,7 @@ function locked(){
  '<div class="ma1612-locked"><strong>'+esc(status)+'</strong><p>Tu cuenta '+esc(account?.invite_code||'')+' permanece registrada y su información histórica se conservará. La membresía puede renovarse con un bono autorizado o saldo real verificado. No se acreditan recargas desde esta pantalla.</p>'+ (admin?'<p>ADMIN podrá operar sus propios inmuebles.</p>':'')+'</div>');
 }
 function actionButton(name,label,extra=''){
- const actionIcons={'new-property':'building','new-tenant':'profile','new-lease':'document'};
+ const actionIcons={'new-property':'building','new-tenant':'profile','new-lease':'document','edit-property':'building','room':'document','new-unit':'plus','ready':'check','disable':'close'};
  const icon=window.CCIcons?.svg(actionIcons[name]||(label.startsWith('＋ ')?'plus':''));
  const content=icon?icon+label.replace(/^＋ /,''):label;
  return '<button type="button" data-ma-action="'+name+'" '+(icon?'class="cc-ui-icon-label" ':'')+extra+'>'+content+'</button>';
@@ -102,13 +102,13 @@ function renderProperties(){
   '</strong><p>'+rooms+' '+(rooms===1?'habitación':'habitaciones')+' · '+(scoped.length-rooms)+' '+(scoped.length-rooms===1?'local':'locales')+'</p></article></section>';
  const stats='<div class="ma1612-stats ma398-stats ma429-stats" role="group" aria-label="Filtrar por estado">'+stateOptions.map(([key,label,icon])=>
   '<button type="button" data-ma-action="filter-status" data-state="'+key+'" aria-pressed="'+String(key===statusScope)+'" aria-controls="ma429-property-list">'+
-  '<span aria-hidden="true">'+icon+'</span><b>'+counts[key]+'</b><span>'+label+'</span></button>').join('')+'</div>';
+  '<span aria-hidden="true">'+(window.CCIcons?.svg({free:'check',occupied:'key',disabled:'close',cleaning:'clock'}[key])||icon)+'</span><b>'+counts[key]+'</b><span>'+label+'</span></button>').join('')+'</div>';
  const quick='<div class="ma398-quick" aria-label="Acciones principales">'+actionButton('new-property','＋ Registrar inmueble')+actionButton('new-tenant','＋ Registrar inquilino')+actionButton('new-lease','Crear contrato',counts.free?'':'disabled title="Registra una unidad disponible primero"')+'</div>';
  const blocks=pageItems(displayed).map(p=>{
   const within=units.filter(u=>Number(u.property_id)===Number(p.id));
   const matchesProperty=matchingByProperty.get(String(p.id))||[];
   const registered=within.filter(u=>u.kind==='HABITACION').length;
-  const countLabel=registered+' cuartos registrados'+(p.room_count!=null?' de '+p.room_count+' declarados':'');
+  const countLabel=registered+(registered===1?' cuarto registrado':' cuartos registrados')+(p.room_count!=null?' de '+p.room_count+' declarados':'');
   return '<article class="ma1612-box"><header><div><h4>'+esc(p.name)+'</h4><small>'+esc(p.address||'Sin dirección')+'</small><small>'+esc(countLabel)+'</small></div><div class="ma1612-actions">'+actionButton('edit-property','Editar inmueble','data-property="'+p.id+'"')+actionButton('new-unit','＋ Cuarto/local','data-property="'+p.id+'"')+'</div></header>'+
   (matchesProperty.length?'<div class="ma1612-list">'+matchesProperty.map(u=>{
    const l=currentLease(u.id),t=l?tenancy(l.tenant_id):{};

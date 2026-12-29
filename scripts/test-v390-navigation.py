@@ -60,6 +60,16 @@ with sync_playwright() as p:
   page=c.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto('http://127.0.0.1:8000/',wait_until='domcontentloaded');page.wait_for_function('window.cc166ReturnToBusinesses&&window.cy53&&window.mc158Open&&window.ma1611MiAlquiler')
   page.evaluate("CC_V53_SESSION={root:location.origin,key:'fixture',jwt:'fixture-token',userId:'fixture-user',displayName:'Operador sintético',isReseller:true};cc166OpenPanel()")
   page.wait_for_function("document.querySelector('#cc166-role')?.textContent.includes('Cuenta verificada')")
+  if width in (390,1366):
+   shortcuts=page.locator('.cc316-business-status .cc-open-business')
+   expect(shortcuts).to_have_count(4)
+   for brand,root,close in [('cobraya','#cy53layer','[data-action=back]'),('cochera','#mc158layer','#mc158close'),('alquiler','#ma1611layer','#ma1611close')]:
+    page.locator('.cc316-business-status [data-brand='+brand+'] .cc-open-business').click()
+    expect(page.locator(root)).to_be_visible()
+    page.locator(root+' '+close).first.click()
+    page.evaluate('cc166OpenPanel()')
+    expect(shortcuts).to_have_count(4)
+   assert not writes and not loan_payloads
   for module,opener,layer,back,modal,new in [
    ('cobra','cy53.open()','#cy53layer','[data-action=back]','dialog[open]','[data-action=new-client]'),
    ('cochera','mc158Open()','#mc158layer','#mc158close','#mc158dialog','[data-action=new]'),
@@ -157,6 +167,12 @@ with sync_playwright() as p:
     expect(form.get_by_text('Prueba sintética de envío')).to_be_visible()
     assert loan_payloads[-1]['issued_on']=='2095-12-31'
     page.locator('dialog[open] [data-action=close-modal]').click()
+    assert page.locator('.cy371-tabs button').evaluate_all("ns=>ns.length===4 && ns.every(n=>n.getBoundingClientRect().left>=0 && n.getBoundingClientRect().right<=innerWidth+1)")
+    for state in ['late','today','soon','paid','all','active']:
+     chip=page.locator('.cy469-list-chips [data-action="loan-filter:'+state+'"]')
+     chip.click()
+     expect(chip).to_have_attribute('aria-pressed','true')
+     expect(page.locator('.cy469-list-chips [aria-pressed=true]')).to_have_count(1)
     page.locator('.cy371-tabs [data-action="nav:clients"]').click()
     expect(page.locator('#cy53layer [data-action=refresh]')).to_have_count(1)
     page.locator('#cy371sort').select_option('name')
@@ -168,6 +184,14 @@ with sync_playwright() as p:
     previous.click()
     expect(previous).to_be_hidden()
    elif module=='cochera':
+    page.locator(layer+' '+new).first.click()
+    worker=page.locator('#mc158new [name=workerName]')
+    expect(worker).to_be_hidden()
+    page.locator('.mc-worker summary').click()
+    worker.fill('Ejemplo')
+    for _ in range(2):page.locator('.mc-worker summary').click()
+    expect(worker).to_have_value('Ejemplo')
+    page.keyboard.press('Escape')
     page.locator('.mc396-tabs [data-view=carts]').click()
     expect(page.locator('.mc158main [data-action=new]')).to_have_count(1)
     page.locator('#mc158state').select_option('RETIRED')
@@ -209,13 +233,15 @@ with sync_playwright() as p:
     assert page.evaluate('__draft===document.querySelector("dialog[open]")');assert page.locator('dialog[open] [name=full_name]').input_value()=='Nuevo borrador';page.keyboard.press('Escape')
    for theme in ['light','dark']:
     page.evaluate('(v)=>CCTheme.set(v)',theme);page.wait_for_timeout(350)
-    assert page.locator(layer+' [data-cc-theme-toggle]').count()==1
-    assert page.locator(layer+' [data-cc-theme-toggle]').is_visible()
+    # Returning from the wallet rebuilds the toolbar on the next render.
+    expect(page.locator(layer+' [data-cc-theme-toggle]')).to_have_count(1)
+    expect(page.locator(layer+' [data-cc-theme-toggle]')).to_be_visible()
     host={'cobra':'.cc398-theme-bar','cochera':'.mc395-toolbar','alquiler':'.cc401-tools'}[module]
     page.wait_for_function("([layer,host])=>!!document.querySelector(layer+' '+host+' #cc398-support-launcher')",arg=[layer,host])
     assert page.locator('#cc398-support-launcher').evaluate("n=>getComputedStyle(n).position==='static'")
     assert page.locator('#cc398-support-launcher').is_visible()
     assert page.locator('#cc398-support-launcher').evaluate("n=>getComputedStyle(n).zIndex==='auto'")
+    expect(page.locator(layer+' #cc398-support-launcher svg')).to_be_visible()
     stats={'cobra':'.cy371-stats button','cochera':'.mc158kpi','alquiler':'.ma398-stats button'}[module]
     colours=page.locator(layer+' '+stats).evaluate_all("ns=>ns.map(n=>getComputedStyle(n).backgroundImage)")
     assert len(set(colours))>=3,(module,theme,colours)

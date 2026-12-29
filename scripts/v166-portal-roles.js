@@ -262,12 +262,37 @@ window.cc420Role=service=>{
  if(service==='STREAM_BULLS'&&data.super)return 'Súper reseller';
  return access(service).ok?'Reseller':'Afiliado';
 };
-function appendBusinessStatus(parent,rows){
+const businessArt={
+ STREAM_BULLS:'streambulls',COBRA_YA:'cobraya',MI_COCHERA:'cochera',MI_ALQUILER:'alquiler'
+};
+function brandBusiness(node,code){
+ const brand=businessArt[code];
+ if(!brand)return;
+ node.dataset.brand=brand;
+ const img=make('img','cc-business-mark');img.alt='';img.width=48;img.height=48;
+ img.src='/assets/logo-'+brand+'-v304.avif';
+ node.prepend(img);
+}
+function openMyBusiness(code){
+ if(!verified||session()?.userId!==user||!services.some(([key])=>key===code))return;
+ // Only the operator's own verified access can use a shortcut. The module rechecks it on open.
+ if(data.admin||!access(code).ok||code==='STREAM_BULLS')return nav('business:'+code);
+ const launch={COBRA_YA:window.cc79Cobra,MI_COCHERA:window.mc158Open,MI_ALQUILER:window.ma1611MiAlquiler?.open}[code];
+ if(typeof launch!=='function'){notice('El negocio todavía se está cargando. Vuelve a intentarlo.');return;}
+ exitTo(()=>launch.call(code==='MI_ALQUILER'?window.ma1611MiAlquiler:window));
+}
+function appendBusinessStatus(parent,rows,own=false){
  const list=make('ul','cc316-business-status');list.setAttribute('aria-label','Activación por negocio');
  for(const row of rows){const item=make('li',businessLive(row)?'cc316-live':'');
+  brandBusiness(item,row.service);
   item.append(make('strong','',serviceName(row.service)),make('span','',businessStateLabel(row)));
-  if(businessLive(row)){const days=Math.ceil((Date.parse(row.active_until)-Date.now())/86400000);if(days<=7)item.append(make('small','cc316-renew-soon',days<=1?'Vence en menos de 24 horas':'Vence en '+days+' días'));}
+  if(businessLive(row)&&row.active_until){const days=Math.ceil((Date.parse(row.active_until)-Date.now())/86400000);if(days<=7)item.append(make('small','cc316-renew-soon',days<=1?'Vence en menos de 24 horas':'Vence en '+days+' días'));}
   if(businessLive(row)&&row.funding&&row.funding!=='COURTESY')item.append(make('small','',row.funding==='BONUS'?'Última activación con bono promocional':row.funding==='VERIFIED_REAL'||row.funding==='REAL_WALLET'?'Activación con saldo real':'Origen de activación registrado'));
+  if(own&&verified&&!data.admin&&businessLive(row)&&services.some(([code])=>code===row.service)){
+   const go=button('Abrir',()=>openMyBusiness(row.service),'cc-open-business');
+   go.setAttribute('aria-label','Abrir '+serviceName(row.service));
+   item.append(go);
+  }
   list.append(item);
  }parent.append(list);
 }
@@ -408,6 +433,7 @@ function businessTabs(page){
  for(const [code] of services){
   const accessInfo=access(code),selected=view==='business:'+code;
   const tab=button('',()=>nav('business:'+code),'cc167-tab'+(selected?' selected':'')+(accessInfo.ok?'':' locked'));
+  brandBusiness(tab,code);
   tab.append(make('strong','',serviceName(code)));
   tab.append(make('small','',accessInfo.ok?(complimentaryBusiness(code)?'● Cortesía activa':'● Membresía activa'):'○ No habilitado · Activar'));
   tab.setAttribute('aria-pressed',String(selected));tabs.append(tab);
@@ -561,7 +587,7 @@ function overview(page){
   if(data.reseller)stats.append(metric('Negocios activos',currentBusiness+' / 4','gold'));
  }
  page.append(stats);
- const accessBox=card('Mis activaciones','Cada negocio tiene su propia vigencia.');appendBusinessStatus(accessBox,ownBusinesses());page.append(accessBox);
+ const accessBox=card('Mis activaciones','Cada negocio tiene su propia vigencia.');appendBusinessStatus(accessBox,ownBusinesses(),true);page.append(accessBox);
  if(data.super&&!data.admin){
   const center=card('Centro Súper reseller · STREAM BULL’S',
    'Publicaciones y ventas propias. Los precios y las comisiones se confirman en el servidor.');
@@ -1318,7 +1344,8 @@ function businessPeriodInfo(box,code){
  const fmt=x=>x&&Number.isFinite(Date.parse(x))?new Date(x).toLocaleDateString('es-PE',{timeZone:'America/Lima'}):'No registrada';
  const remaining=Math.max(0,Math.ceil((Date.parse(period.end)-Date.now())/86400000));
  const active=access(code).ok&&Number.isFinite(Date.parse(period.end))&&Date.parse(period.end)>Date.now();
- const status=active?'✅ Activa · '+remaining+' día'+(remaining===1?'':'s')+' restante'+(remaining===1?'':'s'):'Membresía vencida';
+ const status=active?remaining+' día'+(remaining===1?'':'s')+' restante'+(remaining===1?'':'s'):'Membresía vencida';
+ box.dataset.period=active?(remaining<=7?'soon':'live'):'expired';
  box.append(make('p','cc166-note',status+' · '+(period.start?'Inicio: '+fmt(period.start)+' · ':'')+'Vencimiento: '+fmt(period.end)));
 }
 const businessMonthlyPrice=15;
@@ -1367,13 +1394,6 @@ function pendingMembershipReturn(page){
 function businessPayButtons(box,code,active){
  if(data.admin||code==='STREAM_BULLS'||complimentaryBusiness(code))return;
  const cost=monthlyPrice(code);
- if(active){
-  const period=businessPeriod(code);
-  if(period?.end&&Date.parse(period.end)>Date.now()){
-   const days=Math.max(0,Math.ceil((Date.parse(period.end)-Date.now())/86400000));
-   box.append(make('p','cc166-note','Activa · '+days+' día'+(days===1?'':'s')+' restantes'));
-  }
- }
  const trigger=button(active?'Renovar membresía':'Pagar para activar',()=>openBusinessActivationModal(code,active),'cc166-primary');
  if(!Number.isFinite(cost)||cost<=0)trigger.disabled=true;
  box.append(trigger);
@@ -1386,9 +1406,9 @@ function openBusinessActivationModal(code,active){
  overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,12,22,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);overflow-y:auto';
  const panel=make('section','cc166-card');panel.style.cssText='box-sizing:border-box;width:min(100%,440px);max-height:90dvh;overflow:auto;background:linear-gradient(155deg,#102c3d 0%,#0b2232 100%);border:1px solid #35c2cc;border-radius:22px;padding:25px 24px 22px;color:#eaf8fb;box-shadow:0 22px 65px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.04);font-family:inherit';
  panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Activación de '+serviceName(code));
- const title=make('h2','',serviceName(code));title.style.cssText='margin:0 0 13px;font-size:23px;line-height:1.2;font-weight:800;letter-spacing:.01em;color:#f0fbff';
+ const title=make('h2','',serviceName(code));brandBusiness(title,code);title.style.cssText='margin:0 0 13px;font-size:23px;line-height:1.2;font-weight:800;letter-spacing:.01em;color:#f0fbff';
  panel.append(title);
- const intro=make('p','cc166-note','Activa o renueva tu membresía mensual. Elige cómo deseas pagar. El cobro requiere tu confirmación.');intro.style.cssText='margin:0 0 18px;color:#b9ccd8;font-size:15px;line-height:1.55';
+ const intro=make('p','cc166-note',active?'Elige el saldo y confirma la renovación de tu membresía.':'Elige el saldo y confirma la activación de tu membresía.');intro.style.cssText='margin:0 0 18px;color:#b9ccd8;font-size:15px;line-height:1.55';
  panel.append(intro);
  const period=businessPeriod(code);
  if(active&&period?.end&&Date.parse(period.end)>Date.now()){
@@ -1404,7 +1424,7 @@ function openBusinessActivationModal(code,active){
   if(emphasis){left.style.color='#e7f8fb';right.style.color='#75e5e5';}
   row.append(left,right);priceCard.append(row);return right;
  };
- priceRow('Activación',valid?price(cost)+' · 30 días':'Tarifa por verificar',true);
+ priceRow(active?'Renovación':'Activación',valid?price(cost)+' · 30 días':'Tarifa por verificar',true);
  const balanceValue=priceRow('Saldo disponible','—');
  const missingValue=priceRow('Importe faltante','—');
  panel.append(priceCard);
@@ -1414,9 +1434,10 @@ function openBusinessActivationModal(code,active){
  label.append(select);panel.append(label);
  const hint=make('p','');hint.style.cssText='margin:0 0 16px;color:#a9bfcc;font-size:13px;line-height:1.5';hint.textContent='Se descontará únicamente el medio de pago que confirmes.';panel.append(hint);
  const actions=make('div','');actions.style.cssText='display:grid;gap:10px;margin-top:5px';
- const close=()=>{overlay.remove();document.removeEventListener('keydown',onKey);};
+ const previousFocus=document.activeElement;
+ const close=()=>{overlay.remove();document.removeEventListener('keydown',onKey);if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});};
  const onKey=e=>{if(e.key==='Escape'&&overlay.isConnected){e.preventDefault();close();}};
- const pay=button('Pagar para activar',async()=>{if(pay.disabled)return;close();await activateBusiness(code,null,active?'RENEW':'ACTIVATE',select.value);},'cc166-primary');
+ const pay=button(active?'Confirmar renovación':'Pagar para activar',async()=>{if(pay.disabled)return;close();await activateBusiness(code,null,active?'RENEW':'ACTIVATE',select.value);},'cc166-primary');
  pay.style.cssText='width:100%;min-height:48px;padding:12px 16px;border:1px solid rgba(255,255,255,.16);border-radius:13px;background:linear-gradient(100deg,#31d5cb,#20b8df);color:#042536;font-size:15px;font-weight:800;box-shadow:0 5px 16px rgba(0,190,205,.16);cursor:pointer';
  const recharge=button('Recargar saldo',()=>{close();beginMembershipRecharge(code,'REAL');},'cc166-secondary');
  recharge.style.cssText='width:100%;min-height:46px;padding:11px 15px;border:1px solid #477080;border-radius:12px;background:#123346;color:#e8f8fb;font-size:14px;font-weight:700;cursor:pointer';
@@ -1436,7 +1457,7 @@ function openBusinessActivationModal(code,active){
  select.addEventListener('change',update);
  actions.append(pay,recharge,cancel);panel.append(actions);overlay.append(panel);
  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
- document.body.append(overlay);document.addEventListener('keydown',onKey);update();
+ document.body.append(overlay);document.addEventListener('keydown',onKey);update();select.focus({preventScroll:true});
 }
 
 async function activateBusiness(code,b,intent='ACTIVATE',funding='REAL'){
@@ -1474,16 +1495,20 @@ async function activateBusiness(code,b,intent='ACTIVATE',funding='REAL'){
  finally{if(current())businessActivationPending=null;if(b?.isConnected){b.disabled=false;b.textContent=label;}}
 }
 function memberships(page){
- title(page,'Negocios · activaciones y renovaciones',
-   'Elige saldo real o bono promocional para COBRA YA, MI COCHERA y MI ALQUILER. STREAM BULL’S acepta solo saldo real.');
+ title(page,'Mis negocios','Usa tu saldo o bono para activar y renovar. STREAM BULL’S solo admite saldo real.');
  if(data.admin&&window.cc409Courtesy)page.append(button('Gestionar cortesías',()=>nav('courtesy'),'cc166-primary'));
  page.append(walletBalancesPanel(true));
  pendingMembershipReturn(page);
- page.append(button('Recargar billetera',()=>finance('manual'),'cc166-secondary'));
- const list=make('div','cc176-attention-grid');
+ page.append(addPanelIcon(button('Recargar billetera',()=>finance('manual'),'cc166-secondary cc-business-recharge'),'wallet'));
+ const list=make('div','cc176-attention-grid cc-plan-list');
  for(const [code] of services){
-  const active=access(code).ok,cardEl=card(serviceName(code),active?(complimentaryBusiness(code)?'Cortesía activa':'✅ Membresía activa'):'○ No habilitado · Activar');
+  const active=access(code).ok,cardEl=card(serviceName(code));
+  brandBusiness(cardEl.querySelector('h2'),code);
+  cardEl.classList.add('cc-plan');
+  cardEl.dataset.brand=businessArt[code];
+  cardEl.dataset.period=active?'live':'inactive';
   businessPeriodInfo(cardEl,code);
+  if(!cardEl.querySelector('.cc166-note'))cardEl.append(make('p','cc166-note',active?'Membresía activa':'Sin activar'));
   if(code==='STREAM_BULLS'){
    const cost=monthlyPrice('STREAM_BULLS');
    cardEl.append(make('p','cc166-note','Plan anual · 365 días · '+(cost>0?price(cost):'Precio no verificado')));
@@ -1492,7 +1517,15 @@ function memberships(page){
     if(realBalance()<cost)cardEl.append(button('Recargar saldo real',()=>finance('manual'),'cc166-secondary'));
    }
   }else businessPayButtons(cardEl,code,active);
-  cardEl.append(button(active?'Ingresar a '+serviceName(code):'Ver suscripción',()=>{view='business:'+code;render();},active?'cc166-primary':'cc166-secondary'));
+  const actions=make('div','cc-plan-actions');
+  const enter=button(active?'Ingresar a '+serviceName(code):'Ver suscripción',()=>active&&!data.admin?openMyBusiness(code):nav('business:'+code),active?'cc166-primary':'cc166-secondary');
+  if(active)actions.append(addPanelIcon(enter,'grid'));
+  for(const action of cardEl.querySelectorAll(':scope > button')){
+   if(active){action.classList.remove('cc166-primary');action.classList.add('cc166-secondary');}
+   actions.append(action);
+  }
+  if(!active)actions.append(enter);
+  cardEl.append(actions);
   list.append(cardEl);
  }
  page.append(list);
@@ -1567,11 +1600,8 @@ function businessPage(page,code){
    info.ok?(complimentaryBusiness(code)?'Puedes operar con tu acceso gratuito.':'Tu membresía está vigente.'):'Elige saldo real o bono promocional disponible para este negocio. Solo se descontará el medio confirmado.');
   businessPeriodInfo(shell,code);
   businessPayButtons(shell,code,info.ok);
-  if(info.ok||data.admin)shell.append(button('Ingresar a '+serviceName(code),()=>{
-   const fn={COBRA_YA:()=>window.cc79Cobra?.(),MI_COCHERA:()=>window.mc158Open?.(),
-    MI_ALQUILER:()=>window.ma1611MiAlquiler?.open()}[code];
-   exitTo(fn);
-  },'cc166-primary'));page.append(shell);
+  if(info.ok)shell.append(button('Ingresar a '+serviceName(code),()=>openMyBusiness(code),'cc166-primary'));
+  page.append(shell);
  }
 }
 
@@ -2627,7 +2657,7 @@ function admin(page){
 }
 
 function profile(page){
- title(page,'Mi perfil · datos personales','Un registro central para tus cuatro negocios. Los datos se pueden actualizar desde aquí.');
+ title(page,'Mi perfil','Estos datos se comparten entre tus cuatro negocios.');
  const form=make('form','cc166-form cc169-profile-form');
  form.id='cc169-profile-form';
  const record=data.profile||{};

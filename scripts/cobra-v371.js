@@ -23,7 +23,7 @@ let connectionPending=false,verifiedUntil=0;
 const mobileLayout=matchMedia('(max-width: 1000px)');let pageSize=mobileLayout.matches?5:15;
 const labels={home:'Inicio',clients:'Clientes',loans:'Préstamos',payments:'Cobros',due:'Vencimientos',reports:'Reportes',settings:'Configuración'};
 const navIcons={home:'home',clients:'clients',loans:'loan',payments:'pay',due:'calendar',reports:'report',settings:'settings'};
-function button(label,action,cls=''){const names={menu:'Abrir o cerrar menú',attention:'Atención y notificaciones',profile:'Abrir mi perfil',wallet:'Abrir billetera CLAN CARTAN','close-modal':'Cerrar ventana y volver a la vista anterior'},name=names[action]||(action.startsWith('nav:')?labels[action.slice(4)]:'');return `<button type="button" class="${cls}" data-action="${action}" ${name?`aria-label="${name}" title="${name}"`:''}>${label}</button>`;}
+function button(label,action,cls=''){const names={back:'Volver a CLAN CARTAN',refresh:'Actualizar cartera',menu:'Abrir o cerrar menú',attention:'Atención y notificaciones',profile:'Abrir mi perfil',wallet:'Abrir billetera CLAN CARTAN','close-modal':'Cerrar ventana y volver a la vista anterior'},name=names[action]||(action.startsWith('nav:')?labels[action.slice(4)]:'');return `<button type="button" class="${cls}" data-action="${action}" ${name?`aria-label="${name}" title="${name}"`:''}>${label}</button>`;}
 function status(message,error=false){const el=$('cy371status');if(el){el.textContent=message;el.classList.toggle('error',error);}}
 async function api(name,data={},signal){
  const s=session();if(!s?.jwt||!s.userId)throw Error('Inicia sesión en CLAN CARTAN.');
@@ -123,8 +123,8 @@ function setup(){
  const retry=document.createElement('button');retry.type='button';retry.dataset.action='check-access';retry.textContent='Comprobar activación';gate.append(retry);
  shell=document.createElement('div');shell.className='cy371-layout';shell.hidden=true;
  shell.innerHTML=`<button class="cy371-scrim" data-action="menu" aria-label="Cerrar menú" type="button"></button><aside class="cy371-sidebar"><img class="cy461-brand" src="/assets/clan-cartan-brand-original.webp" width="86" height="86" alt="Clan Cartan"><nav aria-label="Secciones COBRA YA">${Object.entries(labels).map(([k,v])=>button(icon(navIcons[k])+`<span>${v}</span>`,'nav:'+k)).join('')}</nav><small>COBRA YA</small></aside>
- <main class="cy371-main"><div class="cc398-theme-bar">${button(icon('refresh')+'<span>Actualizar</span>','refresh','cc414-refresh')}</div>${button('← Atrás','previous-view','cc405-back')}<div id="cy371summary"></div><div class="cy371-actions">${button(icon('profile')+'<span>Nuevo Cliente</span>','new-client','purple')}${button(icon('loan')+'<span>Nuevo Préstamo</span>','new-loan','blue')}${button(icon('pay')+'<span>Registrar Abono</span>','new-payment','green')}</div>
- <section class="cy371-board"><nav class="cy371-tabs" aria-label="Vista de cartera">${[['home','loan','Préstamos activos'],['due','calendar','Vencimientos'],['clients','clients','Clientes'],['reports','report','Reportes']].map(([key,i,text])=>button(icon(i)+`<span>${text}</span>`,'nav:'+key)).join('')}</nav><div id="cy371controls"></div><div id="cy371content" aria-live="polite"></div><div id="cy371pages"></div></section></main>`;
+ <main class="cy371-main"><div class="cc-business-heading"><h1>Mi cartera</h1><div class="cc398-theme-bar">${button(icon('refresh')+'<span>Actualizar</span>','refresh','cc414-refresh')}</div></div>${button('← Atrás','previous-view','cc405-back')}<div id="cy371summary"></div><div class="cy371-actions">${button(icon('profile')+'<span>Nuevo Cliente</span>','new-client','purple')}${button(icon('loan')+'<span>Nuevo Préstamo</span>','new-loan','blue')}${button(icon('pay')+'<span>Registrar Abono</span>','new-payment','green')}</div>
+ <section class="cy371-board"><nav class="cy371-tabs" aria-label="Vista de cartera">${[['home','loan','Préstamos'],['due','calendar','Vencimientos'],['clients','clients','Clientes'],['reports','report','Reportes']].map(([key,i,text])=>button(icon(i)+`<span>${text}</span>`,'nav:'+key)).join('')}</nav><div id="cy371controls"></div><div id="cy371content" aria-live="polite"></div><div id="cy371pages"></div></section></main>`;
  const message=document.createElement('p');message.id='cy371status';message.className='cy371-status';message.setAttribute('role','status');
  // Replace duplicate chrome at its source; no hidden legacy header, logo, menu or empty card remains.
  layer.replaceChildren(newHeader,gate,shell,message);layer.classList.add('cy371-layer');
@@ -229,14 +229,13 @@ async function reload(){
 function renderSummary(wallet){
  const portfolios=summary.portfolios,selected=portfolios.find(p=>p.currency===portfolioCurrency)||portfolios[0];
  if(selected)portfolioCurrency=selected.currency;
- $('cy371summary').innerHTML=`<div class="cy466-portfolio-heading"><div><h1>Mi Cartera</h1><p>Resumen general de tu cartera de préstamos</p></div><img src="/assets/cobra-ornamento-dorado.webp" width="360" height="354" alt=""></div><div class="cy371-balances"><article class="cy371-portfolio">${icon('coins')}<div><strong class="${selected?'':'cy371-no-balance'}">${selected?esc(money(selected.amount,selected.currency)):'Sin saldos pendientes'}</strong><small>Total por cobrar</small></div>${portfolios.length>1?`<label class="cy371-currency"><span>Moneda</span>${currencyFlag(selected.currency)}<select id="cy371currency" aria-label="Moneda de la cartera">${portfolios.map(p=>`<option value="${esc(p.currency)}" ${p.currency===portfolioCurrency?'selected':''}>${esc(p.currency)}</option>`).join('')}</select></label>`:selected?currencyBadge(selected.currency):''}</article>
+ $('cy371summary').innerHTML=`<div class="cy371-balances"><article class="cy371-portfolio">${icon('coins')}<div><strong class="${selected?'':'cy371-no-balance'}">${selected?esc(money(selected.amount,selected.currency)):'Sin saldos pendientes'}</strong><small>Total por cobrar</small></div>${portfolios.length>1?`<label class="cy371-currency"><span>Moneda</span>${currencyFlag(selected.currency)}<select id="cy371currency" aria-label="Moneda de la cartera">${portfolios.map(p=>`<option value="${esc(p.currency)}" ${p.currency===portfolioCurrency?'selected':''}>${esc(p.currency)}</option>`).join('')}</select></label>`:selected?currencyBadge(selected.currency):''}</article>
  <article class="cy371-wallet">${icon('wallet')}<div><h2>Billetera</h2><strong class="${wallet?.available_pen!=null?'':'cy371-no-balance'}">${wallet?.available_pen!=null?esc(money(wallet.available_pen)):'Saldo sin verificar'}</strong><small>CLAN CARTAN ${currencyBadge('PEN')}</small></div>${button(icon('plus'),'wallet','cy371-icon')}</article></div>
  ${[['cy371-stats',[['clients','clients',summary.clients,'Clientes'],['loans','loan',summary.active,'Préstamos'],['today','calendar',summary.today,'Vencen hoy'],['late','alert',summary.late,'Vencidos']]],
  ['cy371-stats cy466-stats-secondary',[['soon','calendar',summary.soon,'Próximos 7 días'],['paid','pay',summary.paid,'Pagados']]]].map(([className,stats])=>
   `<div class="${className}">${stats.filter(([, ,count])=>Number.isInteger(count)).map(([key,i,n,text])=>button(icon(i)+`<span><strong>${n}</strong><small>${text}</small></span>`+icon('chevron'),'stat:'+key,key)).join('')}</div>`
  ).join('')}`;
  $('cy371currency')?.addEventListener('change',e=>{portfolioCurrency=e.target.value;currency=e.target.value;page=0;renderSummary(wallet);void loadList();});
- const tab=layer.querySelector('.cy371-tabs [data-action="nav:home"] span');if(tab)tab.textContent='Préstamos activos ('+summary.active+')';
  const badge=$('cy371bellCount'),count=summary.attention;badge.textContent=count;badge.hidden=!count;
 }
 async function navigate(next,nextFilter,nextCurrency=currency){
@@ -253,23 +252,22 @@ async function loadList(){
  if(!access?.allowed)return;
  listRequest?.abort();
  const seq=++loadSeq,generation=epoch;markNav();
- const homeTab=layer.querySelector('.cy371-tabs [data-action="nav:home"] span');
- if(homeTab&&view==='home')homeTab.textContent=filter==='active'?'Préstamos activos ('+summary.active+')':'Cartera de préstamos';
  shell.querySelector('[data-action=previous-view]').hidden=!viewHistory.length;
  if(view==='due'){await loadAgenda(seq);return;}if(view==='settings'){renderSettings();return;}if(view==='reports'){await reports();return;}
  $('cy371content').innerHTML='<div class="cy371-empty">Cargando registros…</div>';
  const clients=view==='clients',payments=view==='payments';
- const quickFilters=view==='home'?[['all','grid','Todos'],['active','check','Activos'],['late','alert','Vencidos']].map(([state,glyph,label])=>
+ const quickFilters=(view==='home'||view==='loans')?[['all','grid','Todos'],['active','check','Activos'],['late','alert','Vencidos'],
+  ['today','calendar','Hoy'],['soon','calendar','Próx. 7 días'],['paid','pay','Pagados']].map(([state,glyph,label])=>
   `<button type="button" data-action="loan-filter:${state}" aria-pressed="${filter===state}">${icon(glyph)}${label}</button>`
  ).join(''):'';
- $('cy371controls').innerHTML=`<div class="cy371-list-controls">${quickFilters?`<div class="cy469-list-chips" role="group" aria-label="Filtros rápidos de préstamos">${quickFilters}</div>`:''}${view==='home'?'':`<h2>${esc(labels[view])}</h2>`}${clients?`<form id="cy464-client-search" role="search"><label>Buscar clientes<input name="query" type="search" maxlength="120" placeholder="Nombre o DNI" value="${esc(query)}"></label><button type="submit">Buscar</button></form>`:payments?button('Registrar abono','new-payment','green'):''}${!clients&&!payments?`<select id="cy371filter" aria-label="Filtrar préstamos">${[['active','Activos'],['today','Vencen hoy'],['late','Vencidos'],['soon','Próximos 7 días'],['paid','Pagados'],['all','Todos']].map(([v,l])=>`<option value="${v}" ${filter===v?'selected':''}>${l}</option>`).join('')}</select>`:''}<select id="cy371sort" aria-label="Ordenar"><option value="recent">Más recientes</option><option value="name">Nombre</option>${!clients&&!payments?'<option value="due">Próximo pago</option>':''}</select>${!clients?`<select id="cy371listCurrency" aria-label="Moneda del listado"><option value="">Todas las monedas</option>${(summary.currencies||summary.portfolios.map(p=>p.currency)).map(c=>`<option value="${esc(c)}" ${c===currency?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}</div>`;
+ $('cy371controls').innerHTML=`<div class="cy371-list-controls">${quickFilters?`<div class="cy469-list-chips" role="group" aria-label="Filtros rápidos de préstamos">${quickFilters}</div>`:''}${view==='home'?'':`<h2>${esc(labels[view])}</h2>`}${clients?`<form id="cy464-client-search" role="search"><label>Buscar clientes<input name="query" type="search" maxlength="120" placeholder="Nombre o DNI" value="${esc(query)}"></label><button type="submit">Buscar</button></form>`:payments?button('Registrar abono','new-payment','green'):''}<select id="cy371sort" aria-label="Ordenar"><option value="recent">Más recientes</option><option value="name">Nombre</option>${!clients&&!payments?'<option value="due">Próximo pago</option>':''}</select>${!clients?`<select id="cy371listCurrency" aria-label="Moneda del listado"><option value="">Todas las monedas</option>${(summary.currencies||summary.portfolios.map(p=>p.currency)).map(c=>`<option value="${esc(c)}" ${c===currency?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}</div>`;
  const clientSearch=$('cy464-client-search');
  if(clientSearch)clientSearch.onsubmit=e=>{
   e.preventDefault();query=clientSearch.elements.query.value.trim();page=0;
   void loadList();$('cy464-client-search')?.elements.query.focus();
  };
  if($('cy371listCurrency'))$('cy371listCurrency').onchange=e=>{currency=e.target.value;page=0;void loadList();};
- if($('cy371sort')){$('cy371sort').value=sort;$('cy371sort').onchange=e=>{sort=e.target.value;page=0;void loadList();};}if($('cy371filter'))$('cy371filter').onchange=e=>{filter=e.target.value;page=0;void loadList();};
+ if($('cy371sort')){$('cy371sort').value=sort;$('cy371sort').onchange=e=>{sort=e.target.value;page=0;void loadList();};}
  listRequest=new AbortController();
  try{
   const data=await api('cy371_list',{p_kind:clients?'clients':payments?'payments':'loans',p_filter:filter,p_currency:clients?null:currency||null,p_query:query,p_limit:pageSize,p_offset:page*pageSize,p_today:today(),p_sort:sort},listRequest.signal);

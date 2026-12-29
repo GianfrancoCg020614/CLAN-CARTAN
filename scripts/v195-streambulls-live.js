@@ -219,7 +219,7 @@ function board(root,s,uid,login){
  input.placeholder='Cliente, cuenta, correo o WhatsApp';
  input.setAttribute('aria-label','Buscar cliente, cuenta, correo o WhatsApp');input.addEventListener('input',()=>{search=input.value;listPage=0;paint();});input.addEventListener('change',()=>{search=input.value;listPage=0;paint();});
  const controls=E('div','sb195-buttons');
- controls.append(B('+ AGREGAR CUENTA',()=>actionPrompt('Agregar cuenta principal',[
+ controls.append(B('Nueva cuenta',()=>actionPrompt('Agregar cuenta principal',[
   {key:'service',title:'Plataforma',options:['Netflix','Disney','YouTube','Prime Video','HBO','ChatGPT','Canva','Spotify','Otro'].map(x=>[x,x])},
   {key:'code',title:'Código de cuenta',required:true},{key:'alias',title:'Alias'},
   {key:'start',title:'Inicio',type:'date',value:limaDay(now),required:true},
@@ -228,8 +228,14 @@ function board(root,s,uid,login){
   {key:'allowed',title:'¿Plan permite asignaciones/reasignaciones?',options:[['false','No / sin autorización'],['true','Sí, confirmado']]}
  ],v=>formGate('sb_oper_add_account',{p_service:v.service,p_code:v.code.trim(),p_alias:v.alias||'',
  p_start:stamp(v.start),p_end:stamp(v.end,true),p_capacity:Number(v.capacity),p_allow_reuse:v.allowed==='true'},'Cuenta guardada.')),'primary'));
- controls.append(B('+ AGREGAR CLIENTE',()=>addClient()));
- const more=E('details','sb195-more');more.append(E('summary','','⋮ Más opciones'));
+ controls.append(B('Nuevo cliente',()=>addClient()));
+ for(const [idx,name] of ['screen','profile'].entries()){
+  const icon=window.CCIcons?.node(name);
+  if(icon)controls.children[idx].prepend(icon);
+ }
+ const more=E('details','sb195-more');const options=E('summary','','Más opciones');
+ const menuIcon=window.CCIcons?.node('grid');if(menuIcon)options.prepend(menuIcon);
+ more.append(options);
  const menu=E('div','sb195-dropdown');
  for(const [key,title] of [['expired','Vencidos'],['pending','Pendiente de liberación'],['transfer','Necesitan traslado'],['reactivate','Cuentas finalizadas']]){
   const choice=B(title,()=>{tab=key;listPage=0;board(root,s,uid,login);});
