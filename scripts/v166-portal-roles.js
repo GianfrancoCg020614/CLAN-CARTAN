@@ -1782,14 +1782,16 @@ function consultation(code,service){
 }
 function purchaseCard(o){
  const row=make('article','cc167-order-row cc480-purchase');
+ row.dataset.purchaseId=o.id;
+ const supportCase=o.support,paused=supportCase?.outcome==='PAUSED';
  const service=o.service||o.title||'Servicio';
  const now=Date.now(),start=Date.parse(o.valid_from),end=Date.parse(o.valid_until);
  const delivered=o.status==='FULFILLED',pending=o.status==='PAID_AWAITING_DELIVERY';
  const days=Number.isFinite(end)?Math.ceil((end-now)/86400000):null;
- const stopped={CANCELLED:'Cancelado',SUSPENDED:'Suspendido',CONSUMED:'Renovación'}[o.lifecycle];
- const state=!delivered?orderStatusName(o.status):stopped||(
+ const stopped=(supportCase?(paused?'En pausa':'Reembolsado'):null)||{CANCELLED:'Cancelado',SUSPENDED:'Suspendido',CONSUMED:'Renovación'}[o.lifecycle];
+ const state=!delivered&&!supportCase?orderStatusName(o.status):stopped||(
   days!==null&&end<=now?'Vencido':start>now?'Por iniciar':days!==null&&days<=7?'Por vencer':'Entregado');
- row.dataset.tone=pending||state==='Por vencer'?'soon':state==='Entregado'?'active':state==='Por iniciar'?'planned':'expired';
+ row.dataset.tone=paused||pending||state==='Por vencer'?'soon':state==='Entregado'?'active':state==='Por iniciar'?'planned':'expired';
  const header=make('div','cc480-head');
  const mark=window.CCStreamVisual?.serviceMark(service);if(mark)header.append(mark);
  const identity=make('div','cc480-identity');
@@ -1798,9 +1800,11 @@ function purchaseCard(o){
  else identity.append(make('small','',o.id));
  header.append(identity,make('span','cc480-badge',state));
  const showTime=delivered&&!stopped&&days!==null;
- const remaining=showTime?(end<=now?'Vencido':start>now?'Por iniciar':days===1?'Últimas 24 h':'Faltan '+days+' días'):
+ const mins=Math.floor(Math.round(supportCase?.remaining_seconds||0)/60);
+ const saved=[Math.floor(mins/1440)+' d',Math.floor(mins%1440/60)+' h',mins%60+' min'].filter(s=>!s.startsWith('0 ')).join(' ')||'< 1 min';
+ const remaining=supportCase?(paused?saved:price(supportCase.credited_pen)):showTime?(end<=now?'Vencido':start>now?'Por iniciar':days===1?'Últimas 24 h':'Faltan '+days+' días'):
   pending?'En espera':stopped||(!delivered?orderStatusName(o.status):'Sin fecha de fin');
- row.append(header,termBox(showTime?'Vigencia':'Estado',make('strong','',remaining),o.access_type||'Importe',price(o.price_pen),
+ row.append(header,termBox(supportCase?(paused?'Tiempo en pausa':'Abono del ticket'):showTime?'Vigencia':'Estado',make('strong','',remaining),o.access_type||'Importe',price(o.price_pen),
   showTime?start:NaN,end,now));
  const detail=make('div','cc480-facts');
  const fact=(icon,label,value)=>{
@@ -1815,9 +1819,9 @@ function purchaseCard(o){
  if(detail.childElementCount)row.append(detail);
  const actions=make('div','cc480-purchase-footer');
  const access=o.order_code&&delivered&&!stopped&&!(end<=now)?consultation(o.order_code,service):null;
- const support=addPanelIcon(button('Soporte',()=>window.cc398Support?.open(o.id),'cc166-secondary'),'chat');
+ const support=addPanelIcon(button(supportCase?'Ver ticket':'Soporte',()=>window.cc398Support?.open(supportCase?{ticket:supportCase.ticket_id}:o.id),'cc166-secondary'),'chat');
  const notify=button('Notificar vendedor',()=>notifySeller({...o,order_id:o.id}),'cc166-secondary');
- const primary=pending?notify:access||support;
+ const primary=supportCase?support:pending?notify:access||support;
  primary.classList.add('cc480-main');
  const more=make('details','cc446-disclosure cc446-order-more');
  const options=make('div','cc446-actions');
@@ -1834,17 +1838,22 @@ function orders(page){
  if(!entries.length){page.append(make('p','cc166-empty','Todavía no tienes compras registradas en el marketplace.'));return;}
  const filter=make('label','cc309-sales-filter','Mostrar compras');
  const select=document.createElement('select');select.setAttribute('aria-label','Filtrar mis compras por estado');
- for(const [value,label] of [['all','Todas'],['PAID_AWAITING_DELIVERY','Pendientes de entrega'],['FULFILLED','Entregadas'],['REFUNDED','Reembolsadas']]){
+ for(const [value,label] of [['all','Todas'],['PAID_AWAITING_DELIVERY','Pendientes de entrega'],['FULFILLED','Entregadas'],['PAUSED','En pausa'],['REFUNDED','Reembolsadas']]){
   const option=make('option','',label);option.value=value;select.append(option);
  }
  select.value=purchaseFilter;select.addEventListener('change',()=>{purchaseFilter=select.value;render(true);});
  filter.append(select);page.append(filter);
- const visibleEntries=entries.filter(o=>purchaseFilter==='all'||o.status===purchaseFilter);
+ page.append(orderResults(entries));
+}
+function orderResults(entries){
+ const page=make('div','cc-ticket-orders');
+ const visibleEntries=entries.filter(o=>purchaseFilter==='all'||(o.support?.outcome||o.status)===purchaseFilter);
  const count=make('p','cc166-note',visibleEntries.length+' de '+entries.length+' compras');count.setAttribute('role','status');page.append(count);
  if(!visibleEntries.length)page.append(make('p','cc166-empty','No hay compras con este estado.'));
  const grid=make('div','cc480-purchases');
  for(const o of visibleEntries)grid.append(purchaseCard(o));
  page.append(grid);
+ return page;
 }
 function syncSellerButtons(){
  const publishButton=el('cc166-publish-form')?.querySelector('button[type="submit"]');
@@ -4269,19 +4278,46 @@ async function readOrders(){
  const rows=await api('rpc/cc_portal_my_stream_orders','POST',{p_limit:100});
  if(!Array.isArray(rows))throw Error('Pedidos no disponibles');
  if(!rows.length)return [];
- const [codes,details]=await Promise.all([
+ const [codes,details,holds]=await Promise.all([
   api('rpc/cc_stream_my_order_codes','POST',{}).catch(()=>[]),
-  rows.some(o=>o.buyer_id===user)?api('rpc/cc480_my_delivery_cards','POST',{}).catch(()=>[]):[]
+  rows.some(o=>o.buyer_id===user)?api('rpc/cc480_my_delivery_cards','POST',{}).catch(()=>[]):[],
+  rows.some(o=>o.buyer_id===user)?api('rpc/cc_support_service','POST',{p_action:'orders',p_data:{}}).catch(()=>[]):[]
  ]);
+ const cases=new Map((Array.isArray(holds)?holds:[]).map(h=>[h.order_id,h]));
  const numbers=new Map((Array.isArray(codes)?codes:[]).map(o=>[o.id,o.order_code]));
  const cards=new Map((Array.isArray(details)?details:[]).map(o=>[o.id,o]));
  return rows.map(o=>{
   const result={...o,order_code:numbers.get(o.id)||o.order_code};
   const card=o.buyer_id===user&&cards.get(o.id);
+  if(o.buyer_id===user&&cases.has(o.id))result.support=cases.get(o.id);
   if(card)for(const key of ['service','valid_from','valid_until','access_type','supplier','lifecycle'])result[key]=card[key];
   return result;
  });
 }
+let caseRefresh=0;
+document.addEventListener('cc-service-changed',async e=>{
+ const id=user,seq=++caseRefresh;
+ if(!id||id!==e.detail?.owner||session()?.userId!==id||data.admin)return;
+ if(e.detail.outcome==='REFUNDED')void refreshOwnWalletBalance();
+ if(!data.orders?.length)return;
+ try{
+  const latest=await readOrders();
+  if(seq!==caseRefresh||id!==user||session()?.userId!==id)return;
+  const previous=new Map(data.orders.map(o=>[o.id,o.support?.ticket_id]));
+  data.orders=latest;
+  if(view!=='orders')return;
+  const grid=el('cc166-content')?.querySelector('.cc-ticket-orders');
+  if(!grid)return;
+  if(purchaseFilter!=='all'){
+   grid.replaceWith(orderResults(latest.filter(o=>o.buyer_id===id)));
+   return;
+  }
+  for(const card of grid.querySelectorAll('[data-purchase-id]')){
+   const order=latest.find(o=>o.id===card.dataset.purchaseId&&o.buyer_id===id);
+   if(order&&(previous.get(order.id)||order.support))card.replaceWith(purchaseCard(order));
+  }
+ }catch{/* Keep the current view and draft intact if the network is unavailable. */}
+});
 async function readMoves(){const [old,bonus,reversals]=await Promise.all([api('rpc/cc_my_real_wallet_movements','POST',{p_service:null,p_limit:120}).catch(()=>[]),api('rpc/cc_finance_my_movements','POST',{}).catch(()=>[]),api('rpc/cc_recharge_my_movements','POST',{}).catch(()=>[])]);return [...(Array.isArray(old)?old:[]),...(Array.isArray(bonus)?bonus:[]),...(Array.isArray(reversals)?reversals:[])].sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at)).slice(0,200);}
 async function readOwnPriceDetails(){try{const r=await api('rpc/cc_portal_my_stream_prices','POST',{});return Array.isArray(r)?r:[];}catch(_){return[];}}
 async function readBusinessAccess(){

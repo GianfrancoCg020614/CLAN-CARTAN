@@ -88,3 +88,34 @@ html[data-cc-theme] #cc398-support-dialog {
  #cc398-support-dialog .cc398-support-note {padding:10px 14px}
  #cc398-support-dialog [data-support-form=send] button[type=submit] {padding:7px 9px}
 }
+
+/* The time and decision stay visible above the conversation. */
+#cc398-support-dialog :is(.cc-service-case,.cc-hold-consent) {
+ flex:none;min-width:0;border-radius:15px;padding:12px;
+ background:color-mix(in srgb,var(--ea-green) 8%,var(--support-bg));
+ border:1px solid color-mix(in srgb,var(--ea-green) 40%,var(--support-line));
+ font-size:13px;line-height:1.45;overflow-wrap:anywhere
+}
+#cc398-support-dialog :is(.cc-service-case[data-state=PAUSED],.cc-hold-consent) {
+ background:color-mix(in srgb,#ffca44 9%,var(--support-bg));
+ border-color:color-mix(in srgb,#ffca44 55%,var(--support-line))
+}
+#cc398-support-dialog .cc-hold-consent {display:grid;grid-template-columns:22px 1fr;gap:12px;cursor:pointer;font-weight:400}
+#cc398-support-dialog .cc-hold-consent input {width:22px;height:22px;margin:0;min-height:0;accent-color:var(--ea-green)}
+#cc398-support-dialog .cc-hold-consent strong {display:block;margin-bottom:3px;font-size:15px}
+#cc398-support-dialog .cc-service-case summary {display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--ea-green);font-weight:650;cursor:pointer;list-style:none}
+#cc398-support-dialog .cc-service-case summary::-webkit-details-marker {display:none}
+#cc398-support-dialog .cc-service-case summary span {flex:none;font-size:12px}
+#cc398-support-dialog .cc-service-case summary strong {color:var(--support-ink);font-size:14px}
+#cc398-support-dialog .cc-service-case[data-state=PAUSED] summary strong {color:var(--ea-gold)}
+#cc398-support-dialog .cc-hold-math {margin-top:8px}
+#cc398-support-dialog .cc-hold-math div {display:flex;gap:8px;justify-content:space-between;padding:2px 0}
+#cc398-support-dialog .cc-hold-math b {text-align:right;font-variant-numeric:tabular-nums}
+#cc398-support-dialog .cc-hold-math section {margin:6px 0;padding:8px 10px;background:var(--support-bg);border-radius:10px}
+#cc398-support-dialog .cc-hold-actions {margin-top:10px;display:flex;gap:7px;flex-wrap:wrap}
+#cc398-support-dialog .cc-hold-actions button {flex:1 1 114px;padding:8px;font-size:13px;line-height:1.35}
+#cc398-support-dialog .cc-hold-actions :is([data-support=resume],[data-choice=resume]) {background:var(--ea-primary);color:#082d25;border:none}
+#cc398-support-dialog .cc-hold-actions [data-choice=refund] {flex-grow:2;background:var(--ea-yellow);color:#30250b;border:none}
+#cc398-support-dialog .cc-service-case p {margin:9px 0}
+#cc398-support-dialog .cc-thread:has(.cc-service-case:not([hidden]))>*:not(.cc398-support-messages) {flex-shrink:0}
+#cc398-support-dialog .cc-thread:has(.cc-service-case:not([hidden])) .cc398-support-messages {min-height:185px}

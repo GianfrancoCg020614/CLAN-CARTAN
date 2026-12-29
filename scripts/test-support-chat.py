@@ -11,25 +11,37 @@ user, staff, other = ('00000000-0000-0000-0000-00000000000'+str(i) for i in rang
 db = subprocess.Popen(['node','scripts/test-support-chat-db.mjs'],stdin=subprocess.PIPE,
                       stdout=subprocess.PIPE,cwd=ROOT,text=True)
 assert db.stdout.readline().strip()=='ready'
-def rpc(uid, action, data):
-    print(json.dumps([uid,action,data]),file=db.stdin,flush=True)
+def rpc(uid, action, data, service=False):
+    print(json.dumps([uid,action,data,service]),file=db.stdin,flush=True)
     return json.loads(db.stdout.readline())
 
 errors=[]
 def session(browser, uid, width):
-    page = browser.new_page(viewport={'width':width,'height':844},service_workers='block')
+    page = browser.new_page(viewport={'width':width,'height':844},service_workers='block',timezone_id='America/Lima',locale='es-PE')
     page.on('pageerror',lambda error: errors.append(str(error)))
     page.set_default_timeout(7000)
     def route(r):
         u=urlparse(r.request.url)
         if u.hostname!='fixtures.test':
             return r.abort()
-        if u.path=='/rest/v1/rpc/cc_support398':
+        if u.path in ('/rest/v1/rpc/cc_support398','/rest/v1/rpc/cc_support_service'):
             req=r.request.post_data_json
-            row=rpc(uid,req['p_action'],req['p_data'])
+            row=rpc(uid,req['p_action'],req['p_data'],u.path.endswith('/cc_support_service'))
             if 'error' in row:
                 return r.fulfill(status=400,json={'message':row['error']})
             return r.fulfill(json=row['result'])
+        if u.path.startswith('/rest/v1/'):
+            services=['STREAM_BULLS','MI_COCHERA','COBRA_YA','MI_ALQUILER']
+            fixtures={
+                'cc_businesses':[{'id':'stream','code':'STREAM_BULLS'}],
+                'cc_memberships':[{'id':'member','business_id':'stream','role':'RESELLER','status':'ACTIVE'}],
+                'cc_subscriptions':[{'membership_id':'member','status':'ACTIVE','start_at':'2026-01-01','end_at':'2099-12-31'}],
+                'cc_portal_my_business_access_v316':{'business_access':[{'service':s,'status':'ACTIVE','active_until':'2099-12-31','funding':'VERIFIED_REAL'} for s in services]},
+                'cc_portal_my_stream_orders':[{'id':'40000000-0000-0000-0000-000000000001','order_code':'ORD-TEST','buyer_id':user,'title':'Plan mensual','status':'FULFILLED','price_pen':30}],
+                'cc_finance_wallet':{'available_pen':'2.00'},
+                'sb_oper_has_access_v195':True
+            }
+            return r.fulfill(json=fixtures.get(u.path.split('/')[-1],[]))
         if u.path.startswith(('/rest/v1/','/auth/')):
             return r.fulfill(json=[])
         target=(ROOT/('index.html' if u.path=='/' else u.path[1:])).resolve()
@@ -39,7 +51,7 @@ def session(browser, uid, width):
     page.route('**/*',route)
     page.goto('https://fixtures.test/',wait_until='domcontentloaded')
     page.evaluate("""([uid,isAdmin])=>{
-      window.CC_V53_SESSION={userId:uid,jwt:'local-fixture',key:'local',root:location.origin,isAdmin};
+      window.CC_V53_SESSION={userId:uid,jwt:'local-fixture',key:'local',root:location.origin,isAdmin,isReseller:!isAdmin};
       if(isAdmin)document.documentElement.dataset.ccControlVerified='';
       CCTheme.set(innerWidth===320?'light':'dark');
       document.dispatchEvent(new Event('cc192-session-refreshed'));
@@ -136,15 +148,81 @@ try:
         chat.locator('[data-support=close]').click()
         client.evaluate('''() => {
             const root=document.createElement('section')
+            root.id='referral-test'
             root.style.cssText='position:fixed;top:0;left:0;z-index:2147483647;background:black'
             document.body.append(root)
+            const prior=window.cc80
             window.cc80={api:async()=>({rows:[{referred:'CLAN-TEST',real_payments:1,credited_pen:0}]})}
             cc394RenderReferrals(root)
+            window.cc80=prior
         }''')
         client.get_by_role('button',name='Consultar bono',exact=True).click()
         expect(chat.locator('[name=reason]')).to_have_value('Bono por referido')
         expect(chat.locator('[name=subject]')).to_have_value('CLAN-TEST')
         assert len(rpc(staff,'list',{})['result'])==3
+        chat.locator('[data-support=close]').click()
+        client.evaluate("document.querySelector('#referral-test').remove();cc166OpenPanel()")
+        expect(client.locator('#cc166-role')).to_contain_text('Cuenta verificada')
+        client.evaluate("cc166ReturnToBusinesses()")
+        client.locator('.cc167-tab').first.click()
+        client.locator('[data-sb389-menu]').click()
+        client.get_by_role('button',name='Mis compras',exact=True).click()
+        card=client.locator('.cc480-purchase')
+        inbox.locator('[name=support-query]').fill('')
+        admin.set_viewport_size({'width':390,'height':844})
+        admin.evaluate("CCTheme.set('dark')")
+        for choice in ['resume','refund']:
+            card.locator('.cc446-order-more > summary').click()
+            card.get_by_role('button',name='Soporte',exact=True).click()
+            expect(chat.locator('[name=order_id]')).to_have_value('40000000-0000-0000-0000-000000000001')
+            chat.locator('[name=reason]').select_option('Reportar una falla')
+            expect(chat.locator('[name=order_id]')).to_be_enabled()
+            expect(chat.locator('[name=order_id]')).to_have_value('40000000-0000-0000-0000-000000000001')
+            chat.locator('[name=body]').fill('No puedo acceder al servicio desde esta mañana.')
+            chat.locator('button[type=submit]').click()
+            expect(chat.locator('[name=pause]')).not_to_be_checked()
+            chat.locator('[name=pause]').check()
+            capture(client,'pause-report')
+            chat.locator('button[type=submit]').click()
+            expect(chat.locator('.cc-service-case')).to_contain_text('En pausa')
+            expect(chat.locator('.cc-hold-actions')).to_have_count(0)
+            expect(card.locator('.cc480-badge')).to_have_text('En pausa')
+            expect(card.locator('.cc480-consult')).to_have_count(0)
+            chat.locator('[data-support=close]').click()
+            if choice=='resume':
+                client.get_by_label('Filtrar mis compras por estado').select_option('PAUSED')
+                expect(card).to_contain_text('Tiempo en pausa')
+                card.screenshot(path=OUT/'order-paused.jpg',animations='disabled',quality=94)
+            card.get_by_role('button',name='Ver ticket').click()
+            expect(chat.locator('.cc-service-case')).to_contain_text('En pausa')
+            chat.locator('[name=body]').fill('Estoy esperando la respuesta')
+            inbox.locator('[data-support=refresh]').click()
+            inbox.locator('[data-support=ticket]').filter(has_text='Falla · Pedido').first.click()
+            expect(inbox.locator('.cc-service-case')).to_contain_text('Reembolsar S/ 20.00')
+            expect(inbox.locator('[data-support=status]')).to_have_count(0)
+            capture(admin,'case-paused')
+            inbox.locator('.cc-service-case summary').click()
+            expect(inbox.locator('.cc-hold-math')).to_contain_text('S/ 30.00')
+            capture(admin,'case-math')
+            inbox.locator('[data-support='+choice+']').click()
+            inbox.locator('[data-support=cancel-choice]').click()
+            inbox.locator('[data-support='+choice+']').click()
+            capture(admin,'case-'+choice)
+            inbox.locator('[data-support=confirm-choice]').click()
+            expect(inbox.locator('.cc398-ticket-state')).to_contain_text('Resuelto')
+            refresh(client)
+            expect(chat.locator('.cc-service-case')).to_contain_text('Reanudado' if choice=='resume' else 'Abonado a billetera · S/ 20.00')
+            expect(chat.locator('[name=body]')).to_have_value('Estoy esperando la respuesta')
+            capture(client,'done-'+choice)
+            chat.locator('[data-support=close]').click()
+            if choice=='resume':
+                expect(card).to_have_count(0)
+                client.get_by_label('Filtrar mis compras por estado').select_option('all')
+            expect(card.locator('.cc480-badge')).to_have_text('Entregado' if choice=='resume' else 'Reembolsado')
+            inbox.locator('[data-support=list]').click()
+            print('PASS verified admin, confirmation, client history',choice,flush=True)
+        client.get_by_label('Filtrar mis compras por estado').select_option('REFUNDED')
+        expect(card).to_contain_text('Abono del ticket')
         assert not errors, errors
         print('PASS reopened, purchase attached, free-text issue and isolated tickets',flush=True)
         b.close()

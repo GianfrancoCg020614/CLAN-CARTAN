@@ -1,10 +1,12 @@
-/* Human support on the existing CLAN CARTAN account. No financial writes. */
+/* Human support on the existing CLAN CARTAN account. Only verified Control admins may approve a service refund. */
 (() => {
 'use strict';
 const session=()=>window.CC_V53_SESSION;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let dialog,launcher,owner='',admin=false,ticket=null,state='OPEN',query='',rows=[],busy=false,epoch=0,request=null,draft='',messages=[],focus,searchTimer,listSeq=0,threadSeq=0,uploadRequest=null,uploadPath='',purchases=[],purchaseSeq=0,hasOlderMessages=false,preferredOrder='';
-let reading=false,listing=false;
+let reading=false,listing=false,hold=null;
+const outage='Reportar una falla',purchaseReason=value=>value===outage||value==='Ayuda con mi compra';
+const serviceApi=(action,data)=>api(action,data,owner,true);
 let business='CLAN_CARTAN',customer='',polling=false,lastSeen='',alertOwner='';
 const businessLabels={CLAN_CARTAN:'CLAN CARTAN',COBRA_YA:'Cobra Ya',MI_COCHERA:'Mi Cochera',MI_ALQUILER:'Mi Alquiler',STREAM_BULLS:'Stream Bull’s'};
 const topics=['Problema técnico','Acceso a mi cuenta','Pago o recarga','Bono por referido','Renovación o vencimiento'];
@@ -17,12 +19,12 @@ function btn(text,action,extra=''){
  const label=icon?text.replace(/^[×+←]\s*/,''):text;
  return `<button type="button" data-support="${action}" ${icon?'class="cc-ui-icon-label"':''} ${extra}>${icon||''}${label}</button>`;
 }
-async function api(action,data={},expectedOwner=owner){
+async function api(action,data={},expectedOwner=owner,service=false){
  const s=session(),generation=epoch;
  if(!s?.jwt||s.userId!==expectedOwner)throw Error('Inicia sesión nuevamente para consultar soporte.');
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);
  try{
-  const r=await fetch(s.root+'/rest/v1/rpc/cc_support398',{method:'POST',headers:{apikey:s.key,Authorization:'Bearer '+s.jwt,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_data:data}),signal:ctl.signal});
+  const r=await fetch(s.root+'/rest/v1/rpc/'+(service?'cc_support_service':'cc_support398'),{method:'POST',headers:{apikey:s.key,Authorization:'Bearer '+s.jwt,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_data:data}),signal:ctl.signal});
   const b=await r.json();if(epoch!==generation||session()?.userId!==expectedOwner||session()?.jwt!==s.jwt)throw Error('La sesión cambió.');
   if(!r.ok)throw Error(b.message||'No se pudo conectar con soporte.');return b;
  }catch(e){if(e.name==='AbortError')throw Error('La conexión tardó demasiado. Puedes reintentar con el mismo mensaje.');throw e;}finally{clearTimeout(timer);}
@@ -36,7 +38,7 @@ async function storage(path,body,file=false){
  }finally{clearTimeout(timer);}
 }
 function status(text,error=false){const n=$('[role=status]');if(n){n.textContent=text;n.classList.toggle('error',error);}}
-function close(){epoch++;listSeq++;threadSeq++;purchaseSeq++;clearTimeout(searchTimer);busy=false;dialog?.close();dialog?.remove();dialog=null;ticket=null;request=null;draft='';focus?.focus?.();}
+function close(){epoch++;listSeq++;threadSeq++;purchaseSeq++;clearTimeout(searchTimer);busy=false;dialog?.close();dialog?.remove();dialog=null;ticket=null;hold=null;request=null;draft='';focus?.focus?.();}
 function chrome(){
  dialog.innerHTML=`<header><div><strong>CLAN CARTAN</strong><h2 id="support398-title" class="cc-ui-icon-label">${window.CCIcons?.svg('chat')||''}Soporte humano</h2></div>${btn('×','close','aria-label="Cerrar soporte y volver a la misma vista"')}</header><p class="cc398-support-note">${admin?'Elige un ticket para hablar con quien lo creó.':'Crea un ticket y conversa aquí con un administrador.'}</p><div class="cc398-support-content"></div><p role="status" aria-live="polite"></p>`;
 }
@@ -75,7 +77,7 @@ async function loadList(more=false,quiet=false,composeIfEmpty=false){
 function newView(orderId=''){
  clearTimeout(searchTimer);preferredOrder=orderId;
  listSeq++;ticket=null;request=crypto.randomUUID();chrome();
- $('.cc398-support-content').innerHTML=`${btn('← Volver a mis tickets','list')}<h3>¿Cuál es el problema?</h3><form data-support-form="create"><label>Motivo<select name="reason"><option>Ayuda con mi compra</option>${topics.map(t=>`<option>${esc(t)}</option>`).join('')}<option>Información de producto</option><option>Propuesta de proveedor</option><option>Otro motivo</option></select></label><label data-support-business>Negocio<select name="business"><option value="CLAN_CARTAN">CLAN CARTAN</option><option value="COBRA_YA">COBRA YA</option><option value="MI_COCHERA">MI COCHERA</option><option value="MI_ALQUILER">MI ALQUILER</option><option value="STREAM_BULLS">STREAM BULL’S</option></select></label><div class="cc399-purchase-fields" hidden><label>Pedido<select name="order_id" aria-label="Seleccionar mi compra"></select></label><div class="cc399-purchase-pagination"></div><label>Producto<select name="order_product" aria-label="Producto del pedido" disabled></select></label></div><label data-support-subject>Asunto (opcional)<input name="subject" minlength="3" maxlength="160"></label><label>Cuéntanos qué pasó<textarea name="body" required maxlength="4000" rows="4" placeholder="Describe qué ocurrió. No incluyas contraseñas ni códigos de acceso."></textarea></label><button type="submit">Crear ticket y abrir chat</button></form>`;
+ $('.cc398-support-content').innerHTML=`${btn('← Volver a mis tickets','list')}<h3>¿Cuál es el problema?</h3><form data-support-form="create"><label>Motivo<select name="reason"><option>Reportar una falla</option><option>Ayuda con mi compra</option>${topics.map(t=>`<option>${esc(t)}</option>`).join('')}<option>Información de producto</option><option>Propuesta de proveedor</option><option>Otro motivo</option></select></label><label data-support-business>Negocio<select name="business"><option value="CLAN_CARTAN">CLAN CARTAN</option><option value="COBRA_YA">COBRA YA</option><option value="MI_COCHERA">MI COCHERA</option><option value="MI_ALQUILER">MI ALQUILER</option><option value="STREAM_BULLS">STREAM BULL’S</option></select></label><div class="cc399-purchase-fields" hidden><label>Pedido<select name="order_id" aria-label="Seleccionar mi compra"></select></label><div class="cc399-purchase-pagination"></div><label>Producto<select name="order_product" aria-label="Producto del pedido" disabled></select></label></div><label class="cc-hold-consent" hidden><input type="checkbox" name="pause"><span><strong>Pausar solo este servicio</strong>Al enviar el reporte, se detiene su vigencia. Cuando se solucione, recuperarás el tiempo restante. Un reembolso requiere aprobación del administrador.</span></label><label data-support-subject>Asunto (opcional)<input name="subject" minlength="3" maxlength="160"></label><label>Cuéntanos qué pasó<textarea name="body" required maxlength="4000" rows="4" placeholder="Describe qué ocurrió. No incluyas contraseñas ni códigos de acceso."></textarea></label><button type="submit">Crear ticket y abrir chat</button></form>`;
  $('[name=business]').value=business;
  $('[name=reason]').value='Problema técnico';
  if(preferredOrder){
@@ -86,13 +88,19 @@ function newView(orderId=''){
 function renderPurchases(){
  const select=$('[name=order_id]');if(!select)return;const prior=select.value||preferredOrder;
  select.replaceChildren(new Option(purchases.length?'Selecciona tu pedido':'No tienes compras registradas',''));
- for(const p of purchases)select.add(new Option((p.order_code||p.id)+' · '+p.title,p.id));
+ for(const p of purchases)select.add(new Option((p.order_code||p.id)+' · '+p.title+(p.paused?' · En pausa':''),p.id));
  if(purchases.some(p=>p.id===prior)){select.value=prior;preferredOrder='';}
  updateProduct();
 }
 function updateProduct(){
  const select=$('[name=order_product]');if(!select)return;
  const chosen=purchases.find(p=>p.id===$('[name=order_id]')?.value);
+ if($('[name=reason]').value===outage){
+  const box=$('[name=pause]'),existing=!!chosen?.paused;
+  box.required=!existing;box.disabled=existing;$('.cc-hold-consent').hidden=existing;
+  $('[data-support-form=create] [type=submit]').textContent=existing?'Continuar en el ticket abierto':'Pausar servicio y abrir ticket';
+  status(chosen?(existing?'Este servicio está en pausa. Tu mensaje quedará como borrador en el ticket existente.':''):'Elige un servicio vigente.');
+ }
  select.replaceChildren(new Option(chosen?.title||'Selecciona primero un pedido',chosen?.id||''));
 }
 async function loadPurchases(more=false){
@@ -100,12 +108,14 @@ async function loadPurchases(more=false){
  status('Consultando tus compras…');const select=$('[name=order_id]');select.disabled=true;
  try{
   const prior=more?purchases.at(-1):null;
-  const found=await api('purchases',prior?{before:prior.created_at,before_id:prior.id}:{});
-  if(seq!==purchaseSeq||!form.isConnected||form.elements.reason.value!=='Ayuda con mi compra')return;
+  const forOutage=form.elements.reason.value===outage;
+  const found=await (forOutage?serviceApi:api)('purchases',prior?{before:prior.created_at,before_id:prior.id}:{});
+  if(seq!==purchaseSeq||!form.isConnected||!purchaseReason(form.elements.reason.value))return;
   purchases=more?[...purchases,...found]:found;renderPurchases();
   if(preferredOrder&&found.length===20&&purchases.length<100)return void loadPurchases(true);
   $('.cc399-purchase-pagination').innerHTML=found.length===20?btn('Cargar pedidos anteriores','older-purchases'):'';
-  status(purchases.length?'Selecciona el pedido sobre el que necesitas ayuda.':'No tienes compras registradas. Puedes elegir «Otro motivo» para consultar.');
+  if(!purchases.length)status(forOutage?'No hay servicios vigentes. Puedes elegir «Ayuda con mi compra».':'No tienes compras registradas. Puedes elegir «Otro motivo» para consultar.');
+  else if(!forOutage)status(select.value?'':'Selecciona el pedido sobre el que necesitas ayuda.');
  }catch(e){if(seq===purchaseSeq&&form.isConnected){status(e.message,true);$('.cc399-purchase-pagination').innerHTML=btn('Reintentar carga de compras','retry-purchases');}}
  finally{if(seq===purchaseSeq&&select.isConnected)select.disabled=false;}
 }
@@ -116,17 +126,54 @@ function updateFile(input){
 }
 function reasonChanged(){
  const form=$('[data-support-form=create]');if(!form)return;
- const needsPurchase=form.elements.reason.value==='Ayuda con mi compra';purchaseSeq++;
+ const reason=form.elements.reason.value,needsPurchase=purchaseReason(reason),pause=reason===outage;purchaseSeq++;
+ const checkbox=form.elements.pause;
+ form.elements.order_product.closest('label').hidden=pause;
+ checkbox.checked=false;checkbox.disabled=!pause;checkbox.required=pause;$('.cc-hold-consent').hidden=!pause;
+ form.querySelector('[type=submit]').textContent=pause?'Pausar servicio y abrir ticket':'Crear ticket y abrir chat';
+ if(needsPurchase)preferredOrder=form.elements.order_id.value||preferredOrder;
  $('.cc399-purchase-fields').hidden=!needsPurchase;$('[data-support-business]').hidden=needsPurchase;$('[data-support-subject]').hidden=needsPurchase;
  form.elements.order_id.required=needsPurchase;form.elements.order_id.disabled=!needsPurchase;form.elements.subject.disabled=needsPurchase;
  if(needsPurchase){purchases=[];renderPurchases();void loadPurchases();}else status('');
 }
+const soles=n=>'S/ '+Number(n).toFixed(2);
+const lima=v=>new Date(v).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'short',timeStyle:'short'});
+function duration(seconds){
+ const n=Math.round(seconds),d=Math.floor(n/86400),h=Math.floor(n%86400/3600),m=Math.floor(n%3600/60);
+ return [d&&d+' d',h&&h+' h',m&&m+' min',n%60&&n%60+' s'].filter(Boolean).join(' ')||(seconds>0?'< 1 s':'0 s');
+}
+function renderCase(choice=''){
+ const panel=$('.cc-service-case'),h=hold,refund=choice==='refund',paid=h.outcome==='REFUNDED',paused=h.outcome==='PAUSED';
+ const amount=soles(h.refund_pen),time=esc(duration(h.remaining_seconds));
+ const compact=time.replace(/ \d+ s$/,'');
+ const headline=paused?'En pausa · '+compact:paid?'Abonado a billetera · '+amount:'Reanudado · vence '+lima(h.new_end);
+ const line=(label,value)=>'<div><span>'+label+'</span><b>'+value+'</b></div>';
+ panel.hidden=false;
+ panel.dataset.state=h.outcome;
+ panel.innerHTML='<details><summary><strong>'+headline+'</strong><span>Ver detalle</span></summary><div class="cc-hold-math">'+
+  line('Pausa · Perú',lima(h.paused_at))+line('Vencía el',lima(h.previous_end))+
+  h.parts.map(p=>'<section>'+line(esc(p.order_code),soles(p.paid_pen))+line('Tiempo usado',esc(duration(p.used_seconds)))+
+   line('Sin usar',esc(duration(p.remaining_seconds)))+(p.prior_refunds_pen?line('Devuelto antes',soles(p.prior_refunds_pen)):'')+
+   (paid||paused?line('Porción sin usar',soles(p.refund_pen)):'')+'</section>').join('')+
+  (paused?line('Si se aprueba',amount):line('Resolución · Perú',lima(h.decided_at)))+
+  '</div></details>';
+ if(!h.can_decide)return;
+ let actions=btn('Solucionar y reanudar','resume')+(h.refund_pen>0?btn('Reembolsar '+amount,'refund'):'');
+ if(choice){
+  const note=refund?'Se dará por terminado el servicio de '+esc(customer)+' y se abonarán '+amount+' a su billetera. Esta acción es definitiva.':
+   'El servicio de '+esc(customer)+' continuará con '+time+' de vigencia. El ticket quedará resuelto.';
+  panel.insertAdjacentHTML('beforeend','<p>'+note+'</p>');
+  actions=btn('Volver','cancel-choice')+btn(refund?'Confirmar abono de '+amount:'Confirmar solución','confirm-choice','data-choice="'+choice+'"');
+ }
+ panel.insertAdjacentHTML('beforeend','<div class="cc-hold-actions">'+actions+'</div>');
+}
+
 async function thread(id){
  clearTimeout(searchTimer);
  const person=rows.find(row=>row.id===id);
  customer=admin?(person?.customer_name||person?.customer_email||'Cliente'):'Soporte CLAN CARTAN';
- listSeq++;ticket={id};messages=[];hasOlderMessages=false;request=null;draft='';chrome();
- $('.cc398-support-content').innerHTML=`${btn('← Todos los tickets','list')}<p class="cc-ticket-contact"></p><h3 class="cc398-thread-title">Conversación</h3><div class="cc398-ticket-state"></div><div class="cc398-support-messages" role="log" aria-label="Mensajes de la consulta" aria-live="polite"></div><form data-support-form="send"><label>Tu mensaje<textarea name="body" required maxlength="4000" rows="2" placeholder="Escribe tu mensaje…"></textarea></label><label class="cc398-attachment"><span class="cc-file-name">Adjuntar captura</span><small>PNG, JPG o WebP · Hasta 5 MB</small><input type="file" name="capture" accept="image/png,image/jpeg,image/webp" aria-label="Adjuntar captura"></label><button type="submit">Enviar mensaje</button><button type="button" data-support="discard" hidden>Quitar captura</button></form>`;
+ listSeq++;hold=null;ticket={id};messages=[];hasOlderMessages=false;request=null;draft='';chrome();
+ $('.cc398-support-content').innerHTML=`${btn('← Todos los tickets','list')}<p class="cc-ticket-contact"></p><h3 class="cc398-thread-title">Conversación</h3><div class="cc398-ticket-state"></div><section class="cc-service-case" hidden></section><div class="cc398-support-messages" role="log" aria-label="Mensajes de la consulta" aria-live="polite"></div><form data-support-form="send"><label>Tu mensaje<textarea name="body" required maxlength="4000" rows="2" placeholder="Escribe tu mensaje…"></textarea></label><label class="cc398-attachment"><span class="cc-file-name">Adjuntar captura</span><small>PNG, JPG o WebP · Hasta 5 MB</small><input type="file" name="capture" accept="image/png,image/jpeg,image/webp" aria-label="Adjuntar captura"></label><button type="submit">Enviar mensaje</button><button type="button" data-support="discard" hidden>Quitar captura</button></form>`;
  $('.cc398-support-content').classList.add('cc-thread');
  $('.cc398-support-note').hidden=true;
  await loadThread();
@@ -136,13 +183,26 @@ async function loadThread(older=false,quiet=false){
  try{
   const b=await api('thread',{ticket_id:id,...(older&&messages.length?{before_id:messages[0].id}:{})});
   if(seq!==threadSeq||ticket?.id!==id||!$('.cc398-support-messages'))return;
-  const redraw=ticket.status!==b.ticket.status||ticket.subject!==b.ticket.subject;
+  const isOutage=b.ticket.order_id&&b.ticket.subject.startsWith('Falla · ');
+  const changedCase=isOutage&&(!hold||!quiet||ticket.status!==b.ticket.status||b.messages.at(-1)?.id!==messages.at(-1)?.id);
+  const next=changedCase?await serviceApi('details',{ticket_id:id}):hold;
+  if(seq!==threadSeq||ticket?.id!==id||!$('.cc398-support-messages'))return;
+  const redraw=ticket.status!==b.ticket.status||ticket.subject!==b.ticket.subject||next?.outcome!==hold?.outcome||next?.can_decide!==hold?.can_decide;
   ticket=b.ticket;
   if(redraw){
    $('.cc398-thread-title').textContent=ticket.subject;
+   if(isOutage&&!next?.outcome&&admin){
+    const panel=$('.cc-service-case');
+    panel.hidden=false;panel.textContent='Verifica tu acceso de ADMIN en Control para revisar la vigencia y resolver esta falla.';
+   }
+   if(next?.outcome){
+    hold=next;
+    renderCase();
+    document.dispatchEvent(new CustomEvent('cc-service-changed',{detail:{owner,outcome:hold.outcome}}));
+   }
    $('.cc-ticket-contact').textContent=[customer,businessLabels[ticket.business]].filter(Boolean).join(' · ');
    $('.cc398-ticket-state').dataset.state=ticket.status;
-   $('.cc398-ticket-state').innerHTML=`<span>${ticket.status==='RESOLVED'?'✓ Resuelto':'Pendiente'} · Ticket #${esc(shortId(id))}${ticket.order_code?' · '+esc(ticket.order_code):''}</span>${admin?btn(ticket.status==='RESOLVED'?'Reabrir':'Resolver ticket','status'):''}`;
+   $('.cc398-ticket-state').innerHTML=`<span>${ticket.status==='RESOLVED'?'✓ Resuelto':'Pendiente'} · Ticket #${esc(shortId(id))}${!isOutage&&ticket.order_code?' · '+esc(ticket.order_code):''}</span>${admin&&(!isOutage||hold&&hold.outcome!=='PAUSED')?btn(ticket.status==='RESOLVED'?'Reabrir':'Resolver ticket','status'):''}`;
   }
   if(older||messages.length===0)hasOlderMessages=b.messages.length===50;
   const changed=older||messages.at(-1)?.id!==b.messages.at(-1)?.id;
@@ -164,8 +224,8 @@ async function submit(form){
  if(kind==='send'&&!ticket?.status){status('Espera a que se abra el ticket.',true);return;}
  if(!data.body.trim()){status('Escribe un mensaje antes de enviar.',true);return;}
  if(kind==='create'){
-  delete data.order_product;
-  if(data.reason==='Ayuda con mi compra'){
+  delete data.order_product;delete data.pause;
+  if(purchaseReason(data.reason)){
    if(!data.order_id){status('Selecciona un pedido de tu cuenta.',true);return;}
    data.business='STREAM_BULLS';
   }else{
@@ -182,8 +242,13 @@ async function submit(form){
  busy=true;const send=form.querySelector('[type=submit]');send.disabled=true;status('Enviando…');
  try{
   if(kind==='create'){
-   const t=await api('create',{...data,request_id:request});if(!current())return;
+   const t=data.reason===outage?await serviceApi('report',{ticket_id:request,order_id:data.order_id,body:data.body}):
+    await api('create',{...data,request_id:request});if(!current())return;
    state='OPEN';query='';await thread(t.id);
+   if(t.existing&&current()&&ticket?.id===t.id){
+    $('[data-support-form=send] [name=body]').value=data.body;
+    status('El servicio ya estaba en pausa. Puedes enviar tu mensaje en este ticket.');
+   }
   }else{
    const id=ticket.id;
    if(file&&uploadRequest!==request){const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[file.type];uploadPath=id+'/'+request+'.'+ext;await storage('object/cc-support398/'+uploadPath,file,true);uploadRequest=request;}
@@ -205,7 +270,7 @@ async function open(orderId){
  const node=dialog,generation=epoch,current=()=>dialog===node&&epoch===generation&&node.open;
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('submit',e=>{e.preventDefault();void submit(e.target);});
- dialog.addEventListener('change',e=>{if(e.target.name==='capture')updateFile(e.target);if(e.target.name==='reason')reasonChanged();if(e.target.name==='order_id')updateProduct();});
+ dialog.addEventListener('change',e=>{if(e.target.name==='capture')updateFile(e.target);if(e.target.name==='reason')reasonChanged();if(e.target.name==='order_id'){$('[name=pause]').checked=false;updateProduct();}});
  dialog.addEventListener('input',e=>{if(e.target.name==='support-query'){query=e.target.value.trim().replace(/^#(?=[0-9a-f]{8}$)/i,'');listSeq++;clearTimeout(searchTimer);searchTimer=setTimeout(()=>void loadList(),300);}});
  dialog.addEventListener('click',async e=>{
   const b=e.target.closest('[data-support]');if(!b)return;const action=b.dataset.support;
@@ -221,11 +286,24 @@ async function open(orderId){
     dialog.querySelector('.cc398-capture-preview')?.remove();const figure=document.createElement('figure');figure.className='cc398-capture-preview';figure.innerHTML=btn('Cerrar captura','close-preview')+'<img alt="Captura adjunta a la consulta">';figure.querySelector('img').src=url.href;dialog.append(figure);
    }catch(err){if(current()&&ticket?.id===threadId)status(err.message,true);}finally{if(b.isConnected)b.disabled=false;}
   }else if(action==='close-preview')b.closest('figure')?.remove();
+  else if(['resume','refund','cancel-choice'].includes(action)&&hold?.can_decide){
+   renderCase(action==='cancel-choice'?'':action);
+   $('.cc-service-case button')?.focus();
+  }
+  else if(action==='confirm-choice'&&hold?.can_decide){
+   const choice=b.dataset.choice,id=ticket.id;
+   busy=true;b.disabled=true;status('Guardando la decisión…');
+   try{
+    await serviceApi(choice,{ticket_id:id,expected_pen:hold.refund_pen});
+    if(current()&&ticket?.id===id)await loadThread();
+   }catch(err){if(current()&&ticket?.id===id)status(err.message,true);}
+   finally{if(current()){busy=false;if(b.isConnected)b.disabled=false;}}
+  }
   else if(action==='status'){
    busy=true;b.disabled=true;try{await api('status',{ticket_id:ticket.id,status:ticket.status==='OPEN'?'RESOLVED':'OPEN',request_id:crypto.randomUUID()});if(current())await loadThread();}catch(err){if(current())status(err.message,true);}finally{if(current()){busy=false;if(b.isConnected)b.disabled=false;}}
   }
  });
- try{const ctx=await api('context');if(!current())return;admin=ctx.admin===true;node.dataset.staff=String(admin);if(selectedOrder)newView(selectedOrder);
+ try{const ctx=await api('context');if(!current())return;admin=ctx.admin===true;node.dataset.staff=String(admin);if(orderId?.ticket)await thread(orderId.ticket);else if(selectedOrder)newView(selectedOrder);
   else if(orderId?.referral){
    newView();
    $('[name=business]').value='CLAN_CARTAN';

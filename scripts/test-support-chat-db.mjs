@@ -27,14 +27,21 @@ insert into public.cc_portal_stream_orders values('40000000-0000-0000-0000-00000
 for(const name of ['20261120062023_human_support_v398','20261120065224_support_purchase_selection_v399']){
  await db.exec(readFileSync('supabase/migrations/'+name+'.sql','utf8'));
 }
+const {setupTickets}=await import('./test-ticket-fixture.mjs');
+await setupTickets(db);
+if(process.argv.includes('--check')){
+ const {check}=await import('./test-ticket-service.mjs');
+ await check(db);await db.close();process.exit(0);
+}
 console.log('ready');
 for await(const line of createInterface({input:process.stdin})){
- const [who,action,data]=JSON.parse(line);
+ const [who,action,data,service]=JSON.parse(line);
  try{
   const result=await db.transaction(async tx=>{
    await tx.exec('set local role authenticated');
    await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[who]);
-   const {rows}=await tx.query('select public.cc_support398($1,$2) result',[action,JSON.stringify(data)]);
+   await tx.exec("set local fixture.otp='yes'");
+   const {rows}=await tx.query(service?'select public.cc_support_service($1,$2) result':'select public.cc_support398($1,$2) result',[action,JSON.stringify(data)]);
    return rows[0].result;
   });
   console.log(JSON.stringify({result}));
