@@ -195,6 +195,10 @@ function nav(to,{fromModule=false}={}){
   to='sales';
  }
  closePanelMenu();
+ if(to==='support'&&window.cc398Support){
+  void window.cc398Support.open({launcher:true});
+  return;
+ }
  if(to==='back'){
   const prior=navigationHistory.pop();
   if(prior){view=prior.view;walletTab=prior.walletTab;streamContext=!!prior.stream;render(true);return;}

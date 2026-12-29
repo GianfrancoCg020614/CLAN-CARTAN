@@ -21,3 +21,70 @@ html body.view-store #app .cc117-actions-top #cc398-support-launcher[hidden]{dis
 #cc398-support-launcher.cc401-inline-help[hidden]{display:none!important}
 /* V402: reset the floating launcher's stacking level when reused inline. */
 #cc398-support-launcher.cc401-inline-help{position:static!important;z-index:auto!important;max-width:100%}
+
+/* Tickets and conversations use the shared day/night colors in every business. */
+#cc398-support-launcher[data-notify]::after {
+ content:"";display:inline-block;vertical-align:middle;width:10px;height:10px;flex:none;
+ background:#ffcf45;border-radius:50%;box-shadow:0 0 0 3px #f1bb3433;margin-inline-start:3px
+}
+html[data-cc-theme] #cc398-support-dialog {
+ --support-bg:var(--ea-panel);--support-alt:var(--ea-raised);--support-ink:var(--ea-text);
+ --support-line:var(--ea-border);--support-accent:var(--ea-green);
+ width:min(498px,calc(100vw - 24px));border-radius:22px;box-shadow:0 16px 70px #0005;
+}
+#cc398-support-dialog::backdrop {background:#060d1db0}
+#cc398-support-dialog>header {background:var(--support-bg);padding:15px 18px;flex:none}
+#cc398-support-dialog>header strong {display:block;margin-bottom:4px;letter-spacing:.14em;font-size:10px;color:var(--ea-green)}
+#cc398-support-dialog>header h2 {font-size:21px;line-height:1.3;letter-spacing:-.04em}
+#cc398-support-dialog>header button {border-radius:14px;font-size:17px}
+#cc398-support-dialog .cc398-support-note {color:var(--ea-muted);font-size:13px}
+#cc398-support-dialog .cc398-support-content {gap:14px;padding:16px 18px;overscroll-behavior:contain}
+#cc398-support-dialog h3 {margin:0;font-size:18px;line-height:1.35;overflow-wrap:anywhere;letter-spacing:-.02em}
+#cc398-support-dialog :is(form,label) {min-width:0;font-size:13px;font-weight:600}
+#cc398-support-dialog :is(input,textarea,select) {min-width:0;min-height:46px;padding:11px 12px;font-size:16px;font-weight:400;color:var(--ea-text);background:var(--ea-bg);border-color:var(--ea-border)}
+#cc398-support-dialog :is(input,textarea)::placeholder {color:var(--ea-muted)}
+#cc398-support-dialog [data-support-form=create] {display:grid;gap:15px}
+#cc398-support-dialog [data-support=list] {align-self:flex-start;justify-content:flex-start;min-height:36px;background:transparent;color:var(--ea-green);padding:4px 0;border:none}
+#cc398-support-dialog :is([type=submit],[data-support=new]):not(:disabled) {background:var(--ea-primary)!important;color:#082d25!important;font-size:15px;min-height:46px;border:none}
+#cc398-support-dialog nav button {flex:1;white-space:nowrap;font-size:13px;padding:8px}
+#cc398-support-dialog nav button[aria-pressed=true] {background:var(--ea-yellow)!important;color:#30250b!important;border-color:transparent!important}
+#cc398-support-dialog .cc398-support-list {gap:10px}
+#cc398-support-dialog .cc398-support-list [data-support=ticket] {background:var(--support-alt);padding:14px;grid-template-columns:minmax(0,1fr);border-radius:15px;gap:6px;overflow-wrap:anywhere}
+#cc398-support-dialog .cc398-support-list [data-support=ticket] strong {font-size:16px}
+#cc398-support-dialog .cc398-support-list [data-support=ticket] small {color:var(--ea-muted);opacity:1}
+#cc398-support-dialog .cc398-support-list [data-support=ticket] small:first-of-type {color:var(--ea-green);font-weight:650}
+#cc398-support-dialog [data-support=ticket]:hover {border-color:var(--ea-green)}
+#cc398-support-dialog .cc398-support-content.cc-thread {gap:8px;padding-top:6px;padding-bottom:10px}
+#cc398-support-dialog .cc-ticket-contact {color:var(--ea-muted);font-size:13px;font-weight:600;margin:0;overflow-wrap:anywhere}
+#cc398-support-dialog .cc398-ticket-state {flex-wrap:wrap;color:var(--ea-gold);font-weight:650;gap:6px}
+#cc398-support-dialog .cc398-ticket-state[data-state=RESOLVED] {color:var(--ea-green)}
+#cc398-support-dialog .cc398-ticket-state button {min-height:36px;font-size:13px;padding:6px 10px}
+#cc398-support-dialog .cc398-support-messages {padding:14px 4px 14px 0;border-top:1px solid var(--ea-border);min-height:155px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ea-border) transparent}
+#cc398-support-dialog .cc398-support-messages article {flex:none;align-self:flex-start;max-width:91%;background:var(--support-alt);border:none;padding:12px 14px;border-radius:4px 16px 16px 16px}
+#cc398-support-dialog .cc398-support-messages article strong {font-size:12px;color:var(--ea-blue)}
+#cc398-support-dialog .cc398-support-messages article small {font-size:11px;line-height:1.3;display:block;color:var(--ea-muted);opacity:1}
+#cc398-support-dialog .cc398-support-messages article p {margin:5px 0 7px;line-height:1.45}
+#cc398-support-dialog[data-staff=false] article.customer,#cc398-support-dialog[data-staff=true] article.staff {
+ align-self:flex-end;border-radius:16px 4px 16px 16px;background:color-mix(in srgb,var(--ea-green) 13%,var(--support-bg));border:1px solid color-mix(in srgb,var(--ea-green) 25%,var(--support-bg))
+}
+#cc398-support-dialog[data-staff=false] article.customer strong,#cc398-support-dialog[data-staff=true] article.staff strong {color:var(--ea-green)}
+#cc398-support-dialog .cc398-support-messages article.event {align-self:center;background:transparent;text-align:center;color:var(--ea-muted);font-size:12px;padding:3px}
+#cc398-support-dialog .cc398-support-messages article.event strong {display:none}
+#cc398-support-dialog [data-support-form=send] {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+#cc398-support-dialog [data-support-form=send]>label:first-child {grid-column:1/-1}
+#cc398-support-dialog .cc398-attachment {position:relative;cursor:pointer;gap:3px;color:var(--ea-muted);border-radius:10px;padding:5px;overflow:hidden}
+#cc398-support-dialog .cc398-attachment strong,#cc398-support-dialog .cc-file-name {font-size:14px;color:var(--ea-green);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#cc398-support-dialog .cc398-attachment:focus-within {outline:2px solid var(--ea-gold)}
+#cc398-support-dialog .cc398-attachment small {font-size:11px;opacity:1}
+#cc398-support-dialog .cc398-attachment input {position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0;padding:0}
+#cc398-support-dialog [data-support-form=send] button[type=submit] {padding:8px 14px;font-size:14px}
+#cc398-support-dialog [role=status] {color:var(--ea-muted);overflow-wrap:anywhere}
+#cc398-support-dialog [role=status]:empty {display:none}
+#cc398-support-dialog [role=status].error {color:var(--ea-red)}
+@media(max-width:600px) {
+ html[data-cc-theme] #cc398-support-dialog {inset:0;width:100%;border-radius:0;border:none;max-height:100dvh}
+ #cc398-support-dialog>header {padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+ #cc398-support-dialog .cc398-support-content {padding:14px}
+ #cc398-support-dialog .cc398-support-note {padding:10px 14px}
+ #cc398-support-dialog [data-support-form=send] button[type=submit] {padding:7px 9px}
+}

@@ -53,3 +53,13 @@ Para revertir: revertir el commit V398 en main y publicar por el flujo existente
 Iniciar sesión → «Soporte humano» → Nueva consulta. En ADMIN, abrir «Soporte humano», buscarla, responder y marcar solucionada. Desde la cuenta cliente, revisar respuesta, adjuntar una captura y confirmar reapertura. Verificar día/noche y «Volver a CLAN CARTAN» en cada negocio.
 
 Limitaciones: atención humana asíncrona (sin promesa de horario); sin notas de voz ni asistente IA. La validación con dos sesiones reales y Storage real queda para el propietario; no se utilizaron credenciales ajenas ni se enviaron mensajes a clientes.
+
+## Tickets y conversación en la misma página
+
+El botón Soporte abre directamente el formulario cuando el cliente no tiene tickets abiertos. Si tiene pendientes, abre la lista para continuar un chat o crear otro. El acceso desde un pedido usa el selector de compras del propietario. Los motivos específicos se almacenan en el asunto bajo el tipo de problema que ya acepta el servidor. «Otro motivo» admite texto libre.
+
+En /control el ADMIN puede abrir la bandeja desde el menú sin salir de su vista. El punto amarillo en Soporte señala actividad en tickets abiertos desde la última revisión de la bandeja, según la fecha de la última actualización. Es un indicador local, no un registro de lectura por mensaje. Se actualiza cada 10 segundos con la página visible. Las búsquedas y los historiales paginados se conservan mientras se consulta un ticket.
+
+La bandeja, la conversación y las capturas usan los permisos y la API existentes. El envío de un mensaje en un ticket resuelto vuelve a abrirlo. Estas mejoras de interfaz no modifican el cobro, el vencimiento ni la recompensa por referido. La opción «Consultar bono» prepara un formulario para la revisión de un pago sin premio registrado. El cliente confirma el envío.
+
+La prueba local `python3 scripts/test-support-chat.py` necesita Chromium, Playwright, Node y `@electric-sql/pglite`. Usa las migraciones originales sobre una base en memoria y datos ficticios. No necesita credenciales de producción.

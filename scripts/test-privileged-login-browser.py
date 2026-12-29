@@ -57,6 +57,10 @@ try:
                 if "supabase.co/" not in request.url:
                     route.abort()
                     return
+                if "/rpc/cc_support398" in request.url:
+                    action=request.post_data_json["p_action"]
+                    route.fulfill(json={"admin":panel=="admin"} if action=="context" else [])
+                    return
                 if "/auth/v1/" in request.url:
                     action = request.url.split("/auth/v1/")[-1]
                     auth_calls.append(action)
@@ -204,6 +208,16 @@ try:
             expect(bar.locator("button").first).to_be_visible()
             assert page.locator('.cc166-workspace').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
             page.screenshot(path=str(out/('private-'+panel+'.jpg')),quality=90)
+            help_dialog=page.locator("#cc398-support-dialog")
+            if panel=="admin":
+                bar.locator(".cc-control-tabs").get_by_role("button",name="Soporte",exact=True).click()
+                expect(help_dialog).to_contain_text("Bandeja de soporte")
+            else:
+                bar.locator("#cc398-support-launcher").click()
+                expect(help_dialog).to_contain_text("¿Cuál es el problema?")
+                expect(help_dialog).not_to_contain_text("Bandeja de soporte")
+            help_dialog.locator("[data-support=close]").click()
+            expect(help_dialog).to_have_count(0)
             if panel == "admin":
                 expect(page.locator("#cc166-publish-form")).to_have_count(0)
                 page.evaluate("CCTheme.set('dark')")
