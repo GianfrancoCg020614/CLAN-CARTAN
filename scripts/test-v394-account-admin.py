@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'artifacts/v394'; OUT.mkdir(parents=True,exist_ok=True)
-HTML='''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles/v394-account-admin.css"><style>body{margin:0;background:#0a1c2b;color:#edfbff;font:14px/1.5 system-ui}main{padding:20px;max-width:1000px;margin:auto}button{padding:12px;min-height:44px;background:#21485a;color:white;border:1px solid #487d91;border-radius:10px;cursor:pointer}button:disabled{opacity:.5}h1{font-size:22px}.cc171-person{padding:15px;border:1px solid #355c70;border-radius:12px;margin:10px 0}#cc-real-login{padding:20px;border:1px solid #355c70;margin:20px}.cc394-social{max-width:650px}</style><main><h1>CLAN CARTAN · V394 · PRUEBA CONTROLADA</h1><p>Datos ficticios, sin dinero ni usuarios reales</p><div id="page"></div></main><section id="cc-real-login"><form id="cc-real-form"></form><p id="cc-real-status"></p></section><script src="/scripts/v394-account-admin.js"></script></html>'''
+HTML='''<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles/social-access.css"><link rel="stylesheet" href="/styles/v394-account-admin.css"><style>body{margin:0;background:#0a1c2b;color:#edfbff;font:14px/1.5 system-ui}main{padding:20px;max-width:1000px;margin:auto}button{padding:12px;min-height:44px;background:#21485a;color:white;border:1px solid #487d91;border-radius:10px;cursor:pointer}button:disabled{opacity:.5}h1{font-size:22px}.cc171-person{padding:15px;border:1px solid #355c70;border-radius:12px;margin:10px 0}#cc-real-login{padding:20px;border:1px solid #355c70;margin:20px}.cc394-social{max-width:650px}</style><main><h1>CLAN CARTAN · V394 · PRUEBA CONTROLADA</h1><p>Datos ficticios, sin dinero ni usuarios reales</p><div id="page"></div></main><section id="cc-real-login"><form id="cc-real-form"></form><p id="cc-real-status"></p></section><script src="/scripts/v394-account-admin.js"></script></html>'''
 BOOT='''() => {
  window.CC_V53_SESSION={userId:'ADMIN',jwt:'AUTH-JWT',root:'https://pqalxtrcyrpmwqdlibqd.supabase.co',key:'TEST-PUBLIC'};
  window.fixture={calls:[],passwordCode:null,passwordCalls:0,grantCalls:0,overview:false};
@@ -18,7 +18,6 @@ BOOT='''() => {
  throw Error(path);
  }};
  fixture.page=document.querySelector('#page');fixture.clear=()=>fixture.page.replaceChildren();
- window.cc394InstallOAuthSession=async(auth)=>{fixture.oauthAuth=auth;};
 }'''
 async def main():
  async with async_playwright() as p:
@@ -99,11 +98,13 @@ async def main():
    # Referral explanation reflects the existing rule and never invents a reward.
    await page.evaluate('fixture.clear();cc394RenderReferrals(fixture.page)')
    await page.get_by_text('Activación con bono promocional',exact=False).wait_for()
-   # Unconfigured social providers remain explicit and cannot pretend to sign in.
-   await page.add_script_tag(url='https://www.clancartan.com/scripts/v394-social-auth.js')
-   await page.get_by_text('pendiente de configuración.',exact=False).wait_for()
-   assert await page.get_by_role('button',name='Continuar con Google').is_disabled()
-   assert await page.get_by_role('button',name='Continuar con Apple').is_disabled()
+   # Unconfigured providers must neither be offered nor accept a click.
+   async with page.expect_response('**/auth/v1/settings') as readiness:
+    await page.add_script_tag(url='https://www.clancartan.com/scripts/v394-social-auth.js')
+   assert (await readiness.value).ok
+   for provider in ('google','apple'):
+    option=page.locator(f'.cc394-social [data-provider={provider}]')
+    assert await option.is_disabled() and await option.is_hidden()
    # Session switch must remove an open file containing the old account data.
    await page.evaluate("cc394OpenRecords(fixture.person);CC_V53_SESSION={userId:'OTHER',jwt:'OTHER'};document.dispatchEvent(new Event('cc192-session-ready'))")
    assert await page.get_by_role('dialog').count()==0

@@ -1,0 +1,140 @@
+/* Public account entry. The private panel keeps its own branding and OTP flow. */
+@layer clanSignIn {
+  #cc77home .cc-public-policies {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    gap:4px 18px;
+    max-width: 300px;
+  }
+  #cc77home .cc-public-policies a {
+    display:inline-flex;
+    align-items:center;
+    min-height:36px;
+    text-underline-offset:4px;
+  }
+  @media(max-width:800px) {
+    #cc77home .cc-public-policies {justify-content:flex-start}
+    #cc77home .cc-public-policies a {min-height:42px}
+  }
+
+  html:not([data-cc-private-panel]) #cc-real-login {
+    background:
+      radial-gradient(ellipse at 20% 0%, #2498a236, transparent 60%),
+      linear-gradient(160deg,#080e1bd4,#0a1126f2), var(--landscape,none) center/cover, #0a1020 !important;
+    padding: max(env(safe-area-inset-top),12px) 12px max(env(safe-area-inset-bottom),12px) !important;
+  }
+  html:not([data-cc-private-panel]) #cc-real-login:not([data-signup]) .cc-authbox {
+    width: min(100%, 444px) !important;
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    padding: clamp(17px,4.6vw,30px) !important;
+    border: 1px solid color-mix(in srgb, var(--ea-border) 86%,var(--ea-green)) !important;
+    background: radial-gradient(100% 30% at 0 0, #1cbf9410, transparent), var(--ea-panel) !important;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ea-border) transparent;
+    overscroll-behavior: contain;
+  }
+  html:not([data-cc-private-panel]) #cc-real-login .cc-authbox > small:first-of-type {
+    display: block !important;
+    font-size: 0 !important;
+    background: url('../assets/clan-cartan-brand-original.webp') left center / contain no-repeat;
+    height: 32px;
+    width: 121px;
+    margin-bottom: 15px;
+  }
+  html[data-cc-theme=light]:not([data-cc-private-panel]) #cc-real-login .cc-authbox > small:first-of-type {
+    filter: brightness(.28) sepia(.7) hue-rotate(176deg) saturate(2);
+  }
+  html:not([data-cc-private-panel]) #cc-real-login .cc-authbox h2 {
+    font-size: clamp(24px,6.5vw,29px) !important;
+    letter-spacing: -.035em !important;
+    line-height: 1.15 !important;
+    margin: 0 0 6px !important;
+  }
+  html:not([data-cc-private-panel]) #cc-real-login .cc-authbox h2 + p {
+    font-size: 14px !important;
+    margin: 0 0 18px !important;
+    line-height: 1.45 !important;
+  }
+  #cc-real-login .cc394-social {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) !important;
+    margin: 0 0 8px !important;
+    gap: 9px !important;
+  }
+  #cc-real-login .cc394-social[hidden],
+  #cc-real-login .cc394-social button[hidden],
+  #cc-real-login[data-signup] :is(.cc394-social,.cc-social-notice),
+  #cc-real-login .cc-social-notice:empty {display: none !important}
+  #cc-real-login .cc394-social svg {height:21px; width:21px; flex:none}
+  #cc-real-login .cc394-social button:disabled {opacity:.65; cursor:wait !important}
+  #cc-real-login .cc394-social button {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    min-height: 48px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    background: #fff !important;
+    border: 1px solid #bac3ce !important;
+    border-radius: 12px !important;
+    color: #1f1f1f !important;
+    font: 600 15px/1.3 system-ui, sans-serif !important;
+    letter-spacing: 0 !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    padding: 10px 8px !important;
+    transition: border-color .16s ease, box-shadow .16s ease;
+  }
+  #cc-real-login .cc394-social button[data-provider=apple] {
+    color: #fff !important;
+    background: #000 !important;
+    border-color: #52617b !important;
+  }
+  #cc-real-login .cc394-social button:enabled:hover {box-shadow: 0 0 0 2px var(--ea-green) !important}
+  #cc-real-login .cc-social-divider {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--ea-muted);
+    font-size: 13px;
+    padding-top: 6px;
+  }
+  #cc-real-login .cc-social-divider::before,
+  #cc-real-login .cc-social-divider::after {content:""; height:1px; flex:1; background: var(--ea-border)}
+  html:not([data-cc-private-panel]) #cc-real-login .cc-authbox > .cc-social-notice:not(:empty) {
+    margin: 0 0 14px !important;
+    background: color-mix(in srgb, var(--ea-gold) 10%, transparent) !important;
+    color: var(--ea-text) !important;
+    border-left: 3px solid var(--ea-gold);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  html:not([data-cc-private-panel]) #cc-real-login :is(#cc-real-email,#cc-real-pass) {
+    font-size: 16px !important;
+    color: var(--ea-text) !important;
+    background: var(--ea-bg) !important;
+    border: 1px solid var(--ea-border) !important;
+    border-radius: 12px !important;
+    min-height: 48px !important;
+  }
+  html:not([data-cc-private-panel]) #cc-real-login :is(#cc-real-email,#cc-real-pass)::placeholder {color: var(--ea-muted) !important}
+  html:not([data-cc-private-panel]) #cc-real-login #cc-register-toggle {
+    background: var(--ea-raised) !important;
+    border-color: var(--ea-border) !important;
+    color: var(--ea-text) !important;
+    border-radius: 12px !important;
+    min-height: 46px;
+  }
+  html:not([data-cc-private-panel]) #cc-real-login :is(#cc305-password-toggle,#cc86-forgot) {
+    color: var(--ea-green) !important;
+    text-underline-offset: 4px;
+  }
+  html:not([data-cc-private-panel]) #cc-real-login :is(button,input,a):focus-visible {
+    outline: 3px solid var(--ea-gold) !important;
+    outline-offset: 2px !important;
+  }
+}

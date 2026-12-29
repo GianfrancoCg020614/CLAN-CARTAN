@@ -8,17 +8,18 @@
 - Bono de activación compartido: destinatario, importe, motivo y **Aceptar**. Se elimina del flujo nuevo la elección de negocio y la activación adicional. Se usa una fuente existente del fondo compartido, con historial en `cc_admin_promo_grants`; no se crea otra billetera. Los saldos anteriores permanecen en sus fuentes existentes y la activación conserva su consumo compartido. Una cuenta verificada puede recibir el bono sin tener que ser reseller de COBRA YA. La entrega es idempotente, no activa ni renueva negocios y no cambia dinero real. Una entrega confirmada exige pulsar «Otorgar otro bono» antes de volver a enviar.
 - Estado de referidos por código: diferencia activación con bono promocional, espera de pago real y premios acreditados. Se mantiene la regla confirmada por el propietario: las activaciones pagadas con bono no generan el premio de S/5. No se acredita ningún premio retroactivo sin un pago real elegible.
 
-## Google y Apple: pendiente de configuración y validación real
+## Google y Apple en el acceso público
 
-Los dos proveedores están deshabilitados en la configuración pública de Supabase al realizar la auditoría. Los botones muestran ese estado y permanecen deshabilitados. Se prepara el cliente PKCE y el retorno a la sesión existente, con verificación de identidad y roles en el servidor. No se crean usuarios, roles o billeteras paralelas.
+La portada muestra cada proveedor solo cuando Supabase lo anuncia habilitado en Auth. Si la consulta falla, el formulario con correo sigue disponible. La verificación en producción inicial encontró Google y Apple desactivados. La publicación del cliente web no configura las consolas externas.
 
-Esto **no equivale a una alta social comprobada**. Antes de habilitarla para nuevas cuentas, hay que configurar ambos proveedores y completar la validación de consentimiento/perfil del alta social: el control legal actual exige las declaraciones de registro y no debe eliminarse ni atribuir consentimientos ficticios a un usuario de Google/Apple. Las cuentas nuevas pueden utilizar el registro por correo que ya existe.
+El ingreso web usa PKCE con S256 por pestaña, consume el retorno antes de cargar las estadísticas y valida la identidad y los permisos en el servidor. El flujo de correo mantiene prioridad sobre un retorno anterior. El panel privado conserva su acceso con contraseña y OTP.
 
-Intervención del propietario:
+El registro inicial requiere completar el perfil y aceptar los documentos legales. Para probar, utiliza una cuenta verificada existente con correo coincidente. Verifica que el identificador y la billetera sigan siendo los mismos. Para admitir altas directas o un correo privado de Apple, se requiere un flujo explícito de consentimiento y vinculación segura.
 
-1. Abrir [proveedores de Supabase](https://supabase.com/dashboard/project/pqalxtrcyrpmwqdlibqd/auth/providers). Configurar el cliente OAuth de Google y, si dispone de ella, la cuenta Apple Developer con Sign in with Apple. Guardar secretos exclusivamente allí, nunca en el chat o el repositorio.
-2. Callback del proveedor: `https://pqalxtrcyrpmwqdlibqd.supabase.co/auth/v1/callback`. Mantener como sitio principal `https://www.clancartan.com` y revisar las redirecciones autorizadas para el dominio utilizado.
-3. Seguir las guías oficiales: [Google](https://supabase.com/docs/guides/auth/social-login/auth-google), [Apple](https://supabase.com/docs/guides/auth/social-login/auth-apple). Antes de abrir el alta social, comprobar consentimiento, vinculación de cuentas existentes y retorno al mismo usuario sin conceder roles comerciales.
+1. En [Google Auth Platform](https://console.cloud.google.com/auth/clients), configura el cliente web, con los orígenes `https://www.clancartan.com` y `https://clancartan.com`. La identificación básica usa openid, email y profile.
+2. En [Apple Developer](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web), revisa los requisitos de la app asociada y configura el Services ID. El dominio de autenticación es `pqalxtrcyrpmwqdlibqd.supabase.co`. Renueva el secreto web antes de que venza, al menos cada seis meses.
+3. Para ambos proveedores registra el retorno `https://pqalxtrcyrpmwqdlibqd.supabase.co/auth/v1/callback`. En Supabase permite ambos orígenes con barra final como destinos. Guarda los secretos del cliente exclusivamente en [Proveedores de Supabase](https://supabase.com/dashboard/project/pqalxtrcyrpmwqdlibqd/auth/providers). Conserva las claves de firma de Apple en almacenamiento seguro.
+4. Ejecuta `python3 scripts/test-social-access.py` para probar localmente en Chromium con respuestas simuladas. Verifica cada proveedor también en producción con la cuenta de prueba antes de anunciar su disponibilidad.
 
 ## Validación y límites
 

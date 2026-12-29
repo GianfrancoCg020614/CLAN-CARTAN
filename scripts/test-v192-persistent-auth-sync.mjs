@@ -19,7 +19,7 @@ assert.match(html,/ccSaveToken\(refreshToken\)/);
 assert.match(html,/void ccRestoreSession\(\)/);
 assert.match(html,/ccRotateSession\(\)/);
 assert.match(html,/navigator\?\.locks\?\.request/);
-assert.match(html,/ccSaveToken\(auth\.refresh_token\)/);
+assert.match(html,/if\(generation===ccAuthGeneration\)\{refreshToken=auth\.refresh_token;ccSaveToken\(refreshToken\);\}/,'Persistir solo la rotación de la sesión vigente');
 assert.match(html,/await api\('\/auth\/v1\/user',\{\},jwt\)/,'Identidad restaurada validada con Supabase');
 assert.match(html,/document\.dispatchEvent\(new Event\('cc192-session-ready'\)\)/);
 assert.match(html,/ccEraseToken\(\);refreshToken=null;sessionToken=null;verified=false/);

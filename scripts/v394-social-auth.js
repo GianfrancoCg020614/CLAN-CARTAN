@@ -1,16 +1,174 @@
-/* Provider availability comes from Supabase, never from a simulated client role. */
-(function(){'use strict';
-if(document.documentElement.dataset.ccPrivatePanel)return;
-const root='https://pqalxtrcyrpmwqdlibqd.supabase.co',key='sb_publishable_nsp19gAqsdRak3JqWpusUg_Qd6mQr0n';
-const gate=document.getElementById('cc-real-login'),form=document.getElementById('cc-real-form'),message=document.getElementById('cc-real-status');if(!gate||!form||!message)return;
-const storageKey='cc394-oauth-pkce',enabled={google:false,apple:false};let busy=false;
-const area=document.createElement('div');area.className='cc394-social';area.setAttribute('aria-label','Acceder con una cuenta externa');
-const note=document.createElement('p');note.className='cc394-social-state';note.setAttribute('role','status');note.textContent='Consultando disponibilidad de Google y Apple…';
-const icons={google:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.5-.2-2.2H12v4.2h5.4a4.6 4.6 0 0 1-2 3v2.7h3.2c1.9-1.8 3-4.4 3-7.7Z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.7c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.2H3.1v2.8A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.4 13.6a6 6 0 0 1 0-3.2V7.6H3.1a10 10 0 0 0 0 8.8l3.3-2.8Z"/><path fill="#EA4335" d="M12 6.2c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.9 5.6l3.3 2.8C7.2 8 9.4 6.2 12 6.2Z"/></svg>',apple:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.1 12.4c0-2.1 1.7-3.1 1.8-3.2-1-1.5-2.6-1.7-3.1-1.7-1.3-.1-2.6.8-3.3.8-.6 0-1.6-.8-2.7-.8-1.4 0-2.7.8-3.4 2-1.4 2.4-.4 6 1 8 .7 1 1.5 2.1 2.6 2.1 1 0 1.5-.7 2.8-.7s1.7.7 2.9.7 1.9-1 2.6-2c.8-1.1 1.1-2.1 1.1-2.2-.1 0-2.3-.9-2.3-3Zm-2.2-6.1c.6-.8 1.1-1.8 1-2.8-1 .1-2 .7-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.6 2.7-1.4Z"/></svg>'};
-const buttons={};for(const provider of['google','apple']){const b=document.createElement('button');b.type='button';b.disabled=true;b.innerHTML=icons[provider];const t=document.createElement('span');t.textContent='Continuar con '+(provider==='google'?'Google':'Apple');b.append(t);b.addEventListener('click',()=>void begin(provider));area.append(b);buttons[provider]=b;}form.before(area,note);
-const base64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-async function begin(provider){if(busy||!enabled[provider])return;if(!['https://www.clancartan.com','https://clancartan.com'].includes(location.origin)){message.textContent='Abre www.clancartan.com para acceder con Google o Apple.';return;}busy=true;Object.values(buttons).forEach(b=>b.disabled=true);try{const verifier=base64(crypto.getRandomValues(new Uint8Array(48))),challenge=base64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));sessionStorage.setItem(storageKey,JSON.stringify({verifier,provider,created:Date.now()}));const url=new URL(root+'/auth/v1/authorize');url.search=new URLSearchParams({provider,redirect_to:location.origin+'/',code_challenge:challenge,code_challenge_method:'s256'});location.assign(url.href);}catch{busy=false;message.textContent='No se pudo iniciar el acceso seguro. Usa tu correo o vuelve a intentarlo.';Object.entries(buttons).forEach(([p,b])=>b.disabled=!enabled[p]);}}
-async function callback(){const url=new URL(location.href),code=url.searchParams.get('code'),error=url.searchParams.get('error_description');if(!code&&!error)return;let saved=null;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch{}if(!saved)return;sessionStorage.removeItem(storageKey);url.searchParams.delete('code');url.searchParams.delete('error');url.searchParams.delete('error_code');url.searchParams.delete('error_description');history.replaceState(null,'',url.pathname+url.search+url.hash);window.cc77Auth?.(false);if(error){message.textContent='No se completó el acceso con el proveedor. Si eres nuevo, completa el registro y acepta los Términos y la Política de privacidad.';return;}if(!saved.verifier||!['google','apple'].includes(saved.provider)||Date.now()-saved.created>900000){message.textContent='El intento de acceso venció. Vuelve a pulsar Google o Apple.';return;}try{const r=await fetch(root+'/auth/v1/token?grant_type=pkce',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({auth_code:code,code_verifier:saved.verifier}),signal:AbortSignal.timeout(20000)});const auth=await r.json();if(!r.ok||!auth.access_token||!auth.refresh_token)throw Error('OAUTH_FAILED');if(typeof window.cc394InstallOAuthSession!=='function')throw Error('SESSION_NOT_READY');await window.cc394InstallOAuthSession(auth);}catch{message.textContent='No se pudo confirmar la sesión. Usa tu correo registrado o vuelve a intentar con el proveedor.';}}
-async function availability(){try{const r=await fetch(root+'/auth/v1/settings',{headers:{apikey:key},signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error();const d=await r.json();for(const p of['google','apple']){enabled[p]=d.external?.[p]===true;buttons[p].disabled=!enabled[p];buttons[p].title=enabled[p]?'Acceder con '+p:'Pendiente de configuración del proveedor';}const missing=Object.keys(enabled).filter(p=>!enabled[p]).map(p=>p==='google'?'Google':'Apple');note.textContent=missing.length?missing.join(' y ')+': pendiente de configuración. Puedes registrarte e ingresar con correo.':'Usa tu cuenta de CLAN CARTAN. Los registros nuevos deben completar sus datos y consentimientos.';}catch{note.textContent='No se pudo consultar la disponibilidad de acceso social. Puedes usar tu correo.';}}
-void availability();void callback();
+/* Run before analytics so a one-use authorization code never reaches page views. */
+(function () {
+  'use strict';
+  const page = document.documentElement;
+  if (page.hasAttribute('data-cc-private-panel') || location.pathname !== '/') return;
+  const root='https://pqalxtrcyrpmwqdlibqd.supabase.co',key='sb_publishable_nsp19gAqsdRak3JqWpusUg_Qd6mQr0n';
+  const storageKey = 'cc394-oauth-pkce';
+  const providers = { google: 'Google', apple: 'Apple' };
+  const canonical = ['https://www.clancartan.com', 'https://clancartan.com'].includes(location.origin);
+  const icons={google:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.5-.2-2.2H12v4.2h5.4a4.6 4.6 0 0 1-2 3v2.7h3.2c1.9-1.8 3-4.4 3-7.7Z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.7c-.9.6-2 .9-3.4.9-2.6 0-4.8-1.8-5.6-4.2H3.1v2.8A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.4 13.6a6 6 0 0 1 0-3.2V7.6H3.1a10 10 0 0 0 0 8.8l3.3-2.8Z"/><path fill="#EA4335" d="M12 6.2c1.5 0 2.8.5 3.8 1.5l2.9-2.9A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.9 5.6l3.3 2.8C7.2 8 9.4 6.2 12 6.2Z"/></svg>',apple:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.1 12.4c0-2.1 1.7-3.1 1.8-3.2-1-1.5-2.6-1.7-3.1-1.7-1.3-.1-2.6.8-3.3.8-.6 0-1.6-.8-2.7-.8-1.4 0-2.7.8-3.4 2-1.4 2.4-.4 6 1 8 .7 1 1.5 2.1 2.6 2.1 1 0 1.5-.7 2.8-.7s1.7.7 2.9.7 1.9-1 2.6-2c.8-1.1 1.1-2.1 1.1-2.2-.1 0-2.3-.9-2.3-3Zm-2.2-6.1c.6-.8 1.1-1.8 1-2.8-1 .1-2 .7-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.6 2.7-1.4Z"/></svg>'};
+
+  // Only consume a return for a request started in this tab. Leave recovery and referral links alone.
+  function takeReturn() {
+    if (!canonical) return;
+    const url = new URL(location.href);
+    const hash = new URLSearchParams(url.hash.slice(1));
+    const failed = params => ['error','error_description','error_code'].some(k => params.has(k));
+    const code = url.searchParams.get('code');
+    if ((!code && !failed(hash) && !failed(url.searchParams)) || hash.has('type') || hash.has('access_token')) return;
+    let saved;
+    try {
+      saved = sessionStorage.getItem(storageKey);
+      if (!saved) return;
+      sessionStorage.removeItem(storageKey);
+    } catch { return; }
+    const error = failed(url.searchParams) || failed(hash);
+    for (const k of ['error','error_description','error_code']) {
+      url.searchParams.delete(k);
+      hash.delete(k);
+    }
+    url.searchParams.delete('code');
+    if (failed(new URLSearchParams(url.hash.slice(1)))) url.hash = hash.toString();
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    try { saved = JSON.parse(saved); } catch { saved = null; }
+    return { saved, code, error };
+  }
+  let pending = takeReturn();
+  if (pending) page.setAttribute('data-cc-oauth-return','');
+
+  function mount() {
+    const gate = document.getElementById('cc-real-login');
+    const form = document.getElementById('cc-real-form');
+    const submit = document.getElementById('cc-real-button');
+    if (!gate || !form) {
+      page.removeAttribute('data-cc-oauth-return');
+      return;
+    }
+    const area = document.createElement('div');
+    area.className = 'cc394-social';
+    area.hidden = true;
+    area.setAttribute('role', 'group');
+    area.setAttribute('aria-label','Ingresar con una cuenta vinculada');
+    const message = document.createElement('p');
+    message.className = 'cc-social-notice';
+    message.setAttribute('role','status');
+    const divider = document.createElement('span');
+    divider.className = 'cc-social-divider';
+    divider.textContent = 'o usa tu correo';
+    const buttons = {};
+    let busy = false;
+    for (const [provider, label] of Object.entries(providers)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.provider = provider;
+      button.hidden = button.disabled = true;
+      button.innerHTML = icons[provider];
+      button.append('Continuar con ' + label);
+      button.addEventListener('click', () => begin(provider));
+      buttons[provider] = button;
+      area.append(button);
+    }
+    area.append(divider);
+    form.before(message,area);
+
+    function sync() {
+      area.hidden = Object.values(buttons).every(button => button.hidden);
+      for (const button of Object.values(buttons)) button.disabled = button.hidden || busy || !!submit?.disabled;
+      area.setAttribute('aria-busy', String(busy));
+    }
+    if (submit) new MutationObserver(sync).observe(submit,{ attributes:true, attributeFilter:['disabled'] });
+    gate.querySelector('#cc-register-toggle')?.addEventListener('click', () => { message.textContent = ''; });
+    form.addEventListener('submit', () => { message.textContent = ''; });
+    async function availability() {
+      if (!canonical) return;
+      try {
+        const response = await fetch(root + '/auth/v1/settings', {
+          cache: 'no-store', headers: { apikey: key }, signal: AbortSignal.timeout(9000)
+        });
+        if (!response.ok) return;
+        const { external } = await response.json();
+        for (const [name,button] of Object.entries(buttons)) button.hidden = external?.[name] !== true;
+        sync();
+      } catch { /* Email stays usable if the settings endpoint is unreachable. */ }
+    }
+
+    const base64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    async function begin(provider) {
+      if (!canonical || busy || buttons[provider].disabled || gate.hasAttribute('data-signup')) return;
+      busy = true;
+      sync();
+      message.textContent = 'Conectando con ' + providers[provider] + '…';
+      try {
+        const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
+        const challenge = base64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+        sessionStorage.setItem(storageKey, JSON.stringify({ verifier, provider, created: Date.now() }));
+        const url = new URL(root + '/auth/v1/authorize');
+        url.search = new URLSearchParams({
+          provider, redirect_to: location.origin + '/', code_challenge: challenge, code_challenge_method: 's256'
+        });
+        location.assign(url.href);
+      } catch {
+        busy = false;
+        sync();
+        message.textContent = 'No se pudo abrir el acceso seguro. Permite el almacenamiento de este sitio o usa tu correo.';
+      }
+    }
+    window.addEventListener('pageshow', e => {
+      if (!e.persisted || !busy) return;
+      busy = false;
+      message.textContent = '';
+      try { sessionStorage.removeItem(storageKey); } catch {}
+      sync();
+    });
+
+    async function finish({ saved, code, error }) {
+      window.cc77Auth?.(false);
+      const age = Date.now() - saved?.created;
+      if (!Object.hasOwn(providers,saved?.provider) || !/^[A-Za-z0-9_-]{64}$/.test(saved?.verifier) ||
+          !Number.isFinite(age) || age < 0 || age > 900000) {
+        message.textContent = 'Este intento venció. Vuelve a iniciar sesión.';
+        return;
+      }
+      if (error) {
+        message.textContent = 'No se completó el acceso con ' + providers[saved.provider] +
+          '. Usa el correo de tu cuenta. Si eres nuevo, selecciona «Crear cuenta nueva».';
+        return;
+      }
+      busy = true;
+      sync();
+      message.textContent = 'Verificando tu cuenta de ' + providers[saved.provider] + '…';
+      const install = window.cc394BeginOAuthSession?.();
+      let token;
+      try {
+        if (!install) throw Error();
+        const response = await fetch(root + '/auth/v1/token?grant_type=pkce', {
+          method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ auth_code: code, code_verifier: saved.verifier }),
+          signal: AbortSignal.timeout(20000)
+        });
+        const auth = await response.json();
+        if (!response.ok || !auth.access_token || !auth.refresh_token) throw Error();
+        token = auth.access_token;
+        if (!await install(auth)) throw Error();
+        message.textContent = '';
+      } catch {
+        if (token) void fetch(root + '/auth/v1/logout?scope=local', {
+          method:'POST', headers:{ apikey:key, Authorization:'Bearer ' + token }
+        }).catch(() => {});
+        if (!window.CC_V53_SESSION) message.textContent = 'No pudimos verificar tu cuenta. Vuelve a intentarlo o ingresa con tu correo.';
+      } finally {
+        busy = false;
+        sync();
+      }
+    }
+    void availability();
+    if (pending) {
+      void finish(pending).finally(() => page.removeAttribute('data-cc-oauth-return'));
+      pending = null;
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',mount,{once:true});
+  else mount();
 })();
