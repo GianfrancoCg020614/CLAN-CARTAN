@@ -80,6 +80,41 @@
         const back=document.getElementById('cc77back');if(back)back.style.display='none';
       });
       box.prepend(close);
+      if(document.documentElement.hasAttribute('data-cc-private-panel'))return;
+      const login=box.closest('#cc-real-login');
+      const title=box.querySelector('h2');
+      const behind=['app','cc77back'].map(id=>document.getElementById(id)).filter(Boolean);
+      title.id='cc-public-auth-title';
+      title.tabIndex=-1;
+      box.setAttribute('role','dialog');
+      box.setAttribute('aria-modal','true');
+      box.setAttribute('aria-labelledby',title.id);
+      let opened=false,restore=[];
+      function syncLogin(){
+        const shown=getComputedStyle(login).display!=='none';
+        if(shown===opened)return;
+        opened=shown;
+        if(shown){
+          restore=behind.filter(node=>!node.inert);
+          for(const node of restore)node.inert=true;
+          if(!box.contains(document.activeElement))title.focus({preventScroll:true});
+        }else{
+          for(const node of restore)node.inert=false;
+          restore=[];
+        }
+      }
+      new MutationObserver(syncLogin).observe(login,{attributes:true,attributeFilter:['style']});
+      syncLogin();
+      close.addEventListener('click',()=>{
+        const entry=home?.querySelector('header button[onclick="cc77Auth(false)"]');
+        entry?.focus({preventScroll:true});
+      });
+      box.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&!event.defaultPrevented&&!event.isComposing){
+          event.preventDefault();
+          close.click();
+        }
+      });
     }
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});
