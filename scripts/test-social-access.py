@@ -23,6 +23,7 @@ def scenario(browser, mode, providers, width=390, origin=PORTAL):
     page.on('pageerror', lambda e: errors.append(str(e)))
     authorizations, exchanges, revocations, checks = [], [], [], []
     pending = []
+    registrations=[]
     user = {'id':'demo', 'email':'demo@example.test', 'user_metadata':{'full_name':'Cuenta de prueba'}}
     def intercept(route):
         req = route.request
@@ -38,10 +39,36 @@ def scenario(browser, mode, providers, width=390, origin=PORTAL):
             return route.fulfill(content_type='application/javascript',body="""window.turnstile={
                 render(el) {el.previousElementSibling.textContent='Vista de prueba · Verificación de seguridad';}
             };""")
+        if url.hostname=='accounts.google.com' and path=='/gsi/client' and mode=='signup':
+            return route.fulfill(content_type='application/javascript',body="""window.google={accounts:{oauth2:{
+                initTokenClient(opts){if(opts.scope!=='openid email profile'||opts.include_granted_scopes!==false)throw Error('Unexpected permissions');
+                 return {requestAccessToken(){opts.callback({access_token:'google-example'})}}}
+            }}}""")
+        if url.hostname=='openidconnect.googleapis.com' and path=='/v1/userinfo' and mode=='signup':
+            if req.method=='OPTIONS':
+                return route.fulfill(headers={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization'})
+            assert req.headers.get('authorization')=='Bearer google-example'
+            return route.fulfill(json={'email_verified':True,'email':user['email'],'name':'Cuenta de prueba'},headers={'access-control-allow-origin':origin})
         if url.hostname != AUTH:
             return route.abort()
         if req.method == 'OPTIONS':
             return route.fulfill(headers={'access-control-allow-origin':origin,'access-control-allow-headers':'*'})
+        if mode=='signup':
+            if path=='/auth/v1/settings':
+                return route.fulfill(json={'external':{'email':True,'google':True},'disable_signup':False})
+            if path=='/functions/v1/cc-google-client':
+                return route.fulfill(json={'client_id':'12345678-abcdefg12345.apps.googleusercontent.com'})
+            if path=='/auth/v1/otp':
+                data=req.post_data_json
+                assert data['email']==user['email'] and data['create_user'] and 'password' not in data
+                assert data['data']['legal_accepted'] and data['data']['data_processing_accepted']
+                assert not data['data']['marketing_consent'] and 'google-example' not in req.post_data
+                assert data['gotrue_meta_security']['captcha_token']=='fixture'
+                registrations.append(data)
+                return route.fulfill(json={})
+            if path=='/auth/v1/verify':
+                assert req.post_data_json['email']==user['email'] and req.post_data_json['type']=='email'
+                return route.fulfill(json={'access_token':'verified-fixture','refresh_token':'fresh-fixture','user':user})
         if path == '/auth/v1/settings':
             if mode == 'offline':
                 return route.fulfill(status=503,json={})
@@ -124,6 +151,34 @@ def scenario(browser, mode, providers, width=390, origin=PORTAL):
             if mode == 'layout':
                 expect(area).to_be_visible()
             expect(page.locator('#cc86-forgot')).to_be_visible()
+        elif mode=='signup':
+            page.evaluate("window.cc123CaptchaToken=()=>'fixture'")
+            page.locator('#cc-register-toggle').click()
+            choose=page.locator('.cc-google-register button')
+            choose.click()
+            expect(page.locator('#cc-real-pass')).to_be_hidden()
+            expect(page.locator('#cc-v81-confirm')).to_be_hidden()
+            expect(page.locator('#cc-real-email')).to_have_value(user['email'])
+            choose.click()
+            expect(page.locator('#cc-real-pass')).to_be_visible()
+            choose.click()
+            expect(page.locator('#cc-real-email')).to_have_value(user['email'])
+            expect(page.locator('#cc-v81-name')).to_have_value('Cuenta de prueba')
+            page.screenshot(path=OUT/'app'/'google-example.jpg',quality=94)
+            for name,value in [('doc','00000000'),('phone','987654321'),('region','Lima'),('district','Lima'),('province','Lima')]:
+                page.locator('#cc-v81-'+name).fill(value)
+            page.locator('#cc-v81-terms').check()
+            expect(page.locator('#cc-real-button')).to_be_disabled()
+            assert not registrations
+            page.locator('#cc164-privacy').check()
+            page.locator('#cc-real-button').click()
+            expect(page.locator('#cc91-confirm')).to_be_visible()
+            expect(page.locator('#cc-real-email')).to_have_value(user['email'])
+            assert len(registrations)==1 and not page.evaluate('!!window.CC_V53_SESSION')
+            page.evaluate("document.querySelectorAll('#cc106otp input').forEach((e,i)=>e.value=String(i))")
+            page.locator('#cc106verify').click()
+            page.wait_for_function("window.CC_V53_SESSION?.userId==='demo'")
+            assert checks and 'Bearer verified-fixture' in checks
         elif mode=='expired':
             page.evaluate("(k)=>sessionStorage.setItem(k,JSON.stringify({created:1,provider:'google',verifier:'v'.repeat(64)}))",STORE)
             page.goto(origin+'/?code=expired&keep=yes',wait_until='domcontentloaded')
@@ -184,8 +239,10 @@ def scenario(browser, mode, providers, width=390, origin=PORTAL):
     page.close()
 
 
+(OUT/'app').mkdir(exist_ok=True)
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--host-resolver-rules=MAP * ~NOTFOUND'])
+    scenario(b,'signup',['google'])
     for w in (390,320,1366):
         scenario(b,'layout',['google','apple'],w)
     for m in ('disabled','offline'):

@@ -12,13 +12,13 @@ const POLICY=Object.freeze({
 const trim=value=>String(value??'').trim();
 const allowed=new Set(['STREAM_BULLS','COBRA_YA','MI_COCHERA','MI_ALQUILER']);
 function legalAccepted(terms,privacy){return terms===true&&privacy===true;}
-function validate(data){
+function validate(data,{emailCode=false}={}){
  const d=data||{},email=trim(d.email).toLowerCase(),password=String(d.password??'');
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)||email.length>254)
   return {ok:false,code:'EMAIL',message:'Escribe un correo electrónico válido.'};
- if(password.length<12||password.length>128)
+ if(!emailCode&&(password.length<12||password.length>128))
   return {ok:false,code:'PASSWORD',message:'La contraseña debe tener entre 12 y 128 caracteres.'};
- if(password!==String(d.confirmPassword??''))
+ if(!emailCode&&password!==String(d.confirmPassword??''))
   return {ok:false,code:'CONFIRM',message:'Las contraseñas no coinciden.'};
  const fullName=trim(d.fullName).replace(/\s+/g,' ');
  if(fullName.length<5||fullName.length>180||!fullName.includes(' '))

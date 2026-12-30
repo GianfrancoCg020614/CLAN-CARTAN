@@ -138,3 +138,14 @@
     outline-offset: 2px !important;
   }
 }
+
+/* Optional Google profile selection on the public registration form. */
+#cc-real-login .cc-google-register[hidden],#cc-real-login:not([data-signup]) .cc-google-register,
+#cc-real-login[data-google-signup] #cc-real-form :is(label[for=cc-real-pass],.cc305-password,label:has(#cc-v81-confirm)),
+#cc-real-login[data-google-signup] #cc-v81-fields fieldset:has(#cc-v81-confirm)>p:first-of-type {display:none!important}
+#cc-real-login .cc-google-register {margin:14px 0;border:1px solid var(--ea-border);padding:12px;border-radius:16px;background:var(--ea-raised)}
+#cc-real-login .cc-google-register button {min-height:46px;width:100%;display:flex;gap:12px;justify-content:center;align-items:center;background:#fff!important;color:#173049!important;border:1px solid #b6c4ce;border-radius:12px;padding:10px 12px;font:650 15px/1.28 system-ui}
+#cc-real-login .cc-google-register button:disabled {opacity:.68}
+#cc-real-login .cc-google-register svg {width:20px;height:20px;flex:none}
+#cc-real-login .cc-google-register p {font:400 13px/1.45 system-ui;color:var(--ea-muted);margin:10px 0 0}
+#cc-real-login[data-google-signup] #cc-real-email{font-size:15px!important;color:var(--ea-green)!important}

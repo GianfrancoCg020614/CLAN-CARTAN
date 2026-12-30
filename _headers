@@ -34,3 +34,10 @@
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
+
+/app.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache, must-revalidate
+/offline
+  Cache-Control: no-cache, must-revalidate
+  X-Robots-Tag: noindex

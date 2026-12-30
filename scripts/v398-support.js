@@ -232,6 +232,7 @@ async function loadThread(older=false,quiet=false){
   if(older||messages.length===0)hasOlderMessages=b.messages.length===50;
   const changed=older||messages.at(-1)?.id!==b.messages.at(-1)?.id;
   if(changed){
+   if(quiet&&messages.length&&b.messages.at(-1)?.sender_id!==owner)window.CartanApp?.notify('support',owner);
    const node=$('.cc398-support-messages'),nearBottom=node.scrollHeight-node.scrollTop-node.clientHeight<80,prior=node.scrollHeight;
    if(older)messages=[...b.messages,...messages];else if(messages.length&&b.messages.length)messages=[...messages.filter(m=>m.id<b.messages[0].id),...b.messages];else messages=b.messages;
    node.innerHTML=(hasOlderMessages?btn('Mensajes anteriores','older'):'')+messages.map(m=>`<article class="${m.kind==='STATUS'?'event':m.from_seller?'cc-ticket-provider':m.staff?'staff':'customer'}"><strong>${m.kind==='STATUS'?'Estado':m.from_seller?(sales?'Tú · Súper Reseller':'Súper Reseller'):m.staff?(admin||sales?'ADMIN':'Soporte CLAN CARTAN'):(admin||sales?esc(customer):'Tú')}</strong><p>${esc(m.body)}</p>${m.attachment?btn("Ver captura","attachment",`data-id="${esc(m.id)}"`):""}<small>${esc(date(m.created_at))}</small></article>`).join('');
@@ -339,6 +340,15 @@ async function open(orderId){
   node.dataset.staff=sales?'seller':String(admin);
   if(seller){query='';state='OPEN';rows=[];}
   if(orderId?.ticket)await thread(orderId.ticket);else if(selectedOrder)newView(selectedOrder);
+  else if(orderId?.deletion){
+   newView();
+   $('[name=business]').value='CLAN_CARTAN';
+   $('[name=reason]').value='Otro motivo';
+   $('[name=subject]').value='Solicitud de eliminación de mi cuenta';
+   $('[name=body]').value='Solicito eliminar mi cuenta de CLAN CARTAN y los datos asociados. Quiero confirmar mi identidad y conocer qué registros deben conservarse antes de proceder.';
+   $('.cc398-support-note').textContent='Enviar esta solicitud abre un ticket privado con el ADMIN. La cuenta seguirá activa hasta que se verifique tu identidad y se tramite la eliminación.';
+   $('[data-support-form=create] [type=submit]').textContent='Enviar solicitud al ADMIN';
+  }
   else if(orderId?.referral){
    newView();
    $('[name=business]').value='CLAN_CARTAN';
@@ -389,7 +399,11 @@ async function refreshTickets(){
   }else if(inControl()){
    const id=session().userId;
    const [latest]=await api('list',{limit:1,status:'OPEN',...(!session().isAdmin?{queue:'sales'}:{})},id);
-   if(!dialog?.open&&session()?.userId===id)showAlert(!!latest&&latest.updated_at!==lastSeen);
+   if(!dialog?.open&&session()?.userId===id){
+    const fresh=!!latest&&latest.updated_at!==lastSeen;
+    if(fresh&&!launcher?.hasAttribute('data-notify'))window.CartanApp?.notify('support',id);
+    showAlert(fresh);
+   }
   }
  }catch{/* Keep the current conversation and draft on a transient network failure. */}
  finally{polling=false;}

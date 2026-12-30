@@ -1,0 +1,33 @@
+#cc77home.cc304-home .cc77intro #cartan-install {
+ position:relative!important;align-self:flex-start!important;z-index:2;display:inline-flex!important;align-items:center;justify-content:center;
+ font:700 14px/1.25 system-ui!important;letter-spacing:0!important;color:#c2fff1!important;min-height:44px!important;
+ border-radius:14px!important;border:1px solid #6ddac4b0!important;background:#123e47ed!important;
+ box-shadow:0 4px 15px #03181d30!important;gap:9px;margin:17px 0 0!important;padding:10px 17px!important;
+ cursor:pointer;transition:background .18s ease,transform .18s ease
+}
+#cc77home.cc304-home .cc77intro #cartan-install:hover {background:#10595c!important}
+#cc77home.cc304-home .cc77intro #cartan-install[hidden],#cartan-app-panel [hidden]{display:none!important}
+#cartan-app-panel{width:min(430px,calc(100vw - 28px));max-height:calc(100dvh - 36px);border:1px solid #355369;background:radial-gradient(ellipse at 8% 0%,#123949,transparent 60%),#0c1b2d;color:#f4faff;padding:0;
+ border-radius:26px;box-shadow:0 24px 80px #0007;overflow:auto;overscroll-behavior:contain;font:15px/1.5 system-ui;margin:auto}
+#cartan-app-panel::backdrop{background:#010914bf;backdrop-filter:blur(6px)}
+#cartan-app-panel .cartan-sheet {position:relative;padding:clamp(18px,5vw,28px)}
+#cartan-app-panel header{display:flex;align-items:center;padding:0 31px 0 0;gap:13px;background:none;border:0}
+#cartan-app-panel img{border-radius:18px;border:1px solid #4d7886}
+#cartan-app-panel small{font-size:11px;font-weight:800;color:#78ebd1;letter-spacing:.13em}
+#cartan-app-panel h2{color:#fff;font:760 clamp(20px,5vw,26px)/1.2 system-ui;letter-spacing:-.04em;margin:4px 0 0}
+#cartan-app-panel h3{font:700 17px/1.35 system-ui;color:white;margin:18px 0 10px}
+#cartan-app-panel p{font:400 15px/1.55 system-ui;color:#c4d8e8;margin:15px 0}
+#cartan-app-panel ol{list-style:none;padding:0;margin:11px 0 0;counter-reset:step}
+#cartan-app-panel li{counter-increment:step;display:block;position:relative;padding:14px 2px 14px 43px;border-top:1px solid #37526675}
+#cartan-app-panel li:before{content:counter(step);position:absolute;inset:12px auto auto 0;width:30px;height:30px;text-align:center;border-radius:10px;background:#12434b;color:#7debd8;font:750 14px/30px system-ui}
+#cartan-app-panel button{display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;border-radius:14px;background:#173149;border:1px solid #3b536e;color:#effcff;font:700 14px/1.3 system-ui;min-height:44px;padding:10px 13px;width:100%;margin:8px 0 0}
+#cartan-app-panel :is([data-app-action=install],[data-app-action=confirm]){background:#63e5cc;color:#072a2d;border:none}
+#cartan-app-panel [data-app-action=close]{position:absolute;right:12px;top:12px;width:42px;margin:0;font-size:22px;line-height:20px;padding:0;border:0;background:transparent;color:#bad4e2}
+#cartan-app-panel [data-app-action=delete]{color:#fec4c5}
+#cartan-app-panel [role=status]{color:#88e4d9;font-size:14px}
+#cartan-app-panel [role=status]:empty{display:none}
+#cartan-app-panel button:focus-visible,#cartan-install:focus-visible{outline:3px solid #ffce58;outline-offset:2px}
+@media(display-mode:standalone){
+ #cc77home.cc304-home{padding-bottom:env(safe-area-inset-bottom)!important}
+ #cc77home.cc304-home .cc77intro #cartan-install{display:none!important}
+}

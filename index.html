@@ -19,14 +19,23 @@
  }
 })();
 </script>
-<script src="/scripts/v394-social-auth.js?v=479s1"></script>
+<script src="/scripts/v394-social-auth.js?v=479a1"></script>
 <title>CLAN CARTAN E.I.R.L. | Portal de servicios</title>
 <meta name="author" content="CLAN CARTAN EIRL.">
 <meta name="contact" content="clancartan@gmail.com">
 <link rel="canonical" href="https://www.clancartan.com/">
 <meta property="og:url" content="https://www.clancartan.com/">
 <meta property="og:site_name" content="CLAN CARTAN E.I.R.L.">
-<meta name="theme-color" content="#07070d">
+<meta name="theme-color" content="#081427">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/cartan-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/cartan-192.png">
+<meta name="apple-mobile-web-app-title" content="CLAN CARTAN">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="/styles/cartan-app.css?v=1">
+<script src="/scripts/cartan-app.js?v=1" defer></script>
 <meta name="cc-deploy-version" content="V479-20261224">
 <link rel="stylesheet" href="/styles/ui-icons.css?v=407">
 <script src="/scripts/ui-icons.js?v=470"></script>
@@ -2563,7 +2572,7 @@ body.light .ccc-v50-maker-divider{background:#d7dce2}
 <link rel="stylesheet" href="styles/v246-admin-users.css?v=316">
 <link rel="stylesheet" href="styles/v260-all-business-ui.css?v=389">
 <link rel="stylesheet" href="styles/v389-stream-premium.css?v=389">
-<link rel="stylesheet" href="/styles/social-access.css?v=479s1">
+<link rel="stylesheet" href="/styles/social-access.css?v=479a1">
 <link rel="stylesheet" href="/styles/businesses.css?v=479e2">
 <link rel="stylesheet" href="/styles/platform.css?v=479e1">
 <link rel="stylesheet" href="/styles/external-workspace.css?v=479e1">
@@ -4810,7 +4819,7 @@ function lnDownloadPdf(id){const l=lnLoan(id);if(!l)return notify('No autorizado
 <p class="ccp1-consent-note">Puedes modificar o retirar la autorización publicitaria desde tu perfil.</p>
 <p style="font-size:11px;color:#a6b6c9">Tu correo electrónico requerirá confirmación para proteger el acceso.</p>
 </fieldset></div><p id="cc-register-help" class="cc-small" style="display:none">Registra tu correo y contraseña. La contraseña debe tener al menos 12 caracteres. Luego confirma tu correo electrónico si se solicita.</p><section id="cc91-confirm" role="status" aria-live="polite" style="display:none;text-align:left;background:#0c2c30;border:1px solid #2b9b91;border-radius:14px;padding:17px;margin:12px 0"><h3 style="margin:0 0 8px;color:#aeefd0">✉️ Verificación de correo electrónico</h3><p style="margin:0 0 8px">Hemos enviado un código de 8 dígitos a tu correo electrónico:</p><strong id="cc91-email" style="overflow-wrap:anywhere;color:#fff"></strong><div id="cc106otp" style="display:flex;gap:7px;margin:14px 0"><input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="Dígito 1"><input inputmode="numeric" maxlength="1" aria-label="Dígito 2"><input inputmode="numeric" maxlength="1" aria-label="Dígito 3"><input inputmode="numeric" maxlength="1" aria-label="Dígito 4"><input inputmode="numeric" maxlength="1" aria-label="Dígito 5"><input inputmode="numeric" maxlength="1" aria-label="Dígito 6"><input inputmode="numeric" maxlength="1" aria-label="Dígito 7"><input inputmode="numeric" maxlength="1" aria-label="Dígito 8"></div><button id="cc106verify" type="button" style="background:#5a86e5;color:#fff;width:100%;padding:12px;border:0;border-radius:10px;font-weight:700">Verificar cuenta</button><p style="font-size:13px;margin:11px 0 0">Escribe el código de 8 dígitos que recibiste para verificar tu cuenta.</p><p style="font-size:12px;color:#bbccda;margin:8px 0 0">¿No recibiste el código? Revisa Spam o usa Reenviar.</p></section><p id="cc-real-status" class="cc-error" role="status"></p><p class="cc-small">Protege tu cuenta. Nunca compartas tu contraseña ni tus códigos de verificación.</p></div></div>
-<script src="scripts/parte1-registro.js?v=171"></script>
+<script src="scripts/parte1-registro.js?v=171a"></script>
 <script>
 /* V52 pilot: server-verified identity + role; UI and all business data remain demonstrative.
    Publishable browser key, not a privileged service-role credential. */
@@ -4818,6 +4827,7 @@ function lnDownloadPdf(id){const l=lnLoan(id);if(!l)return notify('No autorizado
 'use strict';
 const root='https://pqalxtrcyrpmwqdlibqd.supabase.co';
 const key='sb_publishable_nsp19gAqsdRak3JqWpusUg_Qd6mQr0n';
+let googleConfirmEmail='';
 const otpInputs=Array.from(document.querySelectorAll('#cc106otp input'));
 const otpBox=document.getElementById('cc91-confirm');
 otpInputs.forEach((box,index)=>{
@@ -4837,10 +4847,21 @@ document.getElementById('cc106verify').addEventListener('click',async function()
  this.disabled=true;
  document.getElementById('cc-real-status').textContent='Verificando código…';
  try{
-  await api('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:'email',email,token})});
+  const google=googleConfirmEmail===email&&!!email;
+  const install=google?window.cc394BeginOAuthSession?.():null;
+  if(google&&!install)throw Error();
+  const auth=await api('/auth/v1/verify',{method:'POST',body:JSON.stringify({type:'email',email,token})});
+  if(google){
+   if(!auth?.access_token||!auth.refresh_token||auth.user?.email?.toLowerCase()!==email||
+     googleConfirmEmail!==email||!await install(auth)){
+    if(auth?.access_token)void api('/auth/v1/logout?scope=local',{method:'POST'},auth.access_token).catch(()=>{});
+    status.textContent='Correo confirmado. Selecciona Continuar con Google para ingresar.';return;
+   }
+   googleConfirmEmail='';
+  }
   otpBox.style.display='none';
   otpInputs.forEach(x=>x.value='');
-  document.getElementById('cc-real-status').textContent='✓ Correo confirmado. Ya puedes iniciar sesión con tu correo y contraseña.';
+  document.getElementById('cc-real-status').textContent=google?'Correo confirmado. Ya puedes ingresar con Google.':'✓ Correo confirmado. Ya puedes iniciar sesión con tu correo y contraseña.';
   document.getElementById('cc90-resend').style.display='none';
  }catch(e){document.getElementById('cc-real-status').textContent='Código incorrecto o vencido. Revisa el correo o solicita uno nuevo.';}
  finally{this.disabled=false;}
@@ -4872,7 +4893,10 @@ document.getElementById('cc90-resend').addEventListener('click',async function()
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){status.textContent='Escribe tu correo registrado para solicitar la confirmación.';return;}
  this.disabled=true;status.textContent='Solicitando nuevo código de confirmación…';
  try{
-  await api('/auth/v1/resend',{method:'POST',body:JSON.stringify({type:'signup',email,gotrue_meta_security:{captcha_token:window.cc123CaptchaToken?.()}})});
+  if(googleConfirmEmail){
+   if(googleConfirmEmail!==email)throw Error('Usa el correo de Google seleccionado en el registro.');
+   await api('/auth/v1/otp',{method:'POST',body:JSON.stringify({email,create_user:false,gotrue_meta_security:{captcha_token:window.cc123CaptchaToken?.()}})});
+  }else await api('/auth/v1/resend',{method:'POST',body:JSON.stringify({type:'signup',email,gotrue_meta_security:{captcha_token:window.cc123CaptchaToken?.()}})});
   status.textContent='Si el correo está registrado y pendiente, recibirás un nuevo mensaje de confirmación. Revisa también la carpeta de spam.';
  }catch(e){status.textContent='No se pudo solicitar el reenvío: '+String(e.message||'Intenta nuevamente.');}
  finally{this.disabled=false;window.cc123ResetCaptcha?.('auth');}
@@ -5176,6 +5200,7 @@ if(invitationInUrl&&/^CLAN[1-9][0-9]{0,14}$/i.test(invitationInUrl)){
 }
 
 function setRegisterMode(next){
+ googleConfirmEmail='';
  gate.toggleAttribute('data-signup',next);
  registering=next;status.dataset.kind='neutral';
  // Los consentimientos solo son obligatorios al crear una cuenta.
@@ -5203,7 +5228,8 @@ async function register(event){
  try{
   const email=document.getElementById('cc-real-email').value.trim().toLowerCase();
   const password=document.getElementById('cc-real-pass').value;
-  if(password.length<12)throw Error('Utiliza una contraseña de al menos 12 caracteres.');
+  const google=window.ccGoogleRegistration?.matches(email)===true;
+  if(!google&&password.length<12)throw Error('Utiliza una contraseña de al menos 12 caracteres.');
   const name=document.getElementById('cc-v81-name').value.trim();
   const country=document.getElementById('cc-v81-country').value;
   const docType=document.getElementById('cc-v81-doctype').value;
@@ -5220,13 +5246,13 @@ async function register(event){
    termsAccepted:document.getElementById('cc-v81-terms').checked,
    privacyAccepted:document.getElementById('cc164-privacy').checked,
    marketingAccepted:document.getElementById('cc161-marketing').checked
-  });
+  },{emailCode:google});
   if(!validation?.ok)throw Error(validation?.message||'No se cargó el validador del registro. Actualiza e intenta de nuevo.');
   if(name.length<5 || !name.includes(' '))throw Error('Escribe tu nombre completo.');
   if(!documentNumber || documentNumber.length<4)throw Error('Ingresa tu documento de identidad.');
   if(!/^\+[0-9]{1,4}$/.test(dial)||phone.length<6||phone.length>15)throw Error('Revisa el código internacional y el número de celular.');
   if(!region||!province||!district)throw Error('Completa tu ubicación.');
-  if(password!==document.getElementById('cc-v81-confirm').value)throw Error('Las contraseñas no coinciden.');
+  if(!google&&password!==document.getElementById('cc-v81-confirm').value)throw Error('Las contraseñas no coinciden.');
   if(!ccParte1LegalReady())throw Error('Revisa los Términos y la Política de privacidad para continuar.');
   const invitationCode=inviteInput.value.trim().toUpperCase();
   if(invitationCode){
@@ -5238,12 +5264,17 @@ async function register(event){
   }
   const siteHost=window.location.hostname.toLowerCase();
    const authRedirect=['www.clancartan.com','clancartan.com','clan-cartan.pages.dev'].includes(siteHost)?window.location.origin+'/':'https://clan-cartan.pages.dev/';
-   const result=await api('/auth/v1/signup?redirect_to='+encodeURIComponent(authRedirect),{method:'POST',body:JSON.stringify({email,password,data:{display_name:name,full_name:name,country,document_type:docType,document_number:documentNumber,phone:dial+phone,region,province,district,other_country:document.getElementById('cc-v82-other-country').value.trim(),preferred_currency:document.getElementById('cc-v82-currency').value,terms_version:'V161-20261021',privacy_version:'V161-20261021',legal_accepted:true,data_processing_accepted:document.getElementById('cc164-privacy').checked,data_processing_version:'V164-20261023',marketing_consent:document.getElementById('cc161-marketing').checked,invitation_code:invitationCode||null,invite_business:invitationCode?(invitationCode.startsWith('CLAN')?null:invitationCode.startsWith('ALQUILER')?'MI_ALQUILER':invitationCode.startsWith('COCHERA')?'MI_COCHERA':invitationCode.startsWith('BULL')?'STREAM_BULLS':'COBRA_YA'):null,preferred_service:document.getElementById('cc111-business').value},gotrue_meta_security:{captcha_token:window.cc123CaptchaToken?.()}})});
+   const data={display_name:name,full_name:name,country,document_type:docType,document_number:documentNumber,phone:dial+phone,region,province,district,other_country:document.getElementById('cc-v82-other-country').value.trim(),preferred_currency:document.getElementById('cc-v82-currency').value,terms_version:'V161-20261021',privacy_version:'V161-20261021',legal_accepted:true,data_processing_accepted:document.getElementById('cc164-privacy').checked,data_processing_version:'V164-20261023',marketing_consent:document.getElementById('cc161-marketing').checked,invitation_code:invitationCode||null,invite_business:invitationCode?(invitationCode.startsWith('CLAN')?null:invitationCode.startsWith('ALQUILER')?'MI_ALQUILER':invitationCode.startsWith('COCHERA')?'MI_COCHERA':invitationCode.startsWith('BULL')?'STREAM_BULLS':'COBRA_YA'):null,preferred_service:document.getElementById('cc111-business').value};
+   const gotrue_meta_security={captcha_token:window.cc123CaptchaToken?.()};
+   const result=google?
+     await api('/auth/v1/otp?redirect_to='+encodeURIComponent(authRedirect),{method:'POST',body:JSON.stringify({email,create_user:true,data,gotrue_meta_security})}):
+     await api('/auth/v1/signup?redirect_to='+encodeURIComponent(authRedirect),{method:'POST',body:JSON.stringify({email,password,data,gotrue_meta_security})});
   document.getElementById('cc-real-pass').value='';
   if(result?.access_token){setRegisterMode(false);status.textContent='Cuenta creada. Inicia sesión con tu correo y contraseña. Los servicios se activan por separado.';}
   else{
    setRegisterMode(false);
    document.getElementById('cc-real-email').value=email;
+   googleConfirmEmail=google?email:'';
    document.getElementById('cc91-email').textContent=email;
    document.getElementById('cc91-confirm').style.display='block';
    otpInputs.forEach(x=>x.value='');otpInputs[0].focus();
@@ -6271,7 +6302,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <script src="scripts/v479-admin-users.js?v=479p1"></script>
 <link id="cc169-public-catalog-style" rel="stylesheet" href="styles/v169-catalogo-perfil.css?v=452">
 <script id="cc169-public-catalog-script" src="scripts/v169-catalogo-unico.js?v=479e1" defer></script>
-<script src="scripts/v151-portal-polish.js?v=479r1"></script>
+<script src="scripts/v151-portal-polish.js?v=479a1"></script>
 <script src="scripts/v311-business-dialogs.js?v=317" defer></script>
 <link rel="stylesheet" href="styles/v318-delivery-codes.css?v=319">
 <script src="scripts/v318-delivery-codes.js?v=479b1" defer></script>
@@ -6326,7 +6357,7 @@ body:not(.light) .ccc-v14-panel .table tr:hover td{background:#0a344a55!importan
 <script defer src="/scripts/stream-premium-visual.js?v=2"></script>
 <link rel="stylesheet" href="styles/v398-support.css?v=479r2">
 <link rel="stylesheet" href="/styles/panel-shared.css?v=458">
-<script src="scripts/v398-support.js?v=479r2"></script>
+<script src="scripts/v398-support.js?v=479a1"></script>
 <script src="/scripts/v420-panel-contact.js?v=442" defer></script>
 </body>
 </html>

@@ -80,6 +80,95 @@
     if (submit) new MutationObserver(sync).observe(submit,{ attributes:true, attributeFilter:['disabled'] });
     gate.querySelector('#cc-register-toggle')?.addEventListener('click', () => { message.textContent = ''; });
     form.addEventListener('submit', () => { message.textContent = ''; });
+    // Google fills the public profile. Supabase verifies the email independently
+    // and enforces the same declarations before creating a new account.
+    function googleSignup() {
+      const email=gate.querySelector('#cc-real-email'),name=gate.querySelector('#cc-v81-name');
+      const controls=document.createElement('section');
+      controls.className='cc-google-register';controls.hidden=true;
+      const select=document.createElement('button'),info=document.createElement('p');
+      select.type='button';info.setAttribute('role','status');
+      controls.append(select,info);form.before(controls);
+      const password=gate.querySelector('#cc-real-pass'),confirm=gate.querySelector('#cc-v81-confirm');
+      const help=gate.querySelector('#cc-register-help');
+      const oldHelp=help.textContent;
+      let ready=false,requesting=false,active='',seq=0,clientId,loading;
+      const signup=()=>gate.hasAttribute('data-signup');
+      const pending=()=>gate.querySelector('#cc-register-toggle')?.disabled;
+      function reset(){
+        seq++;requesting=false;select.disabled=false;
+        if(active&&gate.querySelector('#cc91-confirm')?.style.display!=='block')email.value='';
+        active='';email.readOnly=false;password.required=true;
+        gate.removeAttribute('data-google-signup');help.textContent=oldHelp;
+        select.innerHTML=icons.google;select.append('Registrarme con Google');
+        info.textContent='Usa tu nombre y correo de Google. Confirmarás el correo con un código de CLAN CARTAN.';
+      }
+      async function prepare(){
+        if(!signup()){reset();controls.hidden=true;return;}
+        if(ready){controls.hidden=false;return;}
+        if(loading)return;
+        loading=true;
+        try{
+          const res=await fetch(root+'/functions/v1/cc-google-client',{headers:{apikey:key},cache:'no-store',signal:AbortSignal.timeout(8500)});
+          if(!res.ok)return;
+          clientId=(await res.json()).client_id;
+          if(!/^[0-9]{3,32}-[a-z0-9_-]{8,150}\.apps\.googleusercontent\.com$/i.test(clientId||''))return;
+          if(!window.google?.accounts?.oauth2){
+            await new Promise((resolve,reject)=>{
+              const sdk=document.createElement('script');
+              sdk.src='https://accounts.google.com/gsi/client';sdk.async=true;
+              sdk.onload=resolve;sdk.onerror=reject;document.head.append(sdk);
+            });
+          }
+          if(!window.google?.accounts?.oauth2)return;
+          ready=true;controls.hidden=!signup();
+        }catch{/* Email registration remains available. */}
+        finally{loading=false;}
+      }
+      select.addEventListener('click',()=>{
+        if(!signup()||pending()||requesting)return;
+        if(active){reset();email.focus();return;}
+        const turn=++seq;
+        const here=()=>turn===seq&&signup()&&!pending()&&!window.CC_V53_SESSION&&gate.style.display!=='none';
+        const done=()=>{if(seq===turn){select.disabled=false;requesting=false;}};
+        const failed=()=>{
+          if(here())info.textContent='No se completó la selección. Intenta de nuevo o usa el registro con correo.';
+          done();
+        };
+        requesting=true;select.disabled=true;
+        info.textContent='Selecciona tu cuenta de Google…';
+        try{
+          window.google.accounts.oauth2.initTokenClient({
+            client_id:clientId,scope:'openid email profile',prompt:'select_account',
+            include_granted_scopes:false,error_callback:failed,
+            callback:async response=>{
+              if(!here()||!response?.access_token||response.error){failed();return;}
+              try{
+                const profile=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{
+                  headers:{Authorization:'Bearer '+response.access_token},credentials:'omit',
+                  redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)
+                });
+                if(!profile.ok)throw Error();
+                const person=await profile.json();
+                if(person.email_verified!==true||typeof person.email!=='string'||!person.email.includes('@'))throw Error();
+                if(!here())return;
+                active=person.email.trim().toLowerCase();email.value=active;email.readOnly=true;
+                if(!name.value.trim()&&person.name)name.value=String(person.name).slice(0,150);
+                password.value='';confirm.value='';password.required=false;
+                gate.setAttribute('data-google-signup','');
+                select.textContent='Usar otro método';
+                info.textContent='Correo de Google seleccionado. Completa el perfil y confirma con el código que recibirás por correo.';
+                help.textContent='Después de confirmar, podrás ingresar con Google.';
+              }catch{failed();}finally{done();}
+            }
+          }).requestAccessToken();
+        }catch{failed();}
+      });
+      reset();
+      window.ccGoogleRegistration=Object.freeze({matches:value=>!!active&&signup()&&value===active});
+      new MutationObserver(prepare).observe(gate,{attributes:true,attributeFilter:['data-signup']});
+      void prepare();
+    }
     async function availability() {
       if (!canonical) return;
       try {
@@ -87,7 +176,8 @@
           cache: 'no-store', headers: { apikey: key }, signal: AbortSignal.timeout(9000)
         });
         if (!response.ok) return;
-        const { external } = await response.json();
+        const { external,disable_signup } = await response.json();
+        if(external?.google&&external?.email&&disable_signup===false)googleSignup();
         for (const [name,button] of Object.entries(buttons)) button.hidden = external?.[name] !== true;
         sync();
       } catch { /* Email stays usable if the settings endpoint is unreachable. */ }

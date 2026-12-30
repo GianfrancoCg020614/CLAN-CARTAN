@@ -2702,6 +2702,7 @@ function profile(page){
  page.append(form);
  if(verified&&data.superPermission&&!data.admin)page.append(supplierProfile());
  if(window.cc394OpenPassword)page.append(button('Cambiar contraseña',()=>window.cc394OpenPassword(),'cc166-secondary'));
+ if(window.CartanApp)page.append(button('App y seguridad',()=>window.CartanApp.settings(),'cc166-secondary'));
  page.append(button('Mis autorizaciones de correo',()=>nav('mailboxes'),'cc166-secondary'));
  if(verified&&data.admin)page.append(button('Correos de confirmación de depósitos',()=>nav('recharge-mail'),'cc166-secondary'));
  if(!profileEmail&&profileEmailOwner!==user&&!profileEmailLoading)void loadEmail();
@@ -4409,6 +4410,7 @@ async function load({background=false}={}){
   verified=true;
   window.cc326Wallet?.accept({userId:id,jwt,wallet:financeWallet});
   if(background&&!data.admin)updateBalanceLabels(financeWallet);
+  if(!data.admin)window.CartanApp?.observe(id,shopOrders,moves);
   if(!data.admin&&ownPendingState==='idle')void loadOwnPendingRequest(false,true);
   if(data.profile?.full_name&&session()?.userId===id){session().displayName=data.profile.full_name;window.cc95RenderUser?.();}
   const page=el('cc166-content');
