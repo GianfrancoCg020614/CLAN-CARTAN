@@ -119,3 +119,18 @@ html[data-cc-theme] #cc398-support-dialog {
 #cc398-support-dialog .cc-service-case p {margin:9px 0}
 #cc398-support-dialog .cc-thread:has(.cc-service-case:not([hidden]))>*:not(.cc398-support-messages) {flex-shrink:0}
 #cc398-support-dialog .cc-thread:has(.cc-service-case:not([hidden])) .cc398-support-messages {min-height:185px}
+
+/* Keep personal questions separate from reports on sales in Control. */
+#cc398-support-dialog .cc-sales-switch {background:var(--support-alt);border:1px solid var(--support-line);border-radius:16px;gap:4px;padding:4px}
+#cc398-support-dialog .cc-sales-switch button {border:none;border-radius:12px;min-height:42px}
+#cc398-support-dialog .cc-sales-switch button[aria-pressed=true] {background:var(--ea-primary)!important;color:#082d25!important}
+#cc398-support-dialog .cc398-support-list [data-support=ticket] .cc-review-flag,
+#cc398-support-dialog .cc-service-case .cc-review-flag {color:var(--ea-gold);font-weight:650}
+#cc398-support-dialog .cc398-support-list .cc-review-flag {justify-self:start;padding:4px 9px;border-radius:8px;background:color-mix(in srgb,#ffca44 12%,var(--support-bg))}
+#cc398-support-dialog .cc398-support-messages article.cc-ticket-provider strong {color:var(--ea-gold)}
+#cc398-support-dialog[data-staff=seller] .cc398-support-messages article.cc-ticket-provider {
+ align-self:flex-end;border-radius:16px 4px 16px 16px;
+ background:color-mix(in srgb,var(--ea-green) 13%,var(--support-bg));border:1px solid color-mix(in srgb,var(--ea-green) 25%,var(--support-bg))
+}
+#cc398-support-dialog[data-staff=seller] .cc398-support-messages article.cc-ticket-provider strong {color:var(--ea-green)}
+#cc398-support-dialog .cc-hold-actions [data-choice=review] {background:var(--ea-yellow);color:#30250b;border:none}

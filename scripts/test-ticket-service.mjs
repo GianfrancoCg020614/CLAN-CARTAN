@@ -145,4 +145,84 @@ export async function check(db) {
   await assert.rejects(call(admin,'refund',{...d,expected_pen:20}),/liquidación/);
   assert.equal(await state(),'SUSPENDED');assert.equal(await wallet(),2);
  });
+ const seller=user.slice(0,-1)+'4',outside=user.slice(0,-1)+'5';
+ const chat=(who,action,data,otp=true)=>call(who,action,data,otp,'cc_support398');
+ const canViewFile=async(who,id,otp=true)=>{
+  await db.query("select set_config('request.jwt.claim.sub',$1,true),set_config('fixture.otp',$2,true)",[who,otp?'yes':'no']);
+  await db.exec('set local role authenticated');
+  const a=await value("select cc_internal.support398_file_access('"+id+"/photo.jpg') ok");
+  await db.exec('reset role');return a.ok;
+ };
+ await run('El vendedor ve solo sus fallas en Control y conversa sin datos de la billetera',async()=>{
+  const normal=await chat(user,'create',{request_id:randomUUID(),reason:'Ayuda con mi compra',order_id:order,body:'Consulta privada'});
+  const d=report();await call(user,'report',d);
+  const queue={queue:'sales'},msg={ticket_id:d.ticket_id,request_id:randomUUID(),body:'Vamos a revisarlo.'};
+  assert.equal((await chat(seller,'context',{})).seller,true);
+  assert.equal((await chat(seller,'context',{},false)).seller,false);
+  assert.deepEqual(await chat(seller,'list',{}),[]);
+  await assert.rejects(chat(seller,'list',queue,false),/Control/);
+  assert.deepEqual(await chat(outside,'list',queue),[]);
+  const sales=await chat(seller,'list',queue);
+  assert.equal(sales.length,1);assert.equal(sales[0].id,d.ticket_id);
+  assert.equal(sales[0].customer_email,null);
+  await assert.rejects(chat(seller,'thread',{ticket_id:normal.id}),/no disponible/);
+  await assert.rejects(chat(seller,'thread',d,false),/no disponible/);
+  await assert.rejects(chat(outside,'thread',d),/no disponible/);
+  await assert.rejects(chat(outside,'send',msg),/no disponible/);
+  await assert.rejects(chat(seller,'status',{...d,status:'RESOLVED'}),/ADMIN/);
+  assert.equal(await canViewFile(seller,d.ticket_id),true);
+  assert.equal(await canViewFile(seller,normal.id),false);
+  assert.equal(await canViewFile(seller,d.ticket_id,false),false);
+  assert.equal(await canViewFile(outside,d.ticket_id),false);
+  await chat(seller,'send',msg);await chat(seller,'send',msg);
+  const sent=(await chat(user,'thread',d)).messages.filter(m=>m.from_seller);
+  assert.equal(sent.length,1);assert.equal(sent[0].body,msg.body);
+  const t=await chat(seller,'thread',d);assert.equal(t.ticket.owner_id,undefined);
+  assert.ok(t.messages.every(m=>!m.sender_id));
+  const h=await call(seller,'details',d);
+  assert.equal(h.can_resume,true);assert.equal(h.can_decide,false);assert.equal(h.refund_pen,null);
+  await assert.rejects(call(outside,'resume',d),/ADMIN/);
+  await assert.rejects(call(seller,'resume',d,false),/ADMIN/);
+  await assert.rejects(call(seller,'refund',{...d,expected_pen:20}),/ADMIN/);
+  await db.exec("update public.cc_portal_super_resellers set enabled=false");
+  await assert.rejects(call(seller,'resume',d),/ADMIN/);
+  await assert.rejects(chat(seller,'thread',d),/no disponible/);
+  await db.exec("update public.cc_portal_super_resellers set enabled=true");
+  await call(seller,'resume',d);
+  assert.equal((await call(seller,'resume',d)).already_processed,true);
+  assert.equal(await wallet(),2);assert.equal(await state(),'ACTIVE');
+  assert.equal((await chat(admin,'thread',d)).ticket.status,'RESOLVED');
+  assert.equal((await chat(seller,'list',{...queue,status:'RESOLVED'})).length,1);
+  await assert.rejects(call(admin,'refund',{...d,expected_pen:20}),/otra decisión/);
+ });
+ await run('Revisión mantiene la pausa y exige ADMIN con OTP para acreditar una sola vez',async()=>{
+  const d=report();await call(user,'report',d);
+  await assert.rejects(call(outside,'review',d),/ADMIN/);
+  await assert.rejects(call(user,'review',d),/ADMIN/);
+  await call(seller,'review',d);
+  assert.equal((await call(seller,'review',d)).already_processed,true);
+  assert.equal(await wallet(),2);assert.equal(await state(),'SUSPENDED');
+  assert.equal((await chat(admin,'list',{}))[0].review_pending,true);
+  assert.equal((await call(seller,'details',d)).can_resume,false);
+  await assert.rejects(call(seller,'resume',d),/ADMIN/);
+  await assert.rejects(call(seller,'refund',{...d,expected_pen:20}),/ADMIN/);
+  await assert.rejects(call(admin,'refund',{...d,expected_pen:20},false),/ADMIN/);
+  await call(admin,'refund',{...d,expected_pen:20});
+  assert.equal(await wallet(),22);assert.equal(await state(),'CANCELLED');
+  assert.equal((await call(seller,'details',d)).review_pending,false);
+ });
+ await run('El ADMIN puede solucionar después de la revisión sin abono',async()=>{
+  const d=report();await call(user,'report',d);
+  await call(seller,'review',d);await call(admin,'resume',d);
+  assert.equal(await wallet(),2);assert.equal(await state(),'ACTIVE');
+ });
+ await run('La renovación y el servicio original deben ser de la misma tienda',async()=>{
+  await extra(true);
+  await db.exec("update public.cc_portal_stream_orders set seller_id='"+outside+"' where id='"+second+"'");
+  const d={...report(),order_id:second};await call(user,'report',d);
+  for(const who of [seller,outside]){
+   assert.deepEqual(await chat(who,'list',{queue:'sales'}),[]);
+   await assert.rejects(call(who,'resume',d),/ADMIN/);
+  }
+ });
 }

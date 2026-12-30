@@ -6,6 +6,11 @@ export async function setupTickets(db){
  await db.exec(`
  alter table public.cc_portal_stream_orders add primary key(id), add column checkout_key uuid default gen_random_uuid(),
   add column seller_id uuid,add column price_pen numeric(14,2) default 30,add column admin_percent numeric default 10;
+ insert into auth.users values ('00000000-0000-0000-0000-000000000004','seller@example.test'),
+   ('00000000-0000-0000-0000-000000000005','seller2@example.test');
+ create table public.cc_portal_super_resellers(user_id uuid primary key,enabled boolean);
+ insert into public.cc_portal_super_resellers select id,true from auth.users where email like 'seller%';
+ update public.cc_portal_stream_orders set seller_id='00000000-0000-0000-0000-000000000004';
  create table public.sb_oper_accounts(id uuid primary key,capacity integer);
  insert into public.sb_oper_accounts values('50000000-0000-0000-0000-000000000001',1);
  create table public.cc_real_service_wallets(user_id uuid,service text,balance_pen numeric(14,2),updated_at timestamptz);
@@ -14,8 +19,9 @@ export async function setupTickets(db){
  create table cc_internal.finance_membership_payments(id uuid);
  create table cc_internal.finance_settlements(id uuid,status text);
  create table cc_internal.finance_settlement_lines(order_id uuid,settlement_id uuid);
- create function public.cc_control_session() returns text language sql stable as
-  $$select case when cc_internal.finance_admin() and current_setting('fixture.otp',true)='yes' then 'admin' end$$;
+ create function public.cc_control_session() returns text language sql stable security definer as
+  $$select case when current_setting('fixture.otp',true)='yes' then case when cc_internal.finance_admin() then 'admin'
+   when exists(select from public.cc_portal_super_resellers where user_id=auth.uid() and enabled) then 'superreseller' end end$$;
  ${lines(deliveries,25,31)}
  ${lines(deliveries,49,51)}
  ${lines(fin,27,37)}
@@ -30,4 +36,5 @@ export async function setupTickets(db){
   from public.cc_portal_stream_orders;
  `);
  await db.exec(readFileSync('supabase/migrations/20261229140046_ticket_service_pause.sql','utf8'));
+ await db.exec(readFileSync('supabase/migrations/20261230012049_support_seller_tickets.sql','utf8'));
 }

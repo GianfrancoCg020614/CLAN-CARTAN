@@ -4,7 +4,8 @@
 const session=()=>window.CC_V53_SESSION;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let dialog,launcher,owner='',admin=false,ticket=null,state='OPEN',query='',rows=[],busy=false,epoch=0,request=null,draft='',messages=[],focus,searchTimer,listSeq=0,threadSeq=0,uploadRequest=null,uploadPath='',purchases=[],purchaseSeq=0,hasOlderMessages=false,preferredOrder='';
-let reading=false,listing=false,hold=null;
+let reading=false,listing=false,hold=null,seller=false,sales=false;
+const inControl=()=>document.documentElement.hasAttribute('data-cc-control-verified');
 const outage='Reportar una falla',purchaseReason=value=>value===outage||value==='Ayuda con mi compra';
 const serviceApi=(action,data)=>api(action,data,owner,true);
 let business='CLAN_CARTAN',customer='',polling=false,lastSeen='',alertOwner='';
@@ -26,7 +27,13 @@ async function api(action,data={},expectedOwner=owner,service=false){
  try{
   const r=await fetch(s.root+'/rest/v1/rpc/'+(service?'cc_support_service':'cc_support398'),{method:'POST',headers:{apikey:s.key,Authorization:'Bearer '+s.jwt,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_data:data}),signal:ctl.signal});
   const b=await r.json();if(epoch!==generation||session()?.userId!==expectedOwner||session()?.jwt!==s.jwt)throw Error('La sesión cambió.');
-  if(!r.ok)throw Error(b.message||'No se pudo conectar con soporte.');return b;
+  if(!r.ok){
+   if(dialog?.open&&sales&&(r.status===403||b.code==='42501')){
+    rows=[];messages=[];hold=null;showAlert(false);close();
+   }
+   throw Error(b.message||'No se pudo conectar con soporte.');
+  }
+  return b;
  }catch(e){if(e.name==='AbortError')throw Error('La conexión tardó demasiado. Puedes reintentar con el mismo mensaje.');throw e;}finally{clearTimeout(timer);}
 }
 async function storage(path,body,file=false){
@@ -40,20 +47,26 @@ async function storage(path,body,file=false){
 function status(text,error=false){const n=$('[role=status]');if(n){n.textContent=text;n.classList.toggle('error',error);}}
 function close(){epoch++;listSeq++;threadSeq++;purchaseSeq++;clearTimeout(searchTimer);busy=false;dialog?.close();dialog?.remove();dialog=null;ticket=null;hold=null;request=null;draft='';focus?.focus?.();}
 function chrome(){
- dialog.innerHTML=`<header><div><strong>CLAN CARTAN</strong><h2 id="support398-title" class="cc-ui-icon-label">${window.CCIcons?.svg('chat')||''}Soporte humano</h2></div>${btn('×','close','aria-label="Cerrar soporte y volver a la misma vista"')}</header><p class="cc398-support-note">${admin?'Elige un ticket para hablar con quien lo creó.':'Crea un ticket y conversa aquí con un administrador.'}</p><div class="cc398-support-content"></div><p role="status" aria-live="polite"></p>`;
+ dialog.innerHTML=`<header><div><strong>CLAN CARTAN</strong><h2 id="support398-title" class="cc-ui-icon-label">${window.CCIcons?.svg('chat')||''}Soporte humano</h2></div>${btn('×','close','aria-label="Cerrar soporte y volver a la misma vista"')}</header><p class="cc398-support-note">${sales?'Resuelve fallas de tus ventas o solicita al ADMIN revisar un reembolso.':admin?'Elige un ticket para hablar con quien lo creó.':'Crea un ticket y conversa con Soporte.'}</p><div class="cc398-support-content"></div><p role="status" aria-live="polite"></p>`;
 }
 function listView(composeIfEmpty=false){
  clearTimeout(searchTimer);threadSeq++;purchaseSeq++;
- ticket=null;request=null;customer='';chrome();
- $('.cc398-support-content').innerHTML=`<h3>${admin?'Bandeja de soporte':'Mis tickets'}</h3>${admin?'':btn('+ Crear ticket','new')}<label>Buscar por nombre, asunto o código<input type="search" name="support-query" maxlength="100" value="${esc(query)}"></label><nav aria-label="Estado de consultas">${btn('Pendientes','open',`aria-pressed="${state==='OPEN'}"`)}${btn('Resueltos','resolved',`aria-pressed="${state==='RESOLVED'}"`)}</nav><div class="cc398-support-list"></div><footer>${admin?btn('+ Crear ticket','new'):''}${btn('Actualizar','refresh')}</footer>`;
- void loadList(false,false,composeIfEmpty);
+ ticket=null;hold=null;request=null;customer='';chrome();
+ $('.cc398-support-content').innerHTML=`<h3>${sales?'Reportes de mis ventas':admin?'Bandeja de soporte':'Mis tickets'}</h3>${admin||sales?'':btn('+ Crear ticket','new')}<label>Buscar por nombre, asunto o código<input type="search" name="support-query" maxlength="100" value="${esc(query)}"></label><nav aria-label="Estado de consultas">${btn('Pendientes','open',`aria-pressed="${state==='OPEN'}"`)}${btn('Resueltos','resolved',`aria-pressed="${state==='RESOLVED'}"`)}</nav><div class="cc398-support-list"></div><footer>${admin?btn('+ Crear ticket','new'):''}${btn('Actualizar','refresh')}</footer>`;
+ if(seller){
+  const nav=document.createElement('nav');nav.setAttribute('aria-label','Bandeja de soporte');
+  nav.className='cc-sales-switch';
+  nav.innerHTML=btn('Mis ventas','sales','aria-pressed="'+sales+'"')+btn('Mis consultas','mine','aria-pressed="'+!sales+'"');
+  $('.cc398-support-content').prepend(nav);
+ }
+ void loadList(false,false,composeIfEmpty&&!sales);
 }
 async function loadList(more=false,quiet=false,composeIfEmpty=false){
  const seq=++listSeq;listing=true;
  if(!quiet)status('Cargando tickets…');
  try{
   const last=more?rows.at(-1):null;
-  const found=await api('list',{status:state,query,limit:20,...(last?{before:last.updated_at,before_id:last.id}:{})});
+  const found=await api('list',{status:state,query,limit:20,...(sales?{queue:'sales'}:{}),...(last?{before:last.updated_at,before_id:last.id}:{})});
   if(seq!==listSeq||!$('.cc398-support-list'))return;
   const list=$('.cc398-support-list');
   if(composeIfEmpty&&!admin&&!found.length&&!query&&state==='OPEN'){newView();return;}
@@ -64,12 +77,18 @@ async function loadList(more=false,quiet=false,composeIfEmpty=false){
     status('Hay cambios en los tickets. Pulsa Actualizar para verlos.');return;
    }
   }
-  if(admin&&state==='OPEN'&&!query&&!more){
+  if((admin||sales)&&state==='OPEN'&&!query&&!more){
    lastSeen=found[0]?.updated_at||'';
    showAlert(false);
   }
   rows=more?[...rows,...found]:found;
-  $('.cc398-support-list').innerHTML=rows.map(t=>`<button type="button" data-support="ticket" data-id="${esc(t.id)}"><strong>${esc(t.subject)}</strong>${admin?`<span>${esc(t.customer_name||"Cliente")} · ${esc(t.customer_email||"")}</span>`:""}<small>Ticket #${esc(shortId(t.id))} · ${esc(businessLabels[t.business]||t.business)}</small><span>${esc(t.preview||'')}</span><small>${esc(date(t.updated_at))}</small></button>`).join('')||'<p class="cc398-support-empty">No hay tickets en esta lista.</p>';
+  $('.cc398-support-list').innerHTML=rows.map(t=>{
+   const name=esc([t.customer_name||'Cliente',admin&&t.customer_email].filter(Boolean).join(' · '));
+   const review=t.review_pending?'<small class="cc-review-flag">Revisión de ADMIN pendiente</small>':'';
+   return '<button type="button" data-support="ticket" data-id="'+esc(t.id)+'"><strong>'+esc(t.subject)+'</strong>'+
+    (admin||sales?'<span>'+name+'</span>':'')+review+'<small>Ticket #'+esc(shortId(t.id))+' · '+esc(businessLabels[t.business]||t.business)+'</small>'+
+    '<span>'+esc(t.preview||'')+'</span><small>'+esc(date(t.updated_at))+'</small></button>';
+  }).join('')||'<p class="cc398-support-empty">'+(sales?'No hay reportes de ventas en esta lista.':'No hay tickets en esta lista.')+'</p>';
   if(found.length===20)$('.cc398-support-list').insertAdjacentHTML('beforeend',btn('Cargar más','more'));
   status('');
  }catch(e){if(!quiet&&seq===listSeq&&dialog?.open&&!ticket)status(e.message,true);}finally{if(seq===listSeq)listing=false;}
@@ -77,7 +96,7 @@ async function loadList(more=false,quiet=false,composeIfEmpty=false){
 function newView(orderId=''){
  clearTimeout(searchTimer);preferredOrder=orderId;
  listSeq++;ticket=null;request=crypto.randomUUID();chrome();
- $('.cc398-support-content').innerHTML=`${btn('← Volver a mis tickets','list')}<h3>¿Cuál es el problema?</h3><form data-support-form="create"><label>Motivo<select name="reason"><option>Reportar una falla</option><option>Ayuda con mi compra</option>${topics.map(t=>`<option>${esc(t)}</option>`).join('')}<option>Información de producto</option><option>Propuesta de proveedor</option><option>Otro motivo</option></select></label><label data-support-business>Negocio<select name="business"><option value="CLAN_CARTAN">CLAN CARTAN</option><option value="COBRA_YA">COBRA YA</option><option value="MI_COCHERA">MI COCHERA</option><option value="MI_ALQUILER">MI ALQUILER</option><option value="STREAM_BULLS">STREAM BULL’S</option></select></label><div class="cc399-purchase-fields" hidden><label>Pedido<select name="order_id" aria-label="Seleccionar mi compra"></select></label><div class="cc399-purchase-pagination"></div><label>Producto<select name="order_product" aria-label="Producto del pedido" disabled></select></label></div><label class="cc-hold-consent" hidden><input type="checkbox" name="pause"><span><strong>Pausar solo este servicio</strong>Al enviar el reporte, se detiene su vigencia. Cuando se solucione, recuperarás el tiempo restante. Un reembolso requiere aprobación del administrador.</span></label><label data-support-subject>Asunto (opcional)<input name="subject" minlength="3" maxlength="160"></label><label>Cuéntanos qué pasó<textarea name="body" required maxlength="4000" rows="4" placeholder="Describe qué ocurrió. No incluyas contraseñas ni códigos de acceso."></textarea></label><button type="submit">Crear ticket y abrir chat</button></form>`;
+ $('.cc398-support-content').innerHTML=`${btn('← Volver a mis tickets','list')}<h3>¿Cuál es el problema?</h3><form data-support-form="create"><label>Motivo<select name="reason"><option>Reportar una falla</option><option>Ayuda con mi compra</option>${topics.map(t=>`<option>${esc(t)}</option>`).join('')}<option>Información de producto</option><option>Propuesta de proveedor</option><option>Otro motivo</option></select></label><label data-support-business>Negocio<select name="business"><option value="CLAN_CARTAN">CLAN CARTAN</option><option value="COBRA_YA">COBRA YA</option><option value="MI_COCHERA">MI COCHERA</option><option value="MI_ALQUILER">MI ALQUILER</option><option value="STREAM_BULLS">STREAM BULL’S</option></select></label><div class="cc399-purchase-fields" hidden><label>Pedido<select name="order_id" aria-label="Seleccionar mi compra"></select></label><div class="cc399-purchase-pagination"></div><label>Producto<select name="order_product" aria-label="Producto del pedido" disabled></select></label></div><label class="cc-hold-consent" hidden><input type="checkbox" name="pause"><span><strong>Pausar solo este servicio</strong>El vendedor y el ADMIN verán este chat y sus capturas. El tiempo se conserva hasta la solución. Solo el ADMIN aprueba reembolsos.</span></label><label data-support-subject>Asunto (opcional)<input name="subject" minlength="3" maxlength="160"></label><label>Cuéntanos qué pasó<textarea name="body" required maxlength="4000" rows="4" placeholder="Describe qué ocurrió. No incluyas contraseñas ni códigos de acceso."></textarea></label><button type="submit">Crear ticket y abrir chat</button></form>`;
  $('[name=business]').value=business;
  $('[name=reason]').value='Problema técnico';
  if(preferredOrder){
@@ -144,9 +163,9 @@ function duration(seconds){
 }
 function renderCase(choice=''){
  const panel=$('.cc-service-case'),h=hold,refund=choice==='refund',paid=h.outcome==='REFUNDED',paused=h.outcome==='PAUSED';
- const amount=soles(h.refund_pen),time=esc(duration(h.remaining_seconds));
+ const amount=h.seller?'':soles(h.refund_pen),time=esc(duration(h.remaining_seconds));
  const compact=time.replace(/ \d+ s$/,'');
- const headline=paused?'En pausa · '+compact:paid?'Abonado a billetera · '+amount:'Reanudado · vence '+lima(h.new_end);
+ const headline=paused?'En pausa · '+compact:paid?(h.seller?'Reembolsado por ADMIN':'Abonado a billetera · '+amount):'Reanudado · vence '+lima(h.new_end);
  const line=(label,value)=>'<div><span>'+label+'</span><b>'+value+'</b></div>';
  panel.hidden=false;
  panel.dataset.state=h.outcome;
@@ -155,15 +174,20 @@ function renderCase(choice=''){
   h.parts.map(p=>'<section>'+line(esc(p.order_code),soles(p.paid_pen))+line('Tiempo usado',esc(duration(p.used_seconds)))+
    line('Sin usar',esc(duration(p.remaining_seconds)))+(p.prior_refunds_pen?line('Devuelto antes',soles(p.prior_refunds_pen)):'')+
    (paid||paused?line('Porción sin usar',soles(p.refund_pen)):'')+'</section>').join('')+
-  (paused?line('Si se aprueba',amount):line('Resolución · Perú',lima(h.decided_at)))+
+  (paused?(h.seller?line('Tiempo conservado',time):line('Si se aprueba',amount)):line('Resolución · Perú',lima(h.decided_at)))+
   '</div></details>';
- if(!h.can_decide)return;
- let actions=btn('Solucionar y reanudar','resume')+(h.refund_pen>0?btn('Reembolsar '+amount,'refund'):'');
+ if(h.review_pending)panel.insertAdjacentHTML('beforeend','<p class="cc-review-flag">'+
+  (h.can_decide?'El vendedor solicita revisar un reembolso.':'En revisión por ADMIN. El servicio continúa en pausa.')+'</p>');
+ if(!h.can_decide&&!h.can_resume)return;
+ let actions=btn('Solucionar y reanudar','resume');
+ if(h.can_decide&&h.refund_pen>0)actions+=btn('Reembolsar '+amount,'refund');
+ if(h.seller&&h.can_resume)actions+=btn('Pedir revisión al ADMIN','review');
  if(choice){
-  const note=refund?'Se dará por terminado el servicio de '+esc(customer)+' y se abonarán '+amount+' a su billetera. Esta acción es definitiva.':
+  const review=choice==='review';
+  const note=review?'El servicio seguirá en pausa. Solo el ADMIN podrá reanudarlo o aprobar el reembolso.':refund?'Se dará por terminado el servicio de '+esc(customer)+' y se abonarán '+amount+' a su billetera. Esta acción es definitiva.':
    'El servicio de '+esc(customer)+' continuará con '+time+' de vigencia. El ticket quedará resuelto.';
   panel.insertAdjacentHTML('beforeend','<p>'+note+'</p>');
-  actions=btn('Volver','cancel-choice')+btn(refund?'Confirmar abono de '+amount:'Confirmar solución','confirm-choice','data-choice="'+choice+'"');
+  actions=btn('Volver','cancel-choice')+btn(review?'Enviar al ADMIN':refund?'Confirmar abono de '+amount:'Confirmar solución','confirm-choice','data-choice="'+choice+'"');
  }
  panel.insertAdjacentHTML('beforeend','<div class="cc-hold-actions">'+actions+'</div>');
 }
@@ -171,7 +195,7 @@ function renderCase(choice=''){
 async function thread(id){
  clearTimeout(searchTimer);
  const person=rows.find(row=>row.id===id);
- customer=admin?(person?.customer_name||person?.customer_email||'Cliente'):'Soporte CLAN CARTAN';
+ customer=admin||sales?(person?.customer_name||person?.customer_email||'Cliente'):'Soporte CLAN CARTAN';
  listSeq++;hold=null;ticket={id};messages=[];hasOlderMessages=false;request=null;draft='';chrome();
  $('.cc398-support-content').innerHTML=`${btn('← Todos los tickets','list')}<p class="cc-ticket-contact"></p><h3 class="cc398-thread-title">Conversación</h3><div class="cc398-ticket-state"></div><section class="cc-service-case" hidden></section><div class="cc398-support-messages" role="log" aria-label="Mensajes de la consulta" aria-live="polite"></div><form data-support-form="send"><label>Tu mensaje<textarea name="body" required maxlength="4000" rows="2" placeholder="Escribe tu mensaje…"></textarea></label><label class="cc398-attachment"><span class="cc-file-name">Adjuntar captura</span><small>PNG, JPG o WebP · Hasta 5 MB</small><input type="file" name="capture" accept="image/png,image/jpeg,image/webp" aria-label="Adjuntar captura"></label><button type="submit">Enviar mensaje</button><button type="button" data-support="discard" hidden>Quitar captura</button></form>`;
  $('.cc398-support-content').classList.add('cc-thread');
@@ -187,7 +211,7 @@ async function loadThread(older=false,quiet=false){
   const changedCase=isOutage&&(!hold||!quiet||ticket.status!==b.ticket.status||b.messages.at(-1)?.id!==messages.at(-1)?.id);
   const next=changedCase?await serviceApi('details',{ticket_id:id}):hold;
   if(seq!==threadSeq||ticket?.id!==id||!$('.cc398-support-messages'))return;
-  const redraw=ticket.status!==b.ticket.status||ticket.subject!==b.ticket.subject||next?.outcome!==hold?.outcome||next?.can_decide!==hold?.can_decide;
+  const redraw=ticket.status!==b.ticket.status||ticket.subject!==b.ticket.subject||next?.outcome!==hold?.outcome||next?.can_decide!==hold?.can_decide||next?.review_pending!==hold?.review_pending||next?.can_resume!==hold?.can_resume;
   ticket=b.ticket;
   if(redraw){
    $('.cc398-thread-title').textContent=ticket.subject;
@@ -198,8 +222,9 @@ async function loadThread(older=false,quiet=false){
    if(next?.outcome){
     hold=next;
     renderCase();
-    document.dispatchEvent(new CustomEvent('cc-service-changed',{detail:{owner,outcome:hold.outcome}}));
+    if(!sales)document.dispatchEvent(new CustomEvent('cc-service-changed',{detail:{owner,outcome:hold.outcome}}));
    }
+   if(sales)$('[data-support-form=send]').hidden=ticket.status==='RESOLVED';
    $('.cc-ticket-contact').textContent=[customer,businessLabels[ticket.business]].filter(Boolean).join(' · ');
    $('.cc398-ticket-state').dataset.state=ticket.status;
    $('.cc398-ticket-state').innerHTML=`<span>${ticket.status==='RESOLVED'?'✓ Resuelto':'Pendiente'} · Ticket #${esc(shortId(id))}${!isOutage&&ticket.order_code?' · '+esc(ticket.order_code):''}</span>${admin&&(!isOutage||hold&&hold.outcome!=='PAUSED')?btn(ticket.status==='RESOLVED'?'Reabrir':'Resolver ticket','status'):''}`;
@@ -209,7 +234,7 @@ async function loadThread(older=false,quiet=false){
   if(changed){
    const node=$('.cc398-support-messages'),nearBottom=node.scrollHeight-node.scrollTop-node.clientHeight<80,prior=node.scrollHeight;
    if(older)messages=[...b.messages,...messages];else if(messages.length&&b.messages.length)messages=[...messages.filter(m=>m.id<b.messages[0].id),...b.messages];else messages=b.messages;
-   node.innerHTML=(hasOlderMessages?btn('Mensajes anteriores','older'):'')+messages.map(m=>`<article class="${m.kind==='STATUS'?'event':m.staff?'staff':'customer'}"><strong>${m.kind==='STATUS'?'Estado':m.staff?(admin?'ADMIN':'Soporte CLAN CARTAN'):(admin?esc(customer):'Tú')}</strong><p>${esc(m.body)}</p>${m.attachment?btn("Ver captura","attachment",`data-id="${esc(m.id)}"`):""}<small>${esc(date(m.created_at))}</small></article>`).join('');
+   node.innerHTML=(hasOlderMessages?btn('Mensajes anteriores','older'):'')+messages.map(m=>`<article class="${m.kind==='STATUS'?'event':m.from_seller?'cc-ticket-provider':m.staff?'staff':'customer'}"><strong>${m.kind==='STATUS'?'Estado':m.from_seller?(sales?'Tú · Súper Reseller':'Súper Reseller'):m.staff?(admin||sales?'ADMIN':'Soporte CLAN CARTAN'):(admin||sales?esc(customer):'Tú')}</strong><p>${esc(m.body)}</p>${m.attachment?btn("Ver captura","attachment",`data-id="${esc(m.id)}"`):""}<small>${esc(date(m.created_at))}</small></article>`).join('');
    if(older)node.scrollTop=node.scrollHeight-prior;else if(nearBottom||!quiet)node.scrollTop=node.scrollHeight;
   }
   if(!quiet)status('');
@@ -265,6 +290,7 @@ async function open(orderId){
  if(!session()?.jwt){window.alert('Inicia sesión en CLAN CARTAN para consultar soporte.');return;}
  if(dialog?.open){if(owner===session().userId)return;close();}
  if(launcher?.hasAttribute('data-notify')){state='OPEN';query='';}
+ seller=false;sales=false;
  if(owner!==session().userId){query='';state='OPEN';rows=[];messages=[];purchases=[];admin=false;uploadRequest=null;uploadPath='';}
  business=launcher?.dataset.business||'CLAN_CARTAN';owner=session().userId;epoch++;focus=document.activeElement;dialog=document.createElement('dialog');dialog.id='cc398-support-dialog';dialog.setAttribute('aria-labelledby','support398-title');document.body.append(dialog);chrome();dialog.showModal();status('Conectando con soporte…');
  const node=dialog,generation=epoch,current=()=>dialog===node&&epoch===generation&&node.open;
@@ -275,6 +301,9 @@ async function open(orderId){
  dialog.addEventListener('click',async e=>{
   const b=e.target.closest('[data-support]');if(!b)return;const action=b.dataset.support;
   if(action==='close'){close();return;}if(busy)return;
+  if(seller&&(action==='sales'||action==='mine')){
+   sales=action==='sales';node.dataset.staff=sales?'seller':'false';rows=[];query='';state='OPEN';listView();return;
+  }
   if(action==='discard'){const input=$('[name=capture]');input.value='';updateFile(input);status('');return;}
   if(action==='older-purchases')void loadPurchases(true);else if(action==='retry-purchases')void loadPurchases();else if(action==='list')listView();else if(action==='new')newView();else if(action==='ticket')void thread(b.dataset.id);
   else if(action==='open'||action==='resolved'){state=action==='open'?'OPEN':'RESOLVED';listView();}
@@ -286,15 +315,16 @@ async function open(orderId){
     dialog.querySelector('.cc398-capture-preview')?.remove();const figure=document.createElement('figure');figure.className='cc398-capture-preview';figure.innerHTML=btn('Cerrar captura','close-preview')+'<img alt="Captura adjunta a la consulta">';figure.querySelector('img').src=url.href;dialog.append(figure);
    }catch(err){if(current()&&ticket?.id===threadId)status(err.message,true);}finally{if(b.isConnected)b.disabled=false;}
   }else if(action==='close-preview')b.closest('figure')?.remove();
-  else if(['resume','refund','cancel-choice'].includes(action)&&hold?.can_decide){
+  else if(['resume','refund','review','cancel-choice'].includes(action)&&(hold?.can_decide||hold?.can_resume)){
    renderCase(action==='cancel-choice'?'':action);
    $('.cc-service-case button')?.focus();
   }
-  else if(action==='confirm-choice'&&hold?.can_decide){
+  else if(action==='confirm-choice'&&(hold?.can_decide||hold?.can_resume)){
    const choice=b.dataset.choice,id=ticket.id;
+   if((choice==='refund'&&!hold.can_decide)||(choice==='review'&&!hold.seller))return;
    busy=true;b.disabled=true;status('Guardando la decisión…');
    try{
-    await serviceApi(choice,{ticket_id:id,expected_pen:hold.refund_pen});
+    await serviceApi(choice,{ticket_id:id,...(choice==='refund'?{expected_pen:hold.refund_pen}:{})});
     if(current()&&ticket?.id===id)await loadThread();
    }catch(err){if(current()&&ticket?.id===id)status(err.message,true);}
    finally{if(current()){busy=false;if(b.isConnected)b.disabled=false;}}
@@ -303,7 +333,12 @@ async function open(orderId){
    busy=true;b.disabled=true;try{await api('status',{ticket_id:ticket.id,status:ticket.status==='OPEN'?'RESOLVED':'OPEN',request_id:crypto.randomUUID()});if(current())await loadThread();}catch(err){if(current())status(err.message,true);}finally{if(current()){busy=false;if(b.isConnected)b.disabled=false;}}
   }
  });
- try{const ctx=await api('context');if(!current())return;admin=ctx.admin===true;node.dataset.staff=String(admin);if(orderId?.ticket)await thread(orderId.ticket);else if(selectedOrder)newView(selectedOrder);
+ try{const ctx=await api('context');if(!current())return;admin=ctx.admin===true;
+  seller=ctx.seller===true&&inControl()&&!admin;
+  sales=seller&&!selectedOrder&&!orderId?.ticket&&!orderId?.referral;
+  node.dataset.staff=sales?'seller':String(admin);
+  if(seller){query='';state='OPEN';rows=[];}
+  if(orderId?.ticket)await thread(orderId.ticket);else if(selectedOrder)newView(selectedOrder);
   else if(orderId?.referral){
    newView();
    $('[name=business]').value='CLAN_CARTAN';
@@ -337,7 +372,7 @@ function sync(){
  }
  if(launcher.parentNode!==host)host.append(launcher);
  launcher.hidden=!session()?.jwt;
- if(dialog&&(!session()?.jwt||owner!==session()?.userId))close();
+ if(dialog&&(!session()?.jwt||owner!==session()?.userId||seller&&!inControl()))close();
 }
 function showAlert(on){
  if(!launcher)return;
@@ -351,9 +386,9 @@ async function refreshTickets(){
   if(dialog?.open){
    if(ticket&&!reading)await loadThread(false,true);
    else if($('.cc398-support-list')&&!listing&&!query&&rows.length<=20)await loadList(false,true);
-  }else if(session()?.isAdmin&&document.documentElement.hasAttribute('data-cc-control-verified')){
+  }else if(inControl()){
    const id=session().userId;
-   const [latest]=await api('list',{limit:1,status:'OPEN'},id);
+   const [latest]=await api('list',{limit:1,status:'OPEN',...(!session().isAdmin?{queue:'sales'}:{})},id);
    if(!dialog?.open&&session()?.userId===id)showAlert(!!latest&&latest.updated_at!==lastSeen);
   }
  }catch{/* Keep the current conversation and draft on a transient network failure. */}
