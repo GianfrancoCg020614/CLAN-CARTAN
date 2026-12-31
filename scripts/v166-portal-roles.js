@@ -4816,7 +4816,7 @@ function render(startAtTop=false){
  }else{mountLauncher();renderNav();}
  const page=el('cc166-content');page.dataset.cc316StreamOperations=String(view==='stream-operations'||view==='business:STREAM_BULLS');page.dataset.sb389Role=data.admin?'admin':data.super?'super':access('STREAM_BULLS').ok?'reseller':'affiliate';page.dataset.sb389Verified=String(verified);page.replaceChildren();
  // Animate a deliberate route change only. A background refresh never animates the workspace.
- if(changedScreen&&startAtTop&&!app.hidden&&page.animate&&matchMedia('(prefers-reduced-motion: no-preference)').matches){
+ if(changedScreen&&startAtTop&&!app.hidden&&page.animate&&!document.documentElement.hasAttribute('data-cc-still')&&matchMedia('(prefers-reduced-motion: no-preference)').matches){
   page.animate([{opacity:.68},{opacity:1}],{duration:185,easing:'ease-out'});
  }
  if(['recharges','recharge-mail'].includes(view)){if(typeof window.cc321Render==='function')window.cc321Render(page,view,moduleContext());else page.append(make('p','cc166-note','Preparando recargas…'));savePanelState();return;}

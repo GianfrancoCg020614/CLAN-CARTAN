@@ -105,7 +105,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  if(!document.getElementById('cc166-panel-script')){
   const script=document.createElement('script');script.id='cc166-panel-script';
-  script.src='scripts/v166-portal-roles.js?v=481';script.async=false;document.head.append(script);
+  script.src='scripts/v166-portal-roles.js?v=482';script.async=false;document.head.append(script);
  }
 })();
 
@@ -211,7 +211,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const motion=matchMedia('(prefers-reduced-motion: no-preference)');
  const effects=new WeakMap();
  function play(node,frames,duration){
-  if(!motion.matches||!node?.isConnected)return;
+  if(!motion.matches||document.documentElement.hasAttribute('data-cc-still')||!node?.isConnected)return;
   effects.get(node)?.cancel();
   effects.set(node,node.animate(frames,{duration,easing:'ease-out'}));
  }

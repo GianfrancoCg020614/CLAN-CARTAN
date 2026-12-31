@@ -236,6 +236,7 @@ async function loadThread(older=false,quiet=false){
    const node=$('.cc398-support-messages'),nearBottom=node.scrollHeight-node.scrollTop-node.clientHeight<80,prior=node.scrollHeight;
    if(older)messages=[...b.messages,...messages];else if(messages.length&&b.messages.length)messages=[...messages.filter(m=>m.id<b.messages[0].id),...b.messages];else messages=b.messages;
    node.innerHTML=(hasOlderMessages?btn('Mensajes anteriores','older'):'')+messages.map(m=>`<article class="${m.kind==='STATUS'?'event':m.from_seller?'cc-ticket-provider':m.staff?'staff':'customer'}"><strong>${m.kind==='STATUS'?'Estado':m.from_seller?(sales?'Tú · Súper Reseller':'Súper Reseller'):m.staff?(admin||sales?'ADMIN':'Soporte CLAN CARTAN'):(admin||sales?esc(customer):'Tú')}</strong><p>${esc(m.body)}</p>${m.attachment?btn("Ver captura","attachment",`data-id="${esc(m.id)}"`):""}<small>${esc(date(m.created_at))}</small></article>`).join('');
+   if(!older&&nearBottom)node.querySelector('article:last-child')?.classList.add('cc-message-in');
    if(older)node.scrollTop=node.scrollHeight-prior;else if(nearBottom||!quiet)node.scrollTop=node.scrollHeight;
   }
   if(!quiet)status('');

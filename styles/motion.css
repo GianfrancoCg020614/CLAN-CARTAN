@@ -103,3 +103,195 @@
  :is(.cc174-overview-hero,.cc-wallet-overview,.mc373-search,.cy371-search,.ma388-search,.cc446-actions,.cc430-external) button:active svg{scale:.88}
  :is(.cc77cards,.cc174-overview-hero,.cc-wallet-overview,.mc373-search,.cy371-search,.ma388-search,.cc446-actions,.cc430-external) button svg{transition:scale .17s ease}
 }
+
+/* The landing scene is clipped to the banner. Its only interactive part is the pause control. */
+#cc77home .cc77intro .cc-sky,
+#cc77home .cc77intro .cc-sky :is(div,i,span){
+ position:absolute;display:block;pointer-events:none;user-select:none;
+}
+#cc77home .cc77intro .cc-sky{
+ inset:0;overflow:hidden;z-index:-1;contain:strict;
+ mask-image:linear-gradient(90deg,transparent 12%,#0005 37%,black 62%);
+}
+.cc-sky :is(.cc-sky-day,.cc-sky-night){inset:0}
+html[data-cc-theme=light] #cc77home .cc77intro .cc-sky-night,
+html:not([data-cc-theme=light]) #cc77home .cc77intro .cc-sky-day{display:none}
+#cc77home .cc77intro .cc-motion-toggle{
+ position:absolute;bottom:12px;right:12px;z-index:1;display:grid;place-items:center;
+ box-sizing:border-box;width:42px;height:42px;padding:0;margin:0;border:1px solid #d3eeff66;
+ border-radius:50%;color:#f6fbff;background:#071a30ae;box-shadow:0 3px 14px #0713262b;
+ cursor:pointer;transition:background .2s ease,scale .2s ease;
+}
+#cc77home .cc77intro .cc-motion-toggle:hover{background:#12283f}
+.cc-motion-toggle svg{display:block;width:20px;height:20px}
+.cc-motion-toggle[hidden],html:not([data-cc-still]) .cc-motion-toggle path+path,
+html[data-cc-still] .cc-motion-toggle path:first-child{display:none!important}
+@keyframes cc-aurora{
+ 0%{transform:translate3d(-7%,-6%,0) skewY(-6deg) scaleY(.78);opacity:.53}
+ 45%{transform:translate3d(4%,6%,0) skewY(1deg) scaleY(1.18);opacity:1}
+ 100%{transform:translate3d(11%,-10%,0) skewY(9deg) scaleY(.9);opacity:.65}
+}
+@keyframes cc-twinkle{
+ 0%{opacity:.31;translate:-2px 4px}
+ 56%{opacity:.99}
+ 100%{opacity:.61;translate:8px -5px}
+}
+@keyframes cc-meteor{
+ 0%{transform:translate(0,0) rotate(-29deg) scaleX(.24);opacity:0}
+ 6%{opacity:.96}
+ 16%{transform:translate(-135%,74px) rotate(-29deg) scaleX(1);opacity:.78}
+ 24%,100%{transform:translate(-198%,110px) rotate(-29deg) scaleX(.48);opacity:0}
+}
+@keyframes cc-fog{
+ from{transform:translate3d(-15%,0,0);opacity:.38}
+ to{transform:translate3d(15%,-11px,0);opacity:.81}
+}
+@keyframes cc-flock{
+ 0%{transform:translate3d(0,14px,0) scale(.65);opacity:0}
+ 12%{opacity:.9}
+ 43%{transform:translate3d(19vw,-4px,0) scale(.92)}
+ 70%{opacity:.88}
+ 90%,100%{transform:translate3d(53vw,13px,0) scale(.74);opacity:0}
+}
+@keyframes cc-wing{from{transform:scaleY(1)}to{transform:scaleY(-.58)}}
+@keyframes cc-daylight{
+ 0%{opacity:.36;transform:translateX(-7%)}
+ 50%{opacity:.9}
+ 100%{opacity:.55;transform:translateX(9%)}
+}
+.cc-north-light{
+ inset:-34% -5% 29% 25%;
+ background:radial-gradient(ellipse 47% 43% at 56% 49%,transparent 42%,#34ffbf35 61%,#13c3e34f 78%,transparent 97%),
+  radial-gradient(ellipse 52% 45% at 28% 37%,#6458ff72,transparent 82%);
+ filter:blur(12px);animation:cc-aurora 7s ease-in-out infinite alternate;
+}
+.cc-night-stars{
+ inset:0 0 18% 30%;background-size:213px 123px;
+ background-image:radial-gradient(circle at 25% 17%,#fff 1px,transparent 1.7px),
+  radial-gradient(circle at 60% 60%,#67fff5 1px,transparent 2px),
+  radial-gradient(circle at 69% 30%,#fff 1.3px,#a5eaff68 2px,transparent 5px),
+  radial-gradient(circle at 93% 79%,#d3fffb 1px,transparent 1.4px),
+  radial-gradient(circle at 10% 42%,#d4d6ff 1px,transparent 1.5px);
+ mask-image:linear-gradient(black 40%,transparent);
+ animation:cc-twinkle 3.8s ease-in-out infinite alternate;
+}
+.cc-night-stars.cc-faint{background-size:159px 101px;background-position:61px 13px;animation:cc-twinkle 2.3s -1.8s ease-in-out infinite alternate-reverse}
+.cc-trail{
+ right:3%;top:4%;width:clamp(74px,11vw,142px);height:2px;
+ border-radius:99px 0 0 99px;transform-origin:left center;
+ background:linear-gradient(90deg,white,#83fffccc 13%,#78d4ff50 58%,transparent 98%);
+ animation:cc-meteor 6.4s .45s ease-out both infinite;
+}
+.cc-trail::before{
+ content:"";position:absolute;left:0;top:-1px;width:4px;height:4px;
+ border-radius:100%;background:white;box-shadow:0 0 7px 2px #acfbff;
+}
+.cc-trail.cc-far{top:14%;right:-8%;width:92px;animation-delay:3.6s;animation-duration:9s}
+.cc-sunlight{
+ inset:-14% -9% 7% 30%;
+ background:radial-gradient(ellipse 38% 46% at 78% 19%,#fffbdd87,transparent),
+  linear-gradient(123deg,transparent 44%,#fffad529 46%,#fffae659 48%,transparent 49%,#fff8ca39 53%,transparent 58%);
+ animation:cc-daylight 9s ease-in-out infinite alternate;
+}
+.cc-mist{
+ inset:36% -12% 0 22%;
+ background:radial-gradient(ellipse 48% 13% at 57% 47%,#edfeff6b,transparent),
+  radial-gradient(ellipse 40% 10% at 84% 70%,#d9f7ff75,transparent);
+ animation:cc-fog 11s ease-in-out infinite alternate;
+}
+.cc-flight{top:12%;left:46%;width:130px;height:36px;color:#102c47;animation:cc-flock 19s -4s linear infinite}
+.cc-flight span{width:21px;left:63%;top:17%;animation:cc-wing .93s ease-in-out infinite alternate;transform-origin:50% 73%}
+.cc-flight svg{display:block;width:100%;height:auto}
+.cc-flight span:nth-child(2){left:45%;top:41%;width:16px;animation-delay:-.31s}
+.cc-flight span:nth-child(3){left:24%;top:26%;width:15px;animation-delay:-.5s}
+.cc-flight span:nth-child(4){left:9%;top:12%;width:12px;animation-delay:-1.12s}
+.cc-flight span:nth-child(5){left:0;top:65%;width:14px;animation-delay:-.2s}
+@media(max-width:640px){
+ #cc77home .cc77intro .cc-sky{mask-image:linear-gradient(90deg,transparent 26%,#0006 63%,black 81%)}
+ .cc-flight{left:61%;width:98px;top:12%}
+ .cc-trail{right:-12%}
+ .cc-flight span{color:#041a2e}
+ .cc-flight svg{filter:drop-shadow(0 0 1px #e2f4ff85)}
+}
+.cc-sky-stop *{animation-play-state:paused!important}
+.cc-touch-wave{position:fixed;overflow:hidden;contain:strict;z-index:2147483646;pointer-events:none!important}
+.cc-touch-wave i{display:block;position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#ecffff0a 5%,#a8ffee8c 49%,#c4fffaaa 65%,transparent 72%)}
+html[data-cc-theme=light] .cc-touch-wave i{background:radial-gradient(circle,transparent 5%,#008a942b 48%,#038a9494 65%,transparent 72%)}
+@media(prefers-reduced-motion:reduce){
+ #cc77home .cc77intro :is(.cc-sky,.cc-motion-toggle),.cc-touch-wave{display:none!important}
+}
+@layer clanSelection{
+ html[data-cc-still] body :is(.cc-sky,.cc-touch-wave){display:none!important}
+ html[data-cc-still] body *,html[data-cc-still] body ::before,html[data-cc-still] body ::after,html[data-cc-still] dialog::backdrop{
+  animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;
+  transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important;
+ }
+}
+
+
+/* Additional motion stays on artwork, controls and state indicators. */
+@keyframes cc-reflection{
+ 0%{transform:translate3d(-135%,0,0) skewX(-18deg);opacity:0}
+ 22%{opacity:.85}
+ 100%{transform:translate3d(370%,0,0) skewX(-18deg);opacity:0}
+}
+@keyframes cc-pop-ring{
+ from{box-shadow:0 0 0 0 currentColor}
+ to{box-shadow:0 0 0 7px transparent}
+}
+@keyframes cc-bubble{
+ from{opacity:.4;translate:0 7px}
+ to{opacity:1;translate:0 0}
+}
+@keyframes cc-welcome{
+ from{opacity:.38;scale:.97;translate:0 12px}
+ to{opacity:1;scale:1;translate:0 0}
+}
+@keyframes cc-icon-lift{
+ 0%{translate:0 0}
+ 45%{translate:0 -4px}
+ 100%{translate:0 0}
+}
+@keyframes cc-sheet{
+ from{opacity:.5;translate:0 14px}
+ to{opacity:1;translate:0 0}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+ #cc-real-login .cc-authbox{animation:cc-welcome .38s cubic-bezier(.19,.8,.24,1)}
+ #cc-real-login .cc-private-brand, .cc-checkout-product img,.cc480-emblem{animation:clan-indicate .45s ease-out}
+ .cc-find-line:focus-within>svg,.cc117-searchbar:focus-within svg:first-child,
+ .cc-book-search:focus-within>svg{animation:cc-icon-lift .38s ease-out}
+ .cc-service-art{position:relative;overflow:hidden}
+ @layer clanSelection{
+  #cc77home.cc304-home .cc77cards>article::after,
+  #app .cc-service-art::after{
+   content:""!important;display:block!important;position:absolute!important;inset:-10% auto -10% 0!important;
+   width:35%!important;pointer-events:none!important;opacity:0;
+   background:linear-gradient(90deg,transparent,#edffff29,transparent)!important;
+  }
+  #cc77home.cc304-home .cc77cards>article:is(:hover,:focus-within,.cc447-highlight)::after,
+  #app .cc-service:is(:hover,:focus-visible) .cc-service-art::after{animation:cc-reflection .82s ease-out!important}
+ }
+ .cc480-badge::before,.cc398-ticket-state::before{animation:cc-pop-ring .9s ease-out}
+ .cc480-step>span:first-child,.cc318-success,.cc-sale-ok,.cc-pay-intro svg{animation:clan-indicate .4s ease-out}
+ #cc398-support-dialog .cc-message-in{animation:cc-bubble .28s cubic-bezier(.18,.75,.25,1)}
+ #cc398-support-dialog :is(.cc398-thread-title,form[data-support-form]){animation:cc-bubble .25s ease-out}
+ #cc166-panel .cc-control-options[open] .cc-control-list,.cc-plan-actions[open],
+ #cc166-panel .cc445-actions[open] .cc445-actions-list{animation:cc-sheet .28s ease-out}
+ #cc166-panel .cc-control-link[aria-current=page] svg,
+ :is(.cc441-service-tabs,.sp-account-filters,.cc443-attention,.cc117-category-strip) [aria-pressed=true] svg{
+  animation:clan-indicate .39s cubic-bezier(.18,.74,.4,1)
+ }
+ :is(.cc-control-sheet,.cc-find-list,.cc308-nav-secondary,.cc398-support-list) :is(button,a):hover svg{
+  transition:translate .2s ease;translate:2px 0;
+ }
+ :is(.cc-my-services,.cc-plan-list,.u-card,.cc436-account,.cc-book-sale,.cc-stock-card,.cc-wallet-tile) :is(img,svg){
+  transition:scale .2s ease,rotate .2s ease;
+ }
+ @media (hover:hover) and (pointer:fine){
+  :is(.u-card,.cc436-account,.cc-book-sale,.cc-stock-card,.cc-wallet-tile) button:hover svg,
+  :is(.cc-my-services,.cc-plan-list) article:hover img{scale:1.075;rotate:-3deg}
+  #app :is(.cc-service-art,.cc169-offer-cover) :is(.sp-service-mark,.cc169-cover-brand){transition:scale .32s cubic-bezier(.16,.8,.35,1)}
+  #app :is(.cc-service,.cc169-offer):hover :is(.sp-service-mark,.cc169-cover-brand){scale:1.085}
+ }
+}
