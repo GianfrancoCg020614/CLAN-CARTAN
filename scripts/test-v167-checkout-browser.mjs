@@ -52,7 +52,7 @@ const check=[
  'const payload=window.__calls[0]?.body;',
  'const correctPrice=payload?.p_expected_price_pen===9.5&&payload?.p_product_id==="product-fake";',
  'const receipt=!!$(".cc167-receipt")&&$("#cc166-panel")?.hidden===false;',
- 'const notify=[...$$(".cc167-receipt button")].some(b=>b.textContent.includes("WhatsApp"));',
+ 'const notify=[...$$(".cc167-receipt a.cc-sale-wa")].some(b=>b.textContent.includes("WhatsApp"));',
  'const noOverflow=document.documentElement.scrollWidth<=innerWidth+5;',
  'const debug={count:$(".cc169-offer").length,status:$(".cc169-status")?.textContent?.slice(0,130)||null,catalogText:$("#productos")?.textContent?.slice(0,250)||null,bridge:typeof window.cc169OpenCatalog};',
  'const checks={role,noPublish,noDuplicateTabs,top,usedOriginal,singleCatalog,chargedOnce,correctPrice,receipt,notify,noOverflow,debug};',
@@ -77,9 +77,19 @@ const html=[
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cc169-checkout-'));
 try{
  const file=path.join(dir,'checkout.html');fs.writeFileSync(file,html);
- const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
-  '--window-size=390,844','--virtual-time-budget=3500','--dump-dom','file://'+file],
-  {encoding:'utf8',timeout:25000,maxBuffer:12*1024*1024});
+ const run=spawnSync('python3',['-c',`
+import sys
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+ browser=p.chromium.launch(executable_path=sys.argv[1],args=['--no-sandbox'])
+ page=browser.new_page(viewport=dict(width=390,height=844))
+ page.on('pageerror',lambda e:print(e,file=sys.stderr))
+ page.route('**/*',lambda r:r.fulfill(path=sys.argv[2]) if r.request.url=='https://example.test/' else r.abort())
+ page.goto('https://example.test/',wait_until='domcontentloaded')
+ page.wait_for_timeout(2500)
+ print(page.content())
+ browser.close()
+`,chrome,file],{encoding:'utf8',timeout:30000,maxBuffer:12*1024*1024});
  assert.equal(run.status,0,'Chrome falló: '+String(run.stderr).slice(-500));
  const mark=run.stdout.match(/<output id="cc167-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
  assert.ok(mark,'No se ejecutó checkout sintético. Estado: '+(run.stdout.match(/<output id="cc167-debug"[^>]*>[^<]*/)?.[0]||'ausente')+' / HTML: '+run.stdout.slice(-1700));

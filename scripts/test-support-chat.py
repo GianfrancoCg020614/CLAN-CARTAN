@@ -178,7 +178,6 @@ try:
         desk.locator('[data-support=close]').click()
         provider.evaluate("document.documentElement.dataset.ccControlVerified=''")
         for attempt,choice in enumerate(['resume','resume','refund']):
-            card.locator('.cc446-order-more > summary').click()
             card.get_by_role('button',name='Soporte',exact=True).click()
             expect(chat.locator('[name=order_id]')).to_have_value('40000000-0000-0000-0000-000000000001')
             chat.locator('[name=reason]').select_option('Reportar una falla')

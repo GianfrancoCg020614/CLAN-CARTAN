@@ -45,7 +45,7 @@ const session=()=>window.CC_V53_SESSION;
 function moduleContext(openRecharge){
  const owner=session(),uid=user;
  return {uid,openRecharge,get jwt(){return owner===session()&&owner?.userId===uid?owner.jwt:null;},
-  buyerOrders:view!=='codes'?[]:(data.orders||[]).filter(o=>o.buyer_id===uid&&o.order_code&&o.status==='FULFILLED')
+  buyerOrders:view!=='codes'?[]:(data.orders||[]).filter(o=>o.buyer_id===uid&&o.order_code&&o.status==='FULFILLED'&&o.has_code!==false)
    .map(({title,service,order_code,valid_until,lifecycle})=>({title,service,order_code,valid_until,lifecycle})),
   root:owner?.root,key:owner?.key,api,nav,admin:verified&&data.admin,super:verified&&data.super};
 }
@@ -1619,41 +1619,271 @@ function movements(page){
  movementList(page,120);
 }
 
-function orderMessage(order){
- return 'Hola, solicito coordinar la entrega de mi compra en CLAN CARTAN.'+
- '\nPedido: '+(order.order_code||order.order_id)+
- '\nProducto: '+order.title+
- '\nImporte pagado: '+price(order.price_pen)+
- '\nEl pago ya fue descontado de mi billetera real.';
+const accessCall=(action,fields={})=>api('rpc/cc_order_access','POST',{p_action:action,p_data:fields});
+function buyerCards(){
+ return accessCall('cards').then(rows=>Array.isArray(rows)&&rows.length?rows:Promise.reject())
+  .catch(()=>api('rpc/cc480_my_delivery_cards','POST',{}).catch(()=>[]));
 }
-function notifySeller(order){
- const phone=String(order?.seller_whatsapp||'').replace(/[^0-9]/g,'');
- if(!/^[1-9][0-9]{7,14}$/.test(phone)){notice('Este pedido no tiene WhatsApp válido. Contacta al administrador.');return;}
- const link='https://wa.me/'+phone+'?text='+encodeURIComponent(orderMessage(order));
- const opened=window.open(link,'_blank','noopener,noreferrer');
- if(!opened){
-  const a=make('a','cc166-primary','Abrir WhatsApp del vendedor');
-  a.href=link;a.target='_blank';a.rel='noopener noreferrer';
-  el('cc166-content')?.prepend(a);
- }
+const digits=value=>String(value||'').trim().replace(/[\s()+-]/g,'');
+const validPhone=value=>/^[1-9]\d{7,14}$/.test(digits(value));
+function contactSeller(o){
+ const block=make('div','cc-sale-contact'),seller=make('div','cc-sale-alias');
+ const icon=window.CCIcons?.node('store');
+ if(icon)seller.append(icon);
+ const label=make('div','');
+ label.append(make('small','','Vendedor'),make('strong','',o.supplier||'Proveedor del servicio'));
+ seller.append(label);block.append(seller);
+ if(validPhone(o.seller_whatsapp)){
+  const phone=digits(o.seller_whatsapp);
+  const link=make('a','cc-sale-wa','WhatsApp');
+  const ref=o.order_code||o.id||o.order_id;
+  const intent=o.status==='PAID_AWAITING_DELIVERY'?'¿Me ayudas con la activación?':'¿Me ayudas con mi servicio?';
+  const message='Hola, te escribo por mi compra de '+(o.service||o.title)+' en CLAN CARTAN. Pedido '+ref+'. '+intent;
+  link.href='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
+  link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';
+  link.setAttribute('aria-label','WhatsApp de '+(o.supplier||'mi vendedor')+' · '+ref);
+  link.title='Escribir al vendedor al +'+phone;
+  const chat=window.CCIcons?.node('chat');if(chat)link.prepend(chat);
+  block.append(link);
+ }else block.append(make('small','cc-sale-muted','Sin WhatsApp. Contacta a Soporte.'));
+ return block;
+}
+function accessDialog(title,order){
+ const owner=user,login=session(),node=make('dialog','cc-sale-dialog');
+ const valid=()=>node.open&&user===owner&&login===session()&&session()?.userId===owner;
+ node.setAttribute('aria-labelledby','cc-sale-title');node.setAttribute('data-private','');
+ const top=make('div','cc-sale-head'),h=make('h2','',title);h.id='cc-sale-title';
+ const close=()=>{node.close();node.replaceChildren();node.remove();};
+ const x=button('×',close,'cc-sale-x');x.setAttribute('aria-label','Cerrar');
+ top.append(h,x);
+ const body=make('div','cc-sale-body'),status=make('p','cc-sale-status','');
+ status.setAttribute('role','status');
+ node.append(top,make('p','cc-sale-caption',[order.title,order.order_code].filter(Boolean).join(' · ')),body,status);
+ document.body.append(node);
+ const hooks=new AbortController(),options={signal:hooks.signal};
+ node.addEventListener('cancel',e=>{e.preventDefault();close();},options);
+ document.addEventListener('cc192-session-ended',close,options);
+ window.addEventListener('pagehide',close,options);
+ node.addEventListener('close',()=>{hooks.abort();node.remove();},{once:true});
+ node.showModal();
+ return {node,body,status,close,valid,options};
+}
+async function showDelivery(o){
+ const {node,body,status,close,valid,options}=accessDialog('Credenciales del servicio',o);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)close();},options);
+ document.addEventListener('cc-service-changed',close,options);
+ status.textContent='Verificando tu compra…';
+ try{
+  const response=await accessCall('view',{order_id:o.id||o.order_id});
+  if(!valid())return;
+  const ttl=Math.min(60,Math.floor(Number(response?.ttl)));
+  if(!response?.fields||!(ttl>0))throw Error();
+  const timer=setTimeout(close,ttl*1000);
+  node.addEventListener('close',()=>clearTimeout(timer),{once:true});
+  for(const [key,label] of [['login','Correo o usuario'],['password','Contraseña'],['profile','Perfil'],['pin','PIN de perfil'],['license','Licencia']]){
+   const value=response.fields[key];if(!value)continue;
+   const row=make('div','cc-sale-value');
+   const copy=button('Copiar',async()=>{
+    if(!valid())return;
+    try{await navigator.clipboard.writeText(value);if(valid())copy.textContent='Copiado';}
+    catch{status.textContent='Mantén pulsado el dato para copiarlo.';}
+   },'cc-sale-copy');
+   copy.setAttribute('aria-label','Copiar '+label.toLowerCase());
+   row.append(make('small','',label),make('span','',value),copy);body.append(row);
+  }
+  status.textContent='Se ocultarán en '+ttl+' segundos o al cambiar de aplicación.';
+ }catch{if(valid())status.textContent='El acceso no está disponible. Actualiza tus compras o consulta al vendedor.';}
+}
+function accessButton(o){
+ return addPanelIcon(button('Ver credenciales',()=>showDelivery(o),'cc-sale-reveal'),'key');
 }
 function receipt(page){
  if(!lastReceipt||lastReceipt.buyer_id!==user)return;
- const box=make('section','cc167-receipt');
- box.append(make('h3','','Compra confirmada · '+price(lastReceipt.price_pen)));
- box.append(make('p','','Pedido '+(lastReceipt.order_code||lastReceipt.order_id)+' · '+lastReceipt.title));
- box.append(make('p','','Pago descontado y registrado. Pulsa Notificar vendedor y envía el mensaje desde WhatsApp.'));
- box.append(button('Notificar al vendedor · WhatsApp',()=>notifySeller(lastReceipt),'cc166-primary'));
- box.append(button('Ver mis compras',()=>nav('orders'),'cc166-secondary'));
- page.append(box);
+ const receipt=lastReceipt;
+ const o={...receipt,...data.orders.find(x=>x.id===receipt.order_id&&x.buyer_id===user),id:receipt.order_id};
+ const box=make('section','cc167-receipt cc-sale-receipt');
+ const paid=make('div','cc-sale-paid'),tick=window.CCIcons?.node('check');
+ if(tick)paid.append(tick);
+ paid.append(make('strong','',o.status==='REFUNDED'?'Compra reembolsada':'Compra confirmada'),make('b','',price(o.price_pen)));
+ const info=make('div','cc-sale-summary'),mark=window.CCStreamVisual?.serviceMark(o.service||o.title);
+ if(mark)info.append(mark);
+ const detail=make('div','');detail.append(make('h3','',o.title),copyChip(o.order_code||o.id,'pedido'));
+ info.append(detail);box.append(paid,info);
+ if(o.status==='PAID_AWAITING_DELIVERY'){
+  box.append(make('p','cc-sale-pending','Activación pendiente. Escribe al vendedor para coordinar la entrega.'));
+ }else if(o.status==='FULFILLED'&&!o.support&&(!o.lifecycle||o.lifecycle==='ACTIVE'||o.lifecycle==='PENDING')&&!(Date.parse(o.valid_until)<=Date.now())){
+  if(o.has_access)box.append(accessButton(o));
+  if(o.order_code&&o.has_code)box.append(consultation(o.order_code,o.service||o.title));
+  if(!o.has_access&&!o.has_code)box.append(make('p','','Entrega confirmada por el vendedor.'));
+ }
+ box.append(contactSeller(o));
+ const actions=make('div','cc-sale-nav');
+ actions.append(button('Mis compras',()=>{nav('orders');void refreshPurchases();},'cc166-primary'),
+  button('Volver al catálogo',openCatalog,'cc166-secondary'));
+ box.append(actions);page.append(box);
+}
+// Only a pending, visible receipt or purchase card needs a delivery check.
+// Never refetch credentials or rebuild the surrounding panel in the background.
+let checkingOrders=false,nextOrderCheck=0;
+async function checkPendingOrders(){
+ if(catalogControl||checkingOrders||busy||purchasePending||Date.now()<nextOrderCheck||
+   !['orders','shop'].includes(view)||document.querySelector('dialog[open]'))return;
+ const page=el('cc166-content'),login=session(),previous=data.orders,screen=view;
+ const pending=previous.filter(o=>o.buyer_id===user&&o.status==='PAID_AWAITING_DELIVERY'&&
+   (screen==='shop'?lastReceipt?.order_id===o.id:purchaseFilter==='all'||purchaseFilter===o.status));
+ if(!pending.length)return;
+ checkingOrders=true;nextOrderCheck=Date.now()+24000;
+ try{
+  const rows=await accessCall('cards');
+  if(!Array.isArray(rows)||session()!==login||view!==screen||data.orders!==previous||
+     !page?.isConnected||app.hidden||document.hidden||document.querySelector('dialog[open]'))return;
+  let changed=false;
+  for(const order of pending){
+   const latest=rows.find(r=>r.id===order.id);
+   if(!latest?.status||order.status===latest.status&&order.seller_whatsapp===latest.seller_whatsapp&&order.supplier===latest.supplier)continue;
+   Object.assign(order,latest);
+   changed=true;
+   if(screen==='orders'&&purchaseFilter==='all'){
+    const card=Array.from(page.querySelectorAll('[data-purchase-id]')).find(c=>c.dataset.purchaseId===order.id);
+    if(card)card.replaceWith(purchaseCard(order));
+   }
+  }
+  if(!changed)return;
+  if(screen==='shop'){
+   const next=document.createDocumentFragment();receipt(next);
+   page.querySelector('.cc-sale-receipt')?.replaceWith(next);
+  }else if(purchaseFilter!=='all')page.querySelector('.cc-ticket-orders')?.replaceWith(orderResults(previous.filter(o=>o.buyer_id===user)));
+ }catch{/* A temporary connection failure leaves the receipt intact. */}
+ finally{checkingOrders=false;}
+}
+async function refreshPurchases(b){
+ const uid=user,login=session();
+ if(b){b.disabled=true;b.textContent='Actualizando…';}
+ try{
+  const items=await readOrders();
+  if(uid!==user||session()!==login||view!=='orders')return;
+  data.orders=items;render();
+ }catch{if(user===uid&&view==='orders')notice('No se pudieron actualizar tus compras. Vuelve a intentarlo.');}
+ finally{if(b){b.disabled=false;b.textContent='Actualizar';}}
 }
 function shop(page){
- title(page,'Comprobante de compra','Aquí verás exclusivamente el resultado de tu compra; el catálogo público es único.');
- receipt(page);
+ if(lastReceipt?.buyer_id===user){receipt(page);return;}
+ title(page,'Compras','Revisa tus pedidos antes de intentar otro pago.');
  const actions=make('div','cc166-actions');
- actions.append(button('Volver al catálogo público',openCatalog,'cc166-primary'));
- actions.append(button('Mis compras',()=>nav('orders'),'cc166-secondary'));
+ actions.append(button('Mis compras',()=>nav('orders'),'cc166-primary'),button('Volver al catálogo',openCatalog,'cc166-secondary'));
  page.append(actions);
+}
+function sellerPhonePanel(){
+ const panel=make('details','cc-sale-phone');
+ const label=make('summary',''),form=make('form','cc-sale-phone-form');
+ const field=make('label','','WhatsApp de tu cuenta'),input=make('input');
+ input.type='tel';input.required=true;input.autocomplete='tel';input.maxLength=23;
+ input.placeholder='+51 900 000 000';input.value=data.profile?.phone_e164||'';
+ const display=()=>{label.textContent='WhatsApp de ventas · '+(data.profile?.phone_e164||'Agregar número');};
+ display();field.append(input);
+ const status=make('p','cc166-note','Los compradores de tus servicios verán este contacto. Cambiarlo también actualiza Mi perfil.');
+ status.setAttribute('role','status');
+ const save=make('button','cc166-primary','Guardar WhatsApp');save.type='submit';
+ form.append(field,save,status);
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(save.disabled)return;
+  const uid=user,login=session();
+  if(!validPhone(input.value)){status.textContent='Incluye el código de país. Ejemplo +51 900 000 000.';return;}
+  save.disabled=true;
+  try{
+   const r=await accessCall('phone',{phone:'+'+digits(input.value)});
+   if(uid!==user||login!==session()||!panel.isConnected)return;
+   if(!validPhone(r?.phone))throw Error();
+   data.profile={...data.profile,phone_e164:r.phone};input.value=r.phone;
+   display();status.textContent='WhatsApp actualizado para todos tus pedidos.';
+  }catch{status.textContent='No se pudo guardar. Verifica el número y tu perfil.';}
+  finally{save.disabled=false;}
+ });
+ panel.append(label,form);return panel;
+}
+async function sellerDelivery(item,stockMode){
+ if(!verified||!catalogControl||!data.super||data.admin||item.seller_id!==user)return;
+ const {body,status,close,valid}=accessDialog(stockMode?'Entrega automática':'Entregar credenciales',item);
+ const id=stockMode?{product_id:item.id}:{order_id:item.id};
+ const stock=make('div','cc-sale-stock');
+ if(stockMode)body.append(stock);
+ const form=make('form','cc-sale-form');form.autocomplete='off';
+ const mode=make('select'),choice=make('label','','Tipo de acceso');
+ for(const [key,title] of [['account','Cuenta'],['profile','Perfil'],['license','Licencia']])mode.add(new Option(title,key));
+ choice.append(mode);form.append(choice);
+ const inputs={};
+ for(const [key,name,type,max] of [['login','Usuario o correo del servicio','text',180],['password','Contraseña del servicio (opcional)','password',256],
+  ['profile','Nombre del perfil','text',80],['pin','PIN del perfil (opcional)','password',8],['license','Clave de licencia','password',200]]){
+  const label=make('label','',name),input=make('input');inputs[key]=input;
+  input.name=key;input.type=type;input.maxLength=max;input.autocomplete=type==='password'?'new-password':'off';
+  if(key==='pin'){input.inputMode='numeric';input.pattern='[0-9]{4,8}';}
+  if(key==='license')input.minLength=8;
+  label.append(input);form.append(label);
+ }
+ const fields=()=>{
+  for(const [key,input] of Object.entries(inputs)){
+   const show=mode.value==='license'?key==='license':['login','password'].includes(key)||mode.value==='profile'&&key!=='license';
+   input.closest('label').hidden=!show;input.disabled=!show;input.required=show&&!['pin','password'].includes(key);
+  }
+ };
+ mode.addEventListener('change',fields);fields();
+ const label=make('label','cc-sale-ok'),approved=make('input');approved.type='checkbox';approved.required=true;
+ label.append(approved,make('span','','Tengo autorización para entregar este acceso comercial. Excluyo mis cuentas personales, códigos de verificación y claves de recuperación.'));
+ const save=make('button','cc-sale-submit',stockMode?'Preparar para la próxima venta':'Entregar al comprador');save.type='submit';
+ const complete=make('button','cc-sale-submit','Listo');complete.type='button';complete.addEventListener('click',close);
+ form.append(label,save);body.append(form);
+ let request=crypto.randomUUID(),pending=false;
+ const draw=state=>{
+  if(!valid())return;
+  const items=state.items,active=items.filter(v=>!v.paused).length;
+  stock.replaceChildren(make('strong','',active+' preparados · '+state.stock+' en stock'),
+   make('p','','Se entrega un acceso por compra, en orden de carga. Las demás ventas quedan pendientes de activación.'));
+  if(items.length){
+   const list=make('details');list.append(make('summary','','Ver accesos en espera'));
+   items.forEach((v,i)=>{
+    const row=make('div','cc-sale-queued');
+    const toggle=button(v.paused?'Reanudar':'Pausar',async()=>{
+     if(pending||!valid())return;
+     pending=true;toggle.disabled=true;
+     try{
+      draw(await accessCall(v.paused?'resume':'pause',{...id,item_id:v.id}));
+      status.textContent=v.paused?'Acceso listo para vender.':'Acceso en pausa. Se conservará sin entregar.';
+     }catch{status.textContent='No se pudo cambiar. Comprueba si ya se vendió.';}
+     finally{pending=false;toggle.disabled=false;}
+    },'cc-sale-copy');
+    row.append(make('span','','#'+(i+1)+' · '+orderDate(v.created_at)+(v.paused?' · En pausa':'')),toggle);list.append(row);
+   });
+   stock.append(list);
+  }
+  form.hidden=active>=state.stock;
+  if(form.hidden)stock.append(make('p','','Para preparar otro acceso, revisa el stock de esta publicación.'));
+ };
+ if(stockMode){
+  form.hidden=true;status.textContent='Consultando stock…';
+  try{draw(await accessCall('stock',id));status.textContent='';}
+  catch{status.textContent='No se pudo verificar el stock.';}
+ }
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(pending||!valid())return;
+  const payload={...id,request_id:request,authorized:approved.checked,...Object.fromEntries(new FormData(form))};
+  pending=true;save.disabled=true;status.textContent='Guardando de forma segura…';
+  try{
+   const result=await accessCall(stockMode?'queue':'deliver',payload);
+   if(!valid()||result?.saved!==true)throw Error();
+   form.reset();fields();request=crypto.randomUUID();
+   if(stockMode){
+    status.textContent='Acceso preparado. Puedes añadir otra unidad.';
+    try{draw(await accessCall('stock',id));}
+    catch{form.hidden=true;status.textContent='Acceso guardado. Abre de nuevo para consultar el stock.';}
+   }else{
+    body.replaceChildren(complete);status.textContent='Credenciales entregadas. El comprador ya puede consultarlas en Mis compras.';
+    await load({background:true});
+    if(valid()&&view==='sales')render();
+   }
+  }catch(error){
+   status.textContent=/^(Este pedido|Ya hay un acceso|Revisa los datos)/.test(error.message)?error.message:'No se confirmó la entrega. Revisa el pedido y vuelve a intentarlo.';
+  }finally{save.disabled=false;pending=false;}
+ });
 }
 function storedKey(kind,id){
  const name='cc167:'+kind+':'+user+':'+id;
@@ -1687,7 +1917,7 @@ async function buyProduct(product,b){
    p_product_id:product.id,p_checkout_key:keyInfo.key,p_expected_price_pen:amount
   });
   if(login!==session()||session()?.userId!==uid)return;
-  if(!response?.order_id||!response?.seller_whatsapp)throw Error('No se recibió confirmación de orden.');
+  if(!response?.order_id)throw Error('No se recibió confirmación de orden.');
   forgetKey(keyInfo.name);
   lastReceipt={...response,buyer_id:uid};
   await load({background:true});
@@ -1814,26 +2044,26 @@ function purchaseCard(o){
   const body=make('div','');body.append(make('small','',label),make('span','',value));cell.append(body);detail.append(cell);
  };
  fact('box','Plataforma',o.service);
- fact('store','Proveedor',o.supplier||o.seller_whatsapp);
+
  if(showTime)fact('calendar','Vencimiento · Perú',orderDate(o.valid_until));
  if(detail.childElementCount)row.append(detail);
- const actions=make('div','cc480-purchase-footer');
- const access=o.order_code&&delivered&&!stopped&&!(end<=now)?consultation(o.order_code,service):null;
+ row.append(contactSeller(o));
+ const actions=make('div','cc480-purchase-footer cc-sale-footer');
+ const usable=delivered&&!stopped&&!(end<=now)&&!(start>now);
  const support=addPanelIcon(button(supportCase?'Ver ticket':'Soporte',()=>window.cc398Support?.open(supportCase?{ticket:supportCase.ticket_id}:o.id),'cc166-secondary'),'chat');
- const notify=button('Notificar vendedor',()=>notifySeller({...o,order_id:o.id}),'cc166-secondary');
- const primary=supportCase?support:pending?notify:access||support;
- primary.classList.add('cc480-main');
- const more=make('details','cc446-disclosure cc446-order-more');
- const options=make('div','cc446-actions');
- options.append(...[support,notify].filter(action=>action!==primary));
- more.append(make('summary','','Más acciones'),options);
- actions.append(more,primary);
+ if(pending)row.append(make('p','cc-sale-pending','Coordina la activación con el vendedor.'));
+ if(usable&&o.has_access)row.append(accessButton(o));
+ const code=usable&&o.order_code&&o.has_code!==false?consultation(o.order_code,service):null;
+ if(code)actions.append(code);
+ actions.append(support);
  if(orderDate(o.created_at))row.append(make('time','cc480-date','Compra · '+orderDate(o.created_at)));
  row.append(actions);
  return row;
 }
 function orders(page){
  title(page,'Mis compras','Consulta la vigencia y el acceso de tus últimos 100 pedidos.');
+ const refresh=button('Actualizar',()=>refreshPurchases(refresh),'cc166-secondary cc-sale-refresh');
+ page.lastElementChild.append(refresh);
  const entries=data.orders.filter(o=>o.buyer_id===user);
  if(!entries.length){page.append(make('p','cc166-empty','Todavía no tienes compras registradas en el marketplace.'));return;}
  const filter=make('label','cc309-sales-filter','Mostrar compras');
@@ -1907,6 +2137,11 @@ function sales(page){
   info.append(make('strong','',o.title));
   info.append(make('small','','Pedido '+(o.order_code||o.id)+' · '+orderStatusName(o.status)));
   line.append(info,make('strong','',price(o.price_pen)));
+  if(!data.admin&&catalogControl&&o.seller_id===user&&['PAID_AWAITING_DELIVERY','FULFILLED'].includes(o.status)){
+   line.classList.add('cc-sale-order');
+   if(o.prepared)info.append(make('small','cc-sale-delivered','Credenciales entregadas'));
+   else line.append(button('Entregar credenciales',()=>sellerDelivery(o,false),'cc166-primary'));
+  }
   if(!data.admin&&o.order_code)line.append(button('Configurar entrega',()=>{window.cc318PrefillDelivery?.(o.order_code);nav('delivery');},'cc166-primary'));
   if(!data.admin){const b=button(o.status==='FULFILLED'?'Entregado':'Marcar entregado',()=>void markDelivered(o,b),'cc166-secondary');b.dataset.deliveryOrder=o.id;b.dataset.orderStatus=o.status;b.disabled=o.status!=='PAID_AWAITING_DELIVERY';line.append(b);}
   page.append(line);
@@ -2107,13 +2342,14 @@ function publish(page){
  title(page,'Publicar servicios · STREAM BULL’S','Publicaciones registradas por el servidor con autor y stock.');
  const box=card('Nuevo servicio','Registra tu ID comercial y logo en el perfil de proveedor antes de publicar.');
  box.append(supplierProfile());
+ if(catalogControl)box.append(sellerPhonePanel());
  const form=make('form','cc166-form');form.id='cc166-publish-form';
  const specs=[
  ['service','Plataforma','select'],['title','Nombre del producto','text'],
  ['days','Duración (días)','number'],['price','Precio al público (S/)','number'],
  ['distributor','Precio reseller / distribuidor (S/)','number'],
  ['cost','Costo de adquisición (S/)','number'],['stock','Stock disponible','number'],
- ['whatsapp','WhatsApp de soporte','tel'],['description','Descripción','textarea'],['terms','Términos y condiciones','textarea']
+ ['description','Descripción','textarea'],['terms','Términos y condiciones','textarea']
  ];
  for(const [key,name,type] of specs){
   const label=make('label','',name);let input;
@@ -2129,7 +2365,7 @@ function publish(page){
    };
    label.append(input,count);input.addEventListener('input',update);update();}
   else{input=document.createElement('input');input.type=type;if(type==='number'){input.min=key==='days'?'1':'0';input.step=key==='days'||key==='stock'?'1':'0.01';}}
-  input.name=key;if(type!=='textarea')input.required=true;if(key==='whatsapp')input.placeholder='51912345678';if(key==='days')input.value='30';if(type!=='textarea')label.append(input);if(['price','distributor'].includes(key)&&window.cc391Usd)label.append(window.cc391Usd.bind(input));form.append(label);
+  input.name=key;if(type!=='textarea')input.required=true;if(key==='days')input.value='30';if(type!=='textarea')label.append(input);if(['price','distributor'].includes(key)&&window.cc391Usd)label.append(window.cc391Usd.bind(input));form.append(label);
  }
  if(catalogControl){
   const service=form.elements.service;
@@ -2167,7 +2403,7 @@ function publish(page){
   const edit=button('Editar precios',()=>void editPrices(p,ownPrice),'cc166-secondary');edit.disabled=!ownPrice;if(!ownPrice)edit.title='Actualiza para verificar ambos precios';actions.append(edit);
   actions.append(button('Actualizar stock',()=>void editProduct(p,'stock'),'cc166-secondary'));
   actions.append(button(p.status==='ACTIVE'?'Pausar':'Reactivar',()=>void editProduct(p,'status'),'cc166-secondary'));
-  actions.append(button('WhatsApp',()=>void editProduct(p,'whatsapp'),'cc166-secondary'));
+  if(catalogControl)actions.append(button('Preparar accesos',()=>sellerDelivery(p,true),'cc166-primary'));
   row.append(actions);
   window.cc170Flyers?.decorateRow(row,p);
   list.append(row);
@@ -2218,13 +2454,7 @@ async function editProduct(p,kind){
   const next=p.status==='ACTIVE'?'PAUSED':'ACTIVE';
   if(!window.confirm('¿Cambiar '+p.title+' a '+(next==='ACTIVE'?'Activo':'Pausado')+'?'))return;
   args.p_status=next;
- }else{
-  const answer=window.prompt('WhatsApp internacional del vendedor (ej. 51912345678):');
-  if(answer===null)return;
-  const phone=answer.replace(/[^0-9]/g,'');
-  if(!/^[1-9][0-9]{7,14}$/.test(phone)){notice('El WhatsApp debe tener código de país y entre 8 y 15 dígitos.');return;}
-  args.p_whatsapp=phone;
- }
+ }else return;
  const uid=user,jwt=token;
  try{
   await api('rpc/cc_portal_update_stream_product','POST',args);
@@ -2241,6 +2471,11 @@ async function publishSave(fd,b){
  const value=k=>String(fd.get(k)||'').trim(),days=Number(value('days')),stock=Number(value('stock')),p=Number(value('price')),d=Number(value('distributor')),c=Number(value('cost'));
  if(!(p>0&&d>0&&c>=0&&c<=d&&d<=p&&p<=10000&&Number.isInteger(days)&&days>=1&&Number.isInteger(stock)&&stock>=1&&Math.abs(p*100-Math.round(p*100))<1e-7&&Math.abs(d*100-Math.round(d*100))<1e-7&&Math.abs(c*100-Math.round(c*100))<1e-7)){
   notice('Verifica que costo ≤ reseller ≤ público, con 2 decimales como máximo, además de stock y duración.');return;
+ }
+ if(!validPhone(data.profile?.phone_e164)){
+  const panel=el('cc166-content')?.querySelector('.cc-sale-phone');
+  if(panel){panel.open=true;panel.querySelector('input')?.focus();}
+  notice('Primero guarda el WhatsApp de ventas con tu código de país.');return;
  }
  publishing=true;syncSellerButtons();
  try{
@@ -2259,7 +2494,7 @@ async function publishSave(fd,b){
     p_tone:value('tone')||'#5246dc',p_effect:value('effect')||'Nebulosa y rayos',
     p_category:value('category'),p_access:value('access'),p_catalog_service:value('catalog_service')}:{}),
    p_service:value('service'),p_title:value('title'),p_duration_days:days,p_price_pen:p,
-   p_distributor_price_pen:d,p_cost_pen:c,p_stock:stock,p_whatsapp:value('whatsapp'),p_description:value('description'),
+   p_distributor_price_pen:d,p_cost_pen:c,p_stock:stock,p_whatsapp:digits(data.profile.phone_e164),p_description:value('description'),
    ...(value('terms')?{p_terms:value('terms')}:{})
   });
   if(!productId||typeof productId!=='string')throw Error('El servidor no confirmó el producto.');
@@ -4279,10 +4514,11 @@ async function readOrders(){
  const rows=await api('rpc/cc_portal_my_stream_orders','POST',{p_limit:100});
  if(!Array.isArray(rows))throw Error('Pedidos no disponibles');
  if(!rows.length)return [];
- const [codes,details,holds]=await Promise.all([
+ const [codes,details,holds,prepared]=await Promise.all([
   api('rpc/cc_stream_my_order_codes','POST',{}).catch(()=>[]),
-  rows.some(o=>o.buyer_id===user)?api('rpc/cc480_my_delivery_cards','POST',{}).catch(()=>[]):[],
-  rows.some(o=>o.buyer_id===user)?api('rpc/cc_support_service','POST',{p_action:'orders',p_data:{}}).catch(()=>[]):[]
+  rows.some(o=>o.buyer_id===user)?buyerCards():[],
+  rows.some(o=>o.buyer_id===user)?api('rpc/cc_support_service','POST',{p_action:'orders',p_data:{}}).catch(()=>[]):[],
+  catalogControl&&!session()?.isAdmin&&rows.some(o=>o.seller_id===user)?accessCall('sales').catch(()=>[]):[]
  ]);
  const cases=new Map((Array.isArray(holds)?holds:[]).map(h=>[h.order_id,h]));
  const numbers=new Map((Array.isArray(codes)?codes:[]).map(o=>[o.id,o.order_code]));
@@ -4290,8 +4526,11 @@ async function readOrders(){
  return rows.map(o=>{
   const result={...o,order_code:numbers.get(o.id)||o.order_code};
   const card=o.buyer_id===user&&cards.get(o.id);
+  if(o.seller_id===user)result.prepared=Array.isArray(prepared)&&prepared.includes(o.id);
   if(o.buyer_id===user&&cases.has(o.id))result.support=cases.get(o.id);
-  if(card)for(const key of ['service','valid_from','valid_until','access_type','supplier','lifecycle'])result[key]=card[key];
+  if(card)for(const key of ['service','valid_from','valid_until','access_type','supplier','lifecycle','seller_whatsapp','has_access','has_code','order_code','status']){
+   if(card[key]!=null)result[key]=card[key];
+  }
   return result;
  });
 }
@@ -4489,6 +4728,7 @@ function init(){
    // ADMIN conoce nuevas solicitudes aun desde otros apartados del panel.
    void loadAdminRecharges(true,true);
   }else{
+   if(view==='orders'||view==='shop')void checkPendingOrders();
    if(ownPendingState==='ready'||(view==='wallet'&&walletTab==='manual'))
     void loadOwnPendingRequest(true,true);
    if(view==='home'||(view==='wallet'&&walletTab==='summary'))

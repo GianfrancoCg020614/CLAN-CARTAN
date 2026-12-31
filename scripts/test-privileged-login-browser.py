@@ -49,6 +49,7 @@ try:
             fail_next_issue = False
 
             categories = ["Streaming"]
+            queued, delivered, phones = [],[],[]
             def intercept(route):
                 request = route.request
                 if request.url.startswith(root + "/"):
@@ -132,6 +133,34 @@ try:
                     route.fulfill(json=[{"membership_id":"m","status":"ACTIVE","start_at":"2020-01-01","end_at":"2100-01-01"}])
                 elif "cc424_supplier_profile" in request.url:
                     route.fulfill(json={"public_id":"demo"})
+                elif "cc_user_details?" in request.url:
+                    route.fulfill(json=[{"phone_e164":phones[-1] if phones else "+51900000001"}])
+                elif "cc_portal_stream_products?" in request.url:
+                    route.fulfill(json=[dict(id='sale1',seller_id=uid,title='Curso mensual',service='Curso',price_pen=5,stock=2,status='ACTIVE')])
+                elif "cc_portal_my_stream_orders" in request.url and panel=="superreseller":
+                    route.fulfill(json=[dict(id='s1',seller_id=uid,buyer_id='different',order_code='ORD-100003',title='Curso mensual',price_pen=5,
+                         status='FULFILLED' if delivered else 'PAID_AWAITING_DELIVERY')])
+                elif "/rpc/cc_order_access" in request.url:
+                    assert panel=="superreseller"
+                    a=request.post_data_json['p_action']
+                    d=request.post_data_json['p_data']
+                    if a=='sales':route.fulfill(json=delivered)
+                    elif a=='phone':
+                        phones.append(d['phone'])
+                        route.fulfill(json=d)
+                    elif a=='stock':route.fulfill(json=dict(stock=2,items=queued))
+                    elif a in ('pause','resume'):
+                        assert d['item_id']=='entry'
+                        queued[0]['paused']=a=='pause'
+                        route.fulfill(json=dict(stock=2,items=queued))
+                    else:
+                        assert d['authorized'] and 'license' in d and 'password' not in d
+                        if a=='queue':
+                            assert d['product_id']=='sale1'
+                            queued.append(dict(id='entry',created_at='2026-12-26T00:00Z'))
+                        elif a=='deliver':delivered.append(d['order_id'])
+                        else:raise AssertionError(a)
+                        route.fulfill(json=dict(saved=True))
                 elif "/rest/v1/cc_admins?" in request.url:
                     route.fulfill(json=[{"user_id": uid}] if panel == "admin" else [])
                 else:
@@ -312,6 +341,36 @@ try:
                 picker.locator('select').select_option('Rayos')
                 expect(picker.locator('.cc-preview')).to_have_attribute('data-effect','Rayos')
                 assert picker.locator('.cc-preview').evaluate("e=>e.style.getPropertyValue('--base')")=='#ce237f'
+                page.locator('.cc-sale-phone summary').click()
+                field=page.locator('.cc-sale-phone input')
+                expect(field).to_have_value('+51900000001')
+                field.fill('+51 900 000 002')
+                page.locator('.cc-sale-phone button').click()
+                expect(page.locator('.cc-sale-phone summary')).to_contain_text('+51900000002')
+                assert phones==['+51900000002']
+                def prepare(title,mode):
+                    page.get_by_role('button',name=title,exact=True).click()
+                    dialog=page.locator('.cc-sale-dialog')
+                    dialog.locator('select').select_option('license')
+                    dialog.locator('input[name=license]').fill('TEST-EXAMPLE')
+                    dialog.locator('input[type=checkbox]').check()
+                    assert dialog.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+                    page.screenshot(path=out/('entrega-'+mode+'.jpg'),quality=93)
+                    dialog.locator('.cc-sale-submit').click()
+                    expect(dialog).to_contain_text('Acceso preparado' if mode=='stock' else 'Credenciales entregadas')
+                    if mode=='stock':
+                        dialog.locator('summary').click()
+                        dialog.get_by_role('button',name='Pausar',exact=True).click()
+                        expect(dialog).to_contain_text('Acceso en pausa')
+                        dialog.locator('summary').click()
+                        dialog.get_by_role('button',name='Reanudar',exact=True).click()
+                        expect(dialog).to_contain_text('Acceso listo')
+                    page.keyboard.press('Escape')
+                prepare('Preparar accesos','stock')
+                assert len(queued)==1
+                bar.get_by_role('button',name='Mis ventas').click()
+                prepare('Entregar credenciales','manual')
+                assert delivered==['s1']
                 bar.get_by_role("button",name="Menú").click()
                 expect(bar.locator(".cc-control-options button")).to_have_count(5)
                 expect(bar.locator(".cc-control-sheet")).not_to_contain_text("Usuarios")
