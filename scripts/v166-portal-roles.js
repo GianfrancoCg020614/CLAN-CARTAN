@@ -82,6 +82,7 @@ function savePanelState(){
 let panelSession=null,permissions=null,lastCheck=0,retryTimer=null;
 function reset(){
  controlMobile.onchange=null;
+ document.querySelector('.cc-checkout[open]')?.close();
  app?.querySelector('dialog.cc-control-sheet[open]')?.close();
  clearTimeout(retryTimer);retryTimer=null;lastCheck=0;permissions=null;panelSession=null;
  streamContext=false;
@@ -96,7 +97,7 @@ function reset(){
  walletTab='summary';rechargeMode='manual';walletMovementPage=0;navigationHistory=[];moduleReturn=null;
  adminDirectoryQuery='';adminDirectoryRole='ALL';adminDirectoryService='ALL';adminOpenFiles.clear();
  autoMethods=[];autoState='idle';autoError='';bonusSaving=false;personalTopupSaving=false;
- adminRechargeFormOpen=false;salesFilter='all';purchaseFilter='all';publishing=false;discardPublishDraft=false;deliveriesPending.clear();
+ adminRechargeFormOpen=false;salesFilter='all';purchaseFilter='all';orderSearch.sales=orderSearch.orders='';publishing=false;discardPublishDraft=false;deliveriesPending.clear();
  ownPending=null;ownPendingState='idle';ownPendingError='';ownPendingBusy=false;
  rechargeQueueBusy=false;adminLastQueueFetch=0;ownBalancePollBusy=false;
  ownRechargeIdentity=null;ownIdentityState='idle';ownIdentityError='';
@@ -191,7 +192,7 @@ function moduleEntry(back){
 function nav(to,{fromModule=false}={}){
  if(to==='pending-sales'){
   if(!verified||!(data.admin||data.super))return;
-  salesFilter='PAID_AWAITING_DELIVERY';
+  salesFilter='PAID_AWAITING_DELIVERY';orderSearch.sales='';
   to='sales';
  }
  closePanelMenu();
@@ -1709,16 +1710,23 @@ function receipt(page){
  if(mark)info.append(mark);
  const detail=make('div','');detail.append(make('h3','',o.title),copyChip(o.order_code||o.id,'pedido'));
  info.append(detail);box.append(paid,info);
- if(o.status==='PAID_AWAITING_DELIVERY'){
-  box.append(make('p','cc-sale-pending','Activación pendiente. Escribe al vendedor para coordinar la entrega.'));
- }else if(o.status==='FULFILLED'&&!o.support&&(!o.lifecycle||o.lifecycle==='ACTIVE'||o.lifecycle==='PENDING')&&!(Date.parse(o.valid_until)<=Date.now())){
+ const state=orderState(o);
+ if(state==='PAID_AWAITING_DELIVERY'){
+  box.append(make('p','cc-sale-pending',validPhone(o.seller_whatsapp)?'Activación pendiente. Escribe al vendedor por WhatsApp.':'Activación pendiente. Coordina la entrega en Soporte.'));
+ }else if(['PAUSED','REFUNDED','SUSPENDED','CANCELLED','EXPIRED','FUTURE','CONSUMED','DISPUTED'].includes(state)){
+  const note={PAUSED:'El tiempo de tu servicio está en pausa.',REFUNDED:'Servicio reembolsado.',EXPIRED:'Este servicio ya venció.',FUTURE:'Disponible desde el '+orderDate(o.valid_from),CONSUMED:'La renovación se aplicó al pedido original.',DISPUTED:'Este pago está en revisión.'};
+  box.append(make('p','cc-sale-pending',note[state]||'Este acceso no está activo.'));
+ }else if(['SOON','FULFILLED'].includes(state)&&(!o.lifecycle||o.lifecycle==='ACTIVE'||o.lifecycle==='PENDING')){
+  if(orderDate(o.valid_until))box.append(make('p','cc-sale-valid','Vence el '+orderDate(o.valid_until)+' · Perú'));
   if(o.has_access)box.append(accessButton(o));
   if(o.order_code&&o.has_code)box.append(consultation(o.order_code,o.service||o.title));
   if(!o.has_access&&!o.has_code)box.append(make('p','','Entrega confirmada por el vendedor.'));
  }
  box.append(contactSeller(o));
+ const help=orderSupport(o);help.className='cc-sale-support';
+ box.append(help);
  const actions=make('div','cc-sale-nav');
- actions.append(button('Mis compras',()=>{nav('orders');void refreshPurchases();},'cc166-primary'),
+ actions.append(button('Mis compras',()=>{orderSearch.orders='';purchaseFilter='all';nav('orders');void refreshPurchases();},'cc166-primary'),
   button('Volver al catálogo',openCatalog,'cc166-secondary'));
  box.append(actions);page.append(box);
 }
@@ -1743,28 +1751,24 @@ async function checkPendingOrders(){
    if(!latest?.status||order.status===latest.status&&order.seller_whatsapp===latest.seller_whatsapp&&order.supplier===latest.supplier)continue;
    Object.assign(order,latest);
    changed=true;
-   if(screen==='orders'&&purchaseFilter==='all'){
-    const card=Array.from(page.querySelectorAll('[data-purchase-id]')).find(c=>c.dataset.purchaseId===order.id);
-    if(card)card.replaceWith(purchaseCard(order));
-   }
   }
   if(!changed)return;
   if(screen==='shop'){
    const next=document.createDocumentFragment();receipt(next);
    page.querySelector('.cc-sale-receipt')?.replaceWith(next);
-  }else if(purchaseFilter!=='all')page.querySelector('.cc-ticket-orders')?.replaceWith(orderResults(previous.filter(o=>o.buyer_id===user)));
+  }else updateOrderBrowser();
  }catch{/* A temporary connection failure leaves the receipt intact. */}
  finally{checkingOrders=false;}
 }
 async function refreshPurchases(b){
- const uid=user,login=session();
- if(b){b.disabled=true;b.textContent='Actualizando…';}
+ const uid=user,login=session(),screen=view,previous=data.orders;
+ if(b){b.disabled=true;b.setAttribute('aria-busy','true');}
  try{
   const items=await readOrders();
-  if(uid!==user||session()!==login||view!=='orders')return;
-  data.orders=items;render();
- }catch{if(user===uid&&view==='orders')notice('No se pudieron actualizar tus compras. Vuelve a intentarlo.');}
- finally{if(b){b.disabled=false;b.textContent='Actualizar';}}
+  if(uid!==user||session()!==login||view!==screen||data.orders!==previous)return;
+  data.orders=items;updateOrderBrowser();
+ }catch{if(user===uid&&view===screen)notice('No se pudieron actualizar los pedidos. Vuelve a intentarlo.');}
+ finally{if(b){b.disabled=false;b.removeAttribute('aria-busy');}}
 }
 function shop(page){
  if(lastReceipt?.buyer_id===user){receipt(page);return;}
@@ -1878,7 +1882,7 @@ async function sellerDelivery(item,stockMode){
    }else{
     body.replaceChildren(complete);status.textContent='Credenciales entregadas. El comprador ya puede consultarlas en Mis compras.';
     await load({background:true});
-    if(valid()&&view==='sales')render();
+    if(valid()&&view==='sales')updateOrderBrowser();
    }
   }catch(error){
    status.textContent=/^(Este pedido|Ya hay un acceso|Revisa los datos)/.test(error.message)?error.message:'No se confirmó la entrega. Revisa el pedido y vuelve a intentarlo.';
@@ -1903,15 +1907,65 @@ function storedKey(kind,id){
  return {name,key};
 }
 function forgetKey(name){try{sessionStorage.removeItem(name);}catch(_){}}
+// Keep the quote reserved until the user explicitly approves this product.
+function reviewCheckout(item,offer,wallet){
+ const amount=Number(item.price_pen);
+ if(wallet?.available_pen==null||!Number.isFinite(Number(wallet.available_pen))){
+  window.alert('No pudimos comprobar tu saldo. No se hizo ningún cargo. Vuelve a intentarlo.');
+  return;
+ }
+ const balance=Math.max(0,Number(wallet.available_pen));
+ const delta=Math.round(balance*100)-Math.round(amount*100);
+ const insufficient=delta<0;
+ const node=make('dialog','cc-sale-dialog cc-checkout');
+ node.setAttribute('aria-labelledby','cc-checkout-title');
+ const head=make('div','cc-sale-head'),title=make('h2','','Revisa tu compra');title.id='cc-checkout-title';
+ const dismiss=button('×',()=>node.close(),'cc-sale-x');
+ dismiss.setAttribute('aria-label','Cerrar sin comprar');
+ head.append(title,dismiss);
+ const details=make('div','cc-checkout-product');
+ const mark=window.CCStreamVisual?.serviceMark(offer.service||item.service||item.title);
+ if(mark)details.append(mark);
+ const info=make('div','');
+ info.append(make('strong','',item.title));
+ const description=[offer.access!=='Sin especificar'?offer.access:'',Number(offer.days)>0?offer.days+(Number(offer.days)===1?' día':' días'):''].filter(Boolean);
+ if(description.length)info.append(make('small','',description.join(' · ')));
+ details.append(info);
+ const bill=make('dl','cc-checkout-bill');
+ function fact(label,value,cls=''){
+  const line=make('div',cls);line.append(make('dt','',label),make('dd','',value));bill.append(line);
+ }
+ if(offer.supplier)fact('Vendedor',offer.supplier);
+ fact('Saldo disponible',price(balance));
+ fact('Total a pagar',price(amount),'cc-checkout-total');
+ if(insufficient)fact('Te faltan',price(-delta/100),'cc-checkout-short');
+ else fact('Saldo después del pago',price(delta/100),'cc-checkout-left');
+ const note=make('p','',insufficient?'Recarga tu billetera y vuelve al catálogo para completar la compra.':
+  'Se descontará el importe de tu billetera CLAN CARTAN. Si se requiere activación, podrás contactar al vendedor desde el comprobante.');
+ const submit=addPanelIcon(button(insufficient?'Recargar billetera':'Pagar '+price(amount),()=>node.close(insufficient?'wallet':'pay'),'cc-sale-submit'),'wallet');
+ const cancel=button('Cancelar',()=>node.close(),'cc-checkout-cancel');
+ node.append(head,details,bill,note,submit,cancel);
+ document.body.append(node);
+ return new Promise(resolve=>{
+  const stop=()=>{if(node.open)node.close();};
+  document.addEventListener('cc192-session-ended',stop,{once:true});
+  window.addEventListener('pagehide',stop,{once:true});
+  node.addEventListener('close',()=>{
+   window.removeEventListener('pagehide',stop);
+   document.removeEventListener('cc192-session-ended',stop);
+   node.remove();resolve(node.returnValue);
+  },{once:true});
+  node.showModal();
+ });
+}
 async function buyProduct(product,b){
  if(!verified||purchasePending||checkingPrice)return;
  const amount=Number(product.price_pen);
  if(!Number.isFinite(amount)||amount<=0)return;
- if(!window.confirm('¿Confirmas la compra de '+product.title+' por '+price(amount)+'? Saldo disponible CLAN CARTAN: '+price(realBalance())+'. Se descontará de tu saldo REAL y el pedido quedará registrado.'))return;
  const uid=user,login=session();
  let keyInfo;
  try{keyInfo=storedKey('purchase',product.id);}catch(e){notice(e.message);return;}
- purchasePending=true;b.disabled=true;b.textContent='Confirmando pago…';
+ lastReceipt=null;purchasePending=true;b.disabled=true;b.textContent='Confirmando pago…';
  try{
   const response=await api('rpc/cc_portal_purchase_stream_product','POST',{
    p_product_id:product.id,p_checkout_key:keyInfo.key,p_expected_price_pen:amount
@@ -1928,7 +1982,7 @@ async function buyProduct(product,b){
  }catch(e){if(login===session()&&session()?.userId===uid){app.hidden=false;view='shop';render();notice('Compra no confirmada: '+String(e?.message||e)+'. Revisa Mis compras antes de intentarlo nuevamente.');}}
  finally{if(login===session())purchasePending=false;b.disabled=false;if(b.isConnected)b.textContent='Comprar';}
 }
-async function purchaseFromPublicCatalog(productId,buttonEl,displayedPrice){
+async function purchaseFromPublicCatalog(productId,buttonEl,displayedPrice,offer={}){
  sync();
  if(!session()?.jwt||!user){
   if(typeof window.cc77Auth==='function')window.cc77Auth(false);
@@ -1951,16 +2005,24 @@ async function purchaseFromPublicCatalog(productId,buttonEl,displayedPrice){
  };
  try{
   // Verificación por servidor: el navegador jamás elige quién merece precio distribuidor.
-  const item=await api('rpc/cc_portal_stream_price_for_me','POST',{p_product_id:productId});
+  const [item,wallet]=await Promise.all([
+   api('rpc/cc_portal_stream_price_for_me','POST',{p_product_id:productId}),
+   api('rpc/cc_finance_wallet','POST',{}).catch(()=>null)
+  ]);
   if(login!==session()||uid!==user||!verified||checkingPrice!==request)return;
-  if(buttonEl&&(!buttonEl.isConnected||buttonEl.closest('.cc169-result')?.querySelector('.cc169-offline:not([hidden])')))return;
-  if(!item||item.status!=='ACTIVE'||Number(item.stock)<1){
+  if(buttonEl&&!buttonEl.isConnected&&!offer.stillListed?.())return;
+  if(buttonEl?.closest('.cc169-result')?.querySelector('.cc169-offline:not([hidden])'))return;
+  if(!item||item.id!==productId||item.status!=='ACTIVE'||Number(item.stock)<1||(offer.sellerId&&item.seller_id&&offer.sellerId!==item.seller_id)){
    window.alert('Este producto ya no está disponible. Actualiza el catálogo.');return;
   }
   if(Number(item.price_pen)!==Number(displayedPrice)){
    window.alert('El precio o tu membresía cambió. Actualiza el catálogo antes de confirmar.');
    window.cc169RefreshCatalog?.();return;
   }
+  const answer=await reviewCheckout(item,offer,wallet);
+  if(login!==session()||uid!==user||!verified||checkingPrice!==request)return;
+  if(answer==='wallet'){window.cc166OpenWallet?.('manual');return;}
+  if(answer!=='pay'||document.hidden)return;
   // Misma RPC transaccional e idempotente ya usada por el panel V167; no doble checkout.
   release();
   await buyProduct(item,buttonEl||button('Comprar',()=>{},'cc166-primary'));
@@ -1973,7 +2035,7 @@ async function purchaseFromPublicCatalog(productId,buttonEl,displayedPrice){
 function receiptFocus(){el('cc166-content')?.querySelector('.cc167-receipt')?.scrollIntoView({behavior:'smooth',block:'start'});}
 async function buyStreamMembership(amount,intent='ACTIVATE'){return activateBusiness('STREAM_BULLS',null,intent);}
 function orderStatusName(status){
- return {PAID_AWAITING_DELIVERY:'Pendiente de entrega',FULFILLED:'Entregado',REFUNDED:'Reembolsado'}[status]||String(status||'Sin estado').replaceAll('_',' ');
+ return {PAID_AWAITING_DELIVERY:'Pendiente de entrega',FULFILLED:'Entregado',REFUNDED:'Reembolsado',DISPUTED:'En revisión'}[status]||String(status||'Sin estado').replaceAll('_',' ');
 }
 function orderDate(value){
  if(!Number.isFinite(Date.parse(value)))return '';
@@ -2013,14 +2075,15 @@ function consultation(code,service){
 function purchaseCard(o){
  const row=make('article','cc167-order-row cc480-purchase');
  row.dataset.purchaseId=o.id;
- const supportCase=o.support,paused=supportCase?.outcome==='PAUSED';
+ const supportCase=['PAUSED','REFUNDED'].includes(o.support?.outcome)?o.support:null,paused=supportCase?.outcome==='PAUSED';
  const service=o.service||o.title||'Servicio';
  const now=Date.now(),start=Date.parse(o.valid_from),end=Date.parse(o.valid_until);
  const delivered=o.status==='FULFILLED',pending=o.status==='PAID_AWAITING_DELIVERY';
  const days=Number.isFinite(end)?Math.ceil((end-now)/86400000):null;
  const stopped=(supportCase?(paused?'En pausa':'Reembolsado'):null)||{CANCELLED:'Cancelado',SUSPENDED:'Suspendido',CONSUMED:'Renovación'}[o.lifecycle];
- const state=!delivered&&!supportCase?orderStatusName(o.status):stopped||(
-  days!==null&&end<=now?'Vencido':start>now?'Por iniciar':days!==null&&days<=7?'Por vencer':'Entregado');
+ const status=orderState(o,now);
+ const state=({PAUSED:'En pausa',EXPIRED:'Vencido',FUTURE:'Por iniciar',SOON:'Por vencer',CANCELLED:'Cancelado',
+  SUSPENDED:'Suspendido',CONSUMED:'Renovación'})[status]||orderStatusName(status);
  row.dataset.tone=paused||pending||state==='Por vencer'?'soon':state==='Entregado'?'active':state==='Por iniciar'?'planned':'expired';
  const header=make('div','cc480-head');
  const mark=window.CCStreamVisual?.serviceMark(service);if(mark)header.append(mark);
@@ -2050,8 +2113,8 @@ function purchaseCard(o){
  row.append(contactSeller(o));
  const actions=make('div','cc480-purchase-footer cc-sale-footer');
  const usable=delivered&&!stopped&&!(end<=now)&&!(start>now);
- const support=addPanelIcon(button(supportCase?'Ver ticket':'Soporte',()=>window.cc398Support?.open(supportCase?{ticket:supportCase.ticket_id}:o.id),'cc166-secondary'),'chat');
- if(pending)row.append(make('p','cc-sale-pending','Coordina la activación con el vendedor.'));
+ const support=orderSupport(o);
+ if(pending)row.append(make('p','cc-sale-pending',validPhone(o.seller_whatsapp)?'Coordina la activación con el vendedor.':'Solicita la activación en Soporte.'));
  if(usable&&o.has_access)row.append(accessButton(o));
  const code=usable&&o.order_code&&o.has_code!==false?consultation(o.order_code,service):null;
  if(code)actions.append(code);
@@ -2060,30 +2123,191 @@ function purchaseCard(o){
  row.append(actions);
  return row;
 }
-function orders(page){
- title(page,'Mis compras','Consulta la vigencia y el acceso de tus últimos 100 pedidos.');
- const refresh=button('Actualizar',()=>refreshPurchases(refresh),'cc166-secondary cc-sale-refresh');
- page.lastElementChild.append(refresh);
- const entries=data.orders.filter(o=>o.buyer_id===user);
- if(!entries.length){page.append(make('p','cc166-empty','Todavía no tienes compras registradas en el marketplace.'));return;}
- const filter=make('label','cc309-sales-filter','Mostrar compras');
- const select=document.createElement('select');select.setAttribute('aria-label','Filtrar mis compras por estado');
- for(const [value,label] of [['all','Todas'],['PAID_AWAITING_DELIVERY','Pendientes de entrega'],['FULFILLED','Entregadas'],['PAUSED','En pausa'],['REFUNDED','Reembolsadas']]){
-  const option=make('option','',label);option.value=value;select.append(option);
- }
- select.value=purchaseFilter;select.addEventListener('change',()=>{purchaseFilter=select.value;render(true);});
- filter.append(select);page.append(filter);
- page.append(orderResults(entries));
+function orderState(o,now=Date.now()){
+ const ticket=o.support?.outcome;
+ if(ticket==='REFUNDED'||o.status==='REFUNDED')return 'REFUNDED';
+ if(ticket==='PAUSED')return 'PAUSED';
+ if(o.status!=='FULFILLED')return o.status;
+ if(['SUSPENDED','CONSUMED','CANCELLED'].includes(o.lifecycle))return o.lifecycle;
+ const end=Date.parse(o.valid_until);
+ if(end<=now)return 'EXPIRED';
+ if(Date.parse(o.valid_from)>now)return 'FUTURE';
+ if(end<=now+7*86400000)return 'SOON';
+ return 'FULFILLED';
 }
-function orderResults(entries){
- const page=make('div','cc-ticket-orders');
- const visibleEntries=entries.filter(o=>purchaseFilter==='all'||(o.support?.outcome||o.status)===purchaseFilter);
- const count=make('p','cc166-note',visibleEntries.length+' de '+entries.length+' compras');count.setAttribute('role','status');page.append(count);
- if(!visibleEntries.length)page.append(make('p','cc166-empty','No hay compras con este estado.'));
- const grid=make('div','cc480-purchases');
- for(const o of visibleEntries)grid.append(purchaseCard(o));
- page.append(grid);
- return page;
+function orderSupport(o){
+ const ticket=o.support?.ticket_id;
+ return addPanelIcon(button(ticket?'Ver ticket':'Soporte',()=>window.cc398Support?.open(ticket?{ticket}:o.id),'cc166-secondary'),'chat');
+}
+const orderSearch={orders:'',sales:''};
+function searchText(value){
+ return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+}
+function orderMatches(o,terms){
+ const text=searchText([o.order_code||o.id,o.title,o.service,o.access_type,o.supplier].filter(Boolean).join(' '));
+ const compact=text.replaceAll(' ','');
+ return terms.every(t=>text.includes(t)||compact.includes(t));
+}
+function saleCard(o){
+ const line=make('article','cc167-order-row cc-book-sale');
+ const pending=o.status==='PAID_AWAITING_DELIVERY',delivered=o.status==='FULFILLED';
+ line.dataset.tone=pending?'soon':delivered?'active':'expired';
+ const header=make('div','cc480-head'),info=make('div','cc480-identity');
+ info.append(make('strong','',o.title),copyChip(o.order_code||o.id,'pedido'));
+ header.append(info,make('span','cc480-badge',pending?'Por entregar':orderStatusName(o.status)));
+ const detail=make('div','cc-book-meta');
+ detail.append(make('time','',orderDate(o.created_at)),make('strong','',price(o.price_pen)));
+ line.append(header,detail);
+ if(data.admin||o.seller_id!==user||(!pending&&!delivered))return line;
+ if(o.prepared)line.append(addPanelIcon(make('span','cc-book-ready','Credenciales entregadas'),'check'));
+ const actions=make('div','cc-book-actions');
+ if(catalogControl&&!o.prepared){
+  actions.append(addPanelIcon(button('Entregar credenciales',()=>sellerDelivery(o,false),'cc166-primary'),'key'));
+ }
+ if(o.order_code){
+  const configure=button('Configurar entrega',()=>{window.cc318PrefillDelivery?.(o.order_code);nav('delivery');},'cc166-secondary');
+  actions.append(configure);
+ }
+ if(pending){
+  const b=button('Marcar entregado',()=>void markDelivered(o,b),'cc166-secondary');
+  b.dataset.deliveryOrder=o.id;b.dataset.orderStatus=o.status;b.disabled=deliveriesPending.has(o.id);
+  actions.append(b);
+ }
+ if(actions.childElementCount)line.append(actions);
+ return line;
+}
+function orderTotals(entries){
+ const total=entries.reduce((s,r)=>({sale:s.sale+Number(r.price_pen||0),
+  owed:s.owed+(r.status==='REFUNDED'?0:Number(r.seller_payable_pen||0)),
+  admin:s.admin+(r.status==='REFUNDED'?0:Number(r.admin_fee_pen||0))}),{sale:0,owed:0,admin:0});
+ const box=make('div','cc-book-totals');
+ for(const [label,value] of [['Ventas brutas',total.sale],['Vendedor',total.owed],['Comisión',total.admin]]){
+  const item=make('div','');item.append(make('small','',label),make('strong','',price(value)));box.append(item);
+ }
+ return box;
+}
+function orders(page){orderBrowser(page,false);}
+function sales(page){
+ if(!data.admin&&!data.super){if(streamContext){view='stream-operations';render(true);}else nav('home');return;}
+ orderBrowser(page,true);
+}
+function updateOrderBrowser(){
+ el('cc166-content')?.querySelector('.cc-book')?.dispatchEvent(new Event('cc-orders-updated'));
+}
+function orderBrowser(page,selling){
+ const key=selling?'sales':'orders';
+ const current=()=>selling?salesFilter:purchaseFilter;
+ const statuses=selling?
+  [['all','Todos'],['PAID_AWAITING_DELIVERY','Pendientes'],['FULFILLED','Entregados'],['REFUNDED','Reembolsados'],['DISPUTED','En revisión']]:
+  [['all','Todas'],['PAID_AWAITING_DELIVERY','Por activar'],['SOON','Por vencer'],['FULFILLED','Entregadas'],['PAUSED','En pausa'],
+   ['EXPIRED','Vencidas'],['FUTURE','Por iniciar'],['REFUNDED','Reembolsadas'],['SUSPENDED','Suspendidas'],['CANCELLED','Canceladas'],['CONSUMED','Renovaciones'],['DISPUTED','En revisión']];
+ const section=make('section','cc-book'),header=make('div','cc-book-head');
+ const intro=make('div','cc-book-intro'),heading=selling?(data.admin?'Supervisión de pedidos':'Mis ventas'):'Mis compras';
+ const status=make('small','');status.setAttribute('role','status');
+ intro.append(make('h2','',heading),status);
+ const refresh=addPanelIcon(button('',()=>refreshPurchases(refresh),'cc-book-refresh'),'refresh');
+ const caption=selling?'Actualizar ventas':'Actualizar compras';
+ refresh.setAttribute('aria-label',caption);refresh.title=caption;
+ const glyph=window.CCIcons?.node(selling?'store':'bag');
+ if(glyph)header.append(glyph);
+ header.append(intro,refresh);
+ const bar=make('div','cc-book-filters'),search=make('div','cc-book-search'),input=make('input');
+ input.type='search';input.maxLength=96;input.autocomplete='off';input.spellcheck=false;
+ input.value=orderSearch[key];
+ input.placeholder=selling?'Buscar producto o pedido':'Servicio, vendedor o pedido';
+ input.setAttribute('aria-label',selling?'Buscar en ventas':'Buscar en compras');
+ const glass=window.CCIcons?.node('search');if(glass)search.append(glass);
+ const clear=button('×',()=>{input.value='';orderSearch[key]='';draw();input.focus();},'cc-book-clear');
+ clear.setAttribute('aria-label','Borrar búsqueda');
+ input.addEventListener('input',()=>{orderSearch[key]=input.value;draw();});
+ search.append(input,clear);
+ const chips=make('div','cc-book-chips');
+ chips.setAttribute('role','group');chips.setAttribute('aria-label','Estados de pedidos');
+ const choose=value=>{if(selling)salesFilter=value;else purchaseFilter=value;draw();};
+ const shortcuts=statuses.slice(0,3).map(([value,label],index)=>{
+  const b=button('',()=>choose(value),'cc-book-chip'),num=make('b','');
+  b.dataset.filter=value;
+  b.append(make('span','',index===1&&selling?'Por entregar':label),num);chips.append(b);
+  return {b,num,value};
+ });
+ const more=make('label','cc-book-more'),select=make('select');
+ select.setAttribute('aria-label',selling?'Filtrar pedidos por estado':'Filtrar mis compras por estado');
+ for(const [value,label] of statuses)select.add(new Option(label,value));
+ select.addEventListener('change',()=>choose(select.value));
+ const symbol=window.CCIcons?.node('list');if(symbol)more.append(symbol);
+ more.append(select);more.title='Todos los estados';chips.append(more);
+ bar.append(search,chips);
+ const info=make('div','cc-book-info');
+ const activeFilter=button('',()=>choose('all'),'cc-book-tag');
+ const summary=make('details','cc-book-finance');
+ if(selling)summary.append(make('summary','','Importes de la selección'),make('p','','Los importes corresponden a los pedidos visibles. Consulta los pagos al vendedor en Ventas y liquidaciones.'));
+ info.append(activeFilter);if(selling)info.append(summary);
+ const results=make('div',selling?'cc-book-sales':'cc-ticket-orders cc480-purchases');
+ const empty=make('div','cc-book-empty'),reason=make('strong','');
+ const reset=button('Ver todos los pedidos',()=>{orderSearch[key]=input.value='';choose('all');input.focus();},'cc166-secondary');
+ empty.append(reason,reset);
+ section.append(header,bar,info,results,empty);page.append(section);
+ // Keep search, focus and unchanged cards mounted across silent updates.
+ const mounted=new Map();
+ function draw(background=false){
+  if(!section.isConnected)return;
+  const now=Date.now(),filter=current(),q=searchText(input.value),terms=q?q.split(' '):[];
+  const rows=data.orders.filter(o=>selling?(data.admin||o.seller_id===user):o.buyer_id===user);
+  const matching=terms.length?rows.filter(o=>orderMatches(o,terms)):rows;
+  const matches=(o,value)=>{
+   const state=orderState(o,now);
+   if(value==='all')return true;
+   if(value==='FULFILLED')return o.status==='FULFILLED'&&!['PAUSED','REFUNDED'].includes(state);
+   return value===state;
+  };
+  const list=matching.filter(o=>matches(o,filter));
+  if(filter==='SOON')list.sort((a,b)=>Date.parse(a.valid_until)-Date.parse(b.valid_until));
+  if(selling&&(filter==='all'||filter==='PAID_AWAITING_DELIVERY')){
+   list.sort((a,b)=>{
+    const ap=a.status==='PAID_AWAITING_DELIVERY',bp=b.status==='PAID_AWAITING_DELIVERY';
+    return ap===bp?(ap?Date.parse(a.created_at)-Date.parse(b.created_at):0):ap?-1:1;
+   });
+  }
+  clear.hidden=!input.value;
+  for(const {b,num,value} of shortcuts){
+   b.setAttribute('aria-pressed',String(value===filter));
+   num.textContent=matching.filter(o=>matches(o,value)).length;
+  }
+  select.value=filter;
+  const custom=!shortcuts.some(x=>x.value===filter);
+  more.dataset.selected=String(custom);activeFilter.hidden=!custom;info.hidden=!custom&&!selling;
+  if(custom)activeFilter.textContent=select.selectedOptions[0].textContent+'  ×';
+  status.textContent=(filter!=='all'||q?list.length+' de ':'')+rows.length+(rows.length===1?' pedido':' pedidos')+(rows.length===100?' recientes':'');
+  if(selling){
+   const totals=orderTotals(list);
+   summary.querySelector('.cc-book-totals')?.remove();summary.firstChild.after(totals);
+   summary.hidden=!list.length;info.hidden=!custom&&!list.length;
+  }
+  const workspace=section.closest('.cc166-workspace');
+  const top=workspace?.getBoundingClientRect().top||0;
+  const anchor=background&&workspace?.scrollTop>100&&Array.from(results.children).find(n=>n.getBoundingClientRect().bottom>top+60);
+  const priorTop=anchor?anchor.getBoundingClientRect().top:0;
+  const keep=new Set(list.map(o=>o.id));
+  for(const [id,entry] of mounted)if(!keep.has(id)){entry.node.remove();mounted.delete(id);}
+  for(const [index,o] of list.entries()){
+   const signature=JSON.stringify([o,orderState(o,now),Math.ceil((Date.parse(o.valid_until)-now)/86400000)]);
+   let entry=mounted.get(o.id);
+   if(entry?.signature!==signature){
+    const node=selling?saleCard(o):purchaseCard(o);
+    entry?.node.replaceWith(node);
+    entry={node,signature};mounted.set(o.id,entry);
+   }
+   if(results.children[index]!==entry.node)results.insertBefore(entry.node,results.children[index]||null);
+  }
+  results.hidden=!list.length;empty.hidden=!!list.length;
+  if(!list.length){
+   reason.textContent=!rows.length?(selling?'Todavía no hay ventas.':'Todavía no tienes compras.'):q?'No encontramos esos pedidos.':'No hay pedidos en este estado.';
+   reset.hidden=!rows.length;
+  }
+  if(anchor?.isConnected)workspace.scrollTop+=anchor.getBoundingClientRect().top-priorTop;
+ }
+ section.addEventListener('cc-orders-updated',()=>draw(true));
+ draw();
 }
 function syncSellerButtons(){
  const publishButton=el('cc166-publish-form')?.querySelector('button[type="submit"]');
@@ -2102,50 +2326,13 @@ async function markDelivered(order,b){
  try{
   const ok=await api('rpc/cc_portal_mark_stream_order_delivered','POST',{p_order_id:order.id});
   if(session()?.userId!==uid||session()?.jwt!==jwt)return;
-  if(ok){await load();view='sales';render();notice('Entrega marcada como completada.');}
+  if(ok){
+   await load({background:true});
+   if(session()?.userId===uid&&view==='sales')notice('Entrega marcada como completada.');
+  }
   else notice('El pedido ya había sido atendido o no tienes permiso.');
  }catch(e){if(session()?.userId===uid)notice('No se pudo cambiar el estado: '+String(e.message||e));}
  finally{deliveriesPending.delete(order.id);if(session()?.userId===uid)syncSellerButtons();}
-}
-
-function sales(page){
- if(!data.admin&&!data.super){if(streamContext){view='stream-operations';render(true);}else nav('home');return;}
- title(page,data.admin?'Supervisión de pedidos':'Ventas y entregas','Resumen de los pedidos cargados (hasta 100). Consulta Ventas y liquidaciones para verificar pagos al vendedor; estos importes no confirman liquidaciones.');
- const rows=data.orders.filter(o=>data.admin||o.seller_id===user);
- const totals=rows.reduce((s,r)=>({sale:s.sale+Number(r.price_pen||0),
-  owed:s.owed+(r.status==='REFUNDED'?0:Number(r.seller_payable_pen||0)),
-  admin:s.admin+(r.status==='REFUNDED'?0:Number(r.admin_fee_pen||0))}),{sale:0,owed:0,admin:0});
- const stats=make('div','cc166-stats');
- stats.append(metric('Importe de pedidos consultados',price(totals.sale),'aqua'));
- stats.append(metric('Importe del vendedor en pedidos',price(totals.owed),'blue'));
- stats.append(metric('Comisión CLAN CARTAN sobre venta',price(totals.admin),'gold'));
- page.append(stats);
- if(!rows.length){page.append(make('p','cc166-empty','Sin ventas registradas todavía.'));return;}
- const filter=make('label','cc309-sales-filter','Mostrar pedidos');
- const select=document.createElement('select');select.setAttribute('aria-label','Filtrar pedidos por estado');
- for(const [value,label] of [['all','Todos'],['PAID_AWAITING_DELIVERY','Pendientes de entrega'],['FULFILLED','Entregados'],['REFUNDED','Reembolsados']]){
-  const option=make('option','',label);option.value=value;select.append(option);
- }
- select.value=salesFilter;select.addEventListener('change',()=>{salesFilter=select.value;render(true);});
- filter.append(select);page.append(filter);
- const visibleRows=rows.filter(o=>salesFilter==='all'||o.status===salesFilter);
- const count=make('p','cc166-note',visibleRows.length+' de '+rows.length+' pedidos');count.setAttribute('role','status');page.append(count);
- if(!visibleRows.length)page.append(make('p','cc166-empty','No hay pedidos con este estado.'));
- for(const o of visibleRows){
-  const line=make('article','cc167-order-row');
-  const info=make('div','');
-  info.append(make('strong','',o.title));
-  info.append(make('small','','Pedido '+(o.order_code||o.id)+' · '+orderStatusName(o.status)));
-  line.append(info,make('strong','',price(o.price_pen)));
-  if(!data.admin&&catalogControl&&o.seller_id===user&&['PAID_AWAITING_DELIVERY','FULFILLED'].includes(o.status)){
-   line.classList.add('cc-sale-order');
-   if(o.prepared)info.append(make('small','cc-sale-delivered','Credenciales entregadas'));
-   else line.append(button('Entregar credenciales',()=>sellerDelivery(o,false),'cc166-primary'));
-  }
-  if(!data.admin&&o.order_code)line.append(button('Configurar entrega',()=>{window.cc318PrefillDelivery?.(o.order_code);nav('delivery');},'cc166-primary'));
-  if(!data.admin){const b=button(o.status==='FULFILLED'?'Entregado':'Marcar entregado',()=>void markDelivered(o,b),'cc166-secondary');b.dataset.deliveryOrder=o.id;b.dataset.orderStatus=o.status;b.disabled=o.status!=='PAID_AWAITING_DELIVERY';line.append(b);}
-  page.append(line);
- }
 }
 
 function supplierProfile(target=null,onboarding=false){
@@ -4543,18 +4730,11 @@ document.addEventListener('cc-service-changed',async e=>{
  try{
   const latest=await readOrders();
   if(seq!==caseRefresh||id!==user||session()?.userId!==id)return;
-  const previous=new Map(data.orders.map(o=>[o.id,o.support?.ticket_id]));
   data.orders=latest;
-  if(view!=='orders')return;
-  const grid=el('cc166-content')?.querySelector('.cc-ticket-orders');
-  if(!grid)return;
-  if(purchaseFilter!=='all'){
-   grid.replaceWith(orderResults(latest.filter(o=>o.buyer_id===id)));
-   return;
-  }
-  for(const card of grid.querySelectorAll('[data-purchase-id]')){
-   const order=latest.find(o=>o.id===card.dataset.purchaseId&&o.buyer_id===id);
-   if(order&&(previous.get(order.id)||order.support))card.replaceWith(purchaseCard(order));
+  if(view==='orders')updateOrderBrowser();
+  if(view==='shop'&&lastReceipt?.buyer_id===id){
+   const next=document.createDocumentFragment();receipt(next);
+   el('cc166-content')?.querySelector('.cc-sale-receipt')?.replaceWith(next);
   }
  }catch{/* Keep the current view and draft intact if the network is unavailable. */}
 });
@@ -4660,6 +4840,8 @@ async function load({background=false}={}){
    if(!app.hidden)external.dispatchEvent(new Event('cc-background-check'));
   }else if(!background||prior===null||prior!==permissions||page?.dataset.sb389Verified==='false'){
    render(background&&prior!==null&&prior!==permissions);
+  }else if(background&&!app.hidden&&['sales','orders'].includes(view)){
+   updateOrderBrowser();
   }
  }catch(e){
   if(!active(id,jwt,n))return;
@@ -4815,7 +4997,7 @@ function init(){
   if(data.admin)void loadAdminRecharges(true,true);
   else if(view==='wallet'&&walletTab==='manual')void loadOwnPendingRequest(true,true);
  };
- window.cc166PurchaseProductFromCatalog=(id,btn,price)=>purchaseFromPublicCatalog(id,btn,price);
+ window.cc166PurchaseProductFromCatalog=purchaseFromPublicCatalog;
  window.cc166OpenProfile=(back=null)=>{
   sync();
   if(!session()?.jwt||!app){window.cc77Auth?.(false);return;}

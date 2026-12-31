@@ -22,7 +22,7 @@ def run(browser,url,width):
                  capacity=2,profiles=profiles)
     page=browser.new_page(viewport={'width':width,'height':1220},locale='es-PE',service_workers='block')
     page.set_default_timeout(10000)
-    errors=[];writes=[];orders=[];cards=[];access=[];checkouts=[]
+    errors=[];writes=[];orders=[];cards=[];access=[];checkouts=[];funds=[30]
     for i,(name,title,days) in enumerate([('Netflix','Perfil mensual',28),('Netflix','Plan familiar',4),
              ('Disney+','Cuenta completa',18),('Spotify','Premium',-4),('Max','Estándar',0),('YouTube','Premium',0)]):
         status='REFUNDED' if i==5 else 'PAID_AWAITING_DELIVERY' if i==4 else 'FULFILLED'
@@ -60,15 +60,15 @@ def run(browser,url,width):
                 access.append(args['p_data'])
                 result=dict(ttl=60,fields=dict(login='demo@example.test',password='Demo-123',profile='Invitado',pin='1804'))
         if n=='cc_portal_public_catalog_v3':
-            result=[dict(id='p',seller_id='demo',service='Netflix',stock=4,title='Perfil mensual',
+            result=[dict(id='p',seller_id='demo',seller_name='Stream Norte',service='Netflix',stock=4,title='Perfil mensual',
                          description='Perfil de prueba',duration_days=30,price_pen=12.5,status='ACTIVE',price_tier='PUBLIC')]
-        if n=='cc_portal_stream_price_for_me':result=dict(id='p',stock=4,title='Perfil mensual',price_pen=12.5,status='ACTIVE')
+        if n=='cc_portal_stream_price_for_me':result=dict(id='p',seller_id='demo',stock=4,title='Perfil mensual',price_pen=12.5,status='ACTIVE')
         if n=='cc_portal_purchase_stream_product':
             checkouts.append(req.post_data_json)
             i=0 if len(checkouts)==1 else 4
             result=dict(order_id=str(i),title=orders[i]['title'],status=orders[i]['status'],price_pen=12.5,
                         seller_whatsapp='51900000009',supplier='Stream Norte')
-        if n=='cc_finance_wallet':result={'available_pen':0}
+        if n=='cc_finance_wallet':result={'available_pen':funds[0]}
         if n=='cc430_external_status':result={'active':True,'amount_pen':20,'active_until':'2099-12-31'}
         if n=='cc441_external_services':result=[{'service':s} for s in ('ChatGPT','Disney+','Netflix','Prime Video','Spotify','YouTube')]
         if n=='cc444_external_attention':result=[dict(service=service,due_today=0,due_soon=1,unpaid=0,incomplete=0,date_conflicts=0) for service in ('','netflix')]
@@ -77,7 +77,11 @@ def run(browser,url,width):
     page.route('**/*',route)
     page.add_init_script("""const nativeInterval=window.setInterval.bind(window);
         window.setInterval=(fn,time,...args)=>{
-          if(time===12000&&fn.toString().includes('checkPendingOrders'))window.testOrderCheck=fn;
+          // Step the polling timer explicitly so a slow screenshot cannot consume the next check.
+          if(time===12000&&fn.toString().includes('checkPendingOrders')){
+            window.testOrderCheck=fn;
+            return 0;
+          }
           return nativeInterval(fn,time,...args);
         }""")
     page.goto(url,wait_until='domcontentloaded')
@@ -106,6 +110,34 @@ def run(browser,url,width):
     expect(page.locator('.cc480-purchase .cc480-consult')).to_have_count(3)
     expect(page.locator('.cc480-purchase .cc-sale-reveal')).to_have_count(1)
     expect(page.locator('.cc480-purchase .cc-sale-wa')).to_have_count(6)
+    book=page.locator('.cc-book')
+    search=book.locator('input[type=search]')
+    expect(book.locator('.cc-book-clear')).to_be_hidden()
+    expect(book.locator('[data-filter=SOON] b')).to_have_text('1')
+    book.locator('[data-filter=SOON]').click()
+    expect(book.locator('[data-filter=SOON]')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('.cc480-purchase')).to_have_count(1)
+    expect(page.locator('.cc480-purchase')).to_contain_text('Plan familiar')
+    book.locator('[data-filter=all]').click()
+    search.fill('nÓrte NETFLIX')
+    expect(book.locator('.cc-book-clear')).to_be_visible()
+    expect(page.locator('.cc480-purchase')).to_have_count(2)
+    search.fill('ORD100002')
+    expect(page.locator('.cc480-purchase')).to_contain_text('Disney')
+    page.evaluate("window.savedSearch=document.querySelector('.cc-book-search input')")
+    book.locator('.cc-book-refresh').click()
+    expect(book.locator('.cc-book-refresh')).to_be_enabled()
+    assert search.evaluate('e=>e===savedSearch')
+    expect(search).to_have_value('ORD100002')
+    search.fill('zzzzzzz')
+    expect(page.locator('.cc480-purchase')).to_have_count(0)
+    book.locator('.cc-book-empty button').click()
+    expect(search).to_have_value('')
+    page.get_by_label('Filtrar mis compras por estado').select_option('EXPIRED')
+    expect(page.locator('.cc480-purchase')).to_contain_text('Spotify')
+    book.locator('.cc-book-tag').click()
+    expect(page.locator('.cc480-purchase')).to_have_count(6)
+    capture('panel-compras','.cc-book-filters')
     capture('compras','.cc480-purchase' if width<700 else '.cc480-purchases')
     assert not access
     link=unquote(page.locator('.cc-sale-wa').first.get_attribute('href'))
@@ -148,11 +180,36 @@ def run(browser,url,width):
     page.locator('.cc480-pick').last.click()
     expect(page.locator('.cc318-lookup input')).to_have_value('ORD-100001')
     assert len(writes)==1 and not errors,errors
-    page.on('dialog',lambda d:d.accept())
+    alerts=[]
+    page.on('dialog',lambda d:(alerts.append(d.message),d.accept()))
     for i in range(2):
         page.evaluate("()=>cc169OpenCatalog()")
-        page.locator('.cc169-offer .cc169-buy').first.click()
+        buy=page.locator('.cc169-offer .cc169-buy').first
+        review=page.locator('.cc-checkout')
+        if not i:
+            funds[0]=None
+            buy.click()
+            expect(buy).to_be_enabled()
+            assert alerts and 'comprobar tu saldo' in alerts.pop(),alerts
+            funds[0]=2
+            buy.click()
+            expect(review).to_contain_text('Recargar billetera')
+            expect(review).to_contain_text('S/ 10.50')
+            page.keyboard.press('Escape')
+            expect(review).to_have_count(0)
+            funds[0]=30
+            buy.click()
+            expect(review).to_contain_text('Stream Norte')
+            expect(review).to_contain_text('S/ 17.50')
+            capture('confirmar','.cc-checkout')
+            review.locator('.cc-checkout-cancel').click()
+            expect(review).to_have_count(0)
+        buy.evaluate('b=>{b.click();b.click()}')
+        expect(review.locator('.cc-sale-submit')).to_have_text('Pagar S/ 12.50')
+        assert len(checkouts)==i and not alerts,alerts
+        review.locator('.cc-sale-submit').evaluate('b=>{b.click();b.click()}')
         expect(page.locator('.cc-sale-receipt')).to_contain_text('Stream Norte')
+        expect(page.locator('.cc-sale-receipt .cc-sale-support')).to_be_visible()
         expect(page.locator('.cc-sale-receipt .cc-sale-reveal')).to_have_count(1-i)
         a=unquote(page.locator('.cc-sale-receipt .cc-sale-wa').get_attribute('href'))
         assert '51900000001' in a and ('ORD-100004' if i else 'ORD-100000') in a
@@ -169,6 +226,19 @@ def run(browser,url,width):
         expect(page.locator('.cc480-purchase')).to_have_count(6)
     assert all(c['p_product_id']=='p' and c['p_expected_price_pen']==12.5 for c in checkouts)
     assert len(checkouts)==2
+    if width==390:
+        funds[0]=2
+        page.evaluate('cc169OpenCatalog()')
+        buy.click()
+        review.locator('.cc-sale-submit').click()
+        expect(page.locator('#cc166-content .cc321-root')).to_be_visible()
+        funds[0]=30
+        page.evaluate('cc169OpenCatalog()')
+        buy.click()
+        expect(review.locator('.cc-sale-submit')).to_have_text('Pagar S/ 12.50')
+        page.evaluate("()=>{window.CC_V53_SESSION=null;document.dispatchEvent(new Event('cc192-session-ended'))}")
+        expect(review).to_have_count(0)
+        assert len(checkouts)==2 and not errors,errors
     page.close()
     print('PASS',width,'compra, consulta, selección y cuentas externas')
 if __name__=='__main__':

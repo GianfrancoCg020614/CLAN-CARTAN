@@ -17,6 +17,7 @@ with sync_playwright() as p:
    def rest(r):
     n=r.request.url.split('/rest/v1/')[-1].split('?')[0];data=r.request.post_data_json or {};v=[]
     if n=='cc_businesses':v=[{'id':'stream','code':'STREAM_BULLS'}]
+    elif n=='cc_user_details':v=[{'full_name':'Usuario de prueba','phone_e164':'+51900000001'}]
     elif n=='cc_memberships':v=[{'id':'member','business_id':'stream','role':'SUPER_RESELLER' if role=='super' else 'RESELLER','status':'ACTIVE'}] if paid or role=='pending' else []
     elif n=='cc_subscriptions':v=[{'membership_id':'member','status':'ACTIVE','start_at':'2026-01-01','end_at':'2099-12-31'}] if paid else []
     elif n=='cc_portal_super_resellers':v=[{'enabled':True,'user_id':UID,'admin_percent':20}] if role=='super' else []
@@ -90,18 +91,23 @@ with sync_playwright() as p:
     panel=page.locator('#cc166-panel')
     page.locator('.cc117-header .cc117-register').click()
     expect(panel.locator('#cc169-profile-form')).to_be_visible()
-    expect(panel.locator('.sb389-logo')).to_be_visible()
+    brand=panel.locator('.sb389-logo') if width>850 else panel.get_by_role('heading',name='STREAM BULL’S',level=1)
+    expect(brand).to_be_visible()
     panel.locator('.sb389-back').click()
     expect(panel).to_be_hidden()
     expect(card).to_be_visible()
 
     page.evaluate("cc166OpenWallet('manual')")
-    expect(panel.locator('.sb389-logo')).to_be_visible()
+    expect(brand).to_be_visible()
     panel.locator('.sb389-back').click()
     expect(panel).to_be_hidden()
     expect(card).to_be_visible()
 
-    card.locator('.cc169-buy').click();page.wait_for_timeout(100);assert quotes and any('por S/ '+('17.00' if paid else '34.00') in x for x in confirmed);assert not any('US$' in x for x in confirmed)
+    card.locator('.cc169-buy').click()
+    review=page.locator('.cc-checkout')
+    expect(review.locator('.cc-sale-submit')).to_have_text('Pagar S/ '+('17.00' if paid else '34.00'))
+    assert quotes and 'US$' not in review.inner_text()
+    review.locator('.cc-checkout-cancel').click()
    if role=='super':
     page.evaluate('cc166ReturnToBusinesses()');page.locator('.cc167-tab').first.click()
     if width<=850:page.locator('[data-sb389-menu]').click()
@@ -114,7 +120,7 @@ with sync_playwright() as p:
     page.locator('.sb389-composer summary').click();form=page.locator('#cc166-publish-form');form.locator('[name=price]').fill('34');form.locator('[name=distributor]').fill('17');assert form.locator('[name=price]').evaluate('(e)=>e.required');assert form.locator('[name=distributor]').evaluate('(e)=>e.required')
     assert form.locator('[name=price]').locator('..').locator('.cc391-usd').inner_text()=='≈ US$ 10.00';assert form.locator('[name=distributor]').locator('..').locator('.cc391-usd').inner_text()=='≈ US$ 5.00'
     for k,v in {'title':'Producto controlado','cost':'10','stock':'5'}.items():form.locator('[name='+k+']').fill(v)
-    form.get_by_label('Número de teléfono sin prefijo').fill('987654321')
+    expect(form.locator('[name=whatsapp]')).to_have_count(0)
     description='🎬 Información completa\n'+('Acceso mensual con soporte. '*100)
     terms='🛡️ Condiciones del servicio\nUsa un dispositivo.'
     form.locator('[name=description]').fill(description)
@@ -122,6 +128,7 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT/f'contenido-v422-{width}.png'),animations='disabled')
 
     form.locator('[type=submit]').click();page.wait_for_timeout(150);assert len(publishes)==1;assert publishes[0]['p_description']==description.strip() and publishes[0]['p_terms']==terms;assert publishes[0]['p_price_pen']==34 and publishes[0]['p_distributor_price_pen']==17 and publishes[0]['p_cost_pen']==10;assert not any('usd' in k.lower() or 'rate' in k.lower() for k in publishes[0]);assert len(fx)==1
+    assert publishes[0]['p_whatsapp']=='51900000001'
     detail_ok[0]=False;page.evaluate('cc166RefreshPanel()');page.wait_for_function("document.querySelector('.cc391-own-prices')?.textContent.includes('Distribuidor sin verificar')");assert page.get_by_role('button',name='Editar precios',exact=True).is_disabled()
    assert not errors,errors;results.append({'width':width,'role':role,'status':'pass'});print('PASS',width,role,flush=True);ctx.close()
  # Error and stale quotes never become a fake conversion or change the PEN price.

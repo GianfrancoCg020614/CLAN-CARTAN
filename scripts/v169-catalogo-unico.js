@@ -164,7 +164,14 @@
       window.alert('El módulo de compras seguras todavía no está disponible. No se realizó ningún cargo.');
       return;
     }
-    window.cc166PurchaseProductFromCatalog(product.id,btn,product.price_pen);
+    window.cc166PurchaseProductFromCatalog(product.id,btn,product.price_pen,{
+      sellerId:product.seller_id,supplier:seller(product),days:product.duration_days,access:type(product),service:product.catalog_service||product.service,
+      // A background update can replace the button while its quote is loading.
+      stillListed:()=>!paused&&rows.some(p=>p.id===product.id&&p.seller_id===product.seller_id&&
+        p.title===product.title&&p.duration_days===product.duration_days&&type(p)===type(product)&&
+        p.price_pen===product.price_pen&&seller(p)===seller(product))&&
+        !!document.querySelector('#productos .cc169-offer[data-offer="'+CSS.escape(product.id)+'"]')?.getClientRects().length
+    });
   }
   const flyerUrl=product=>FLYER_RE.test(product.flyer_path||'')
     ?ROOT+'/storage/v1/object/public/cc-stream-flyers/'+product.flyer_path:'';
@@ -239,6 +246,7 @@
   }
   function buildCard(product){
     const card=text('article','product lux v23-product-card cc169-offer');
+    card.dataset.offer=product.id;
     if(window.ccCatalogArt){
       const art=text('div','');
       art.setAttribute('aria-hidden','true');
@@ -473,7 +481,7 @@
     if(old)old.hidden=true;
     if(typeof window.cc77Store==='function')window.cc77Store();
     else window.alert('No se puede abrir el catálogo original.');
-    schedule();void refresh();
+    schedule();void refresh(true);
   }
   function refreshIfVisible(){
     const section=document.querySelector('#productos .v23-catalog-section');

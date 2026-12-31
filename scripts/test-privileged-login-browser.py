@@ -138,13 +138,16 @@ try:
                 elif "cc_portal_stream_products?" in request.url:
                     route.fulfill(json=[dict(id='sale1',seller_id=uid,title='Curso mensual',service='Curso',price_pen=5,stock=2,status='ACTIVE')])
                 elif "cc_portal_my_stream_orders" in request.url and panel=="superreseller":
-                    route.fulfill(json=[dict(id='s1',seller_id=uid,buyer_id='different',order_code='ORD-100003',title='Curso mensual',price_pen=5,
-                         status='FULFILLED' if delivered else 'PAID_AWAITING_DELIVERY')])
+                    route.fulfill(json=[
+                        dict(id='s2',seller_id=uid,buyer_id='other',order_code='ORD-100004',title='Plan familiar',price_pen=12.5,
+                             status='FULFILLED',created_at='2026-12-16T18:40:00Z'),
+                        dict(id='s1',seller_id=uid,buyer_id='different',order_code='ORD-100003',title='Curso mensual',price_pen=5,
+                             status='FULFILLED' if delivered else 'PAID_AWAITING_DELIVERY',created_at='2026-12-15T20:00:00Z')])
                 elif "/rpc/cc_order_access" in request.url:
                     assert panel=="superreseller"
                     a=request.post_data_json['p_action']
                     d=request.post_data_json['p_data']
-                    if a=='sales':route.fulfill(json=delivered)
+                    if a=='sales':route.fulfill(json=delivered+['s2'])
                     elif a=='phone':
                         phones.append(d['phone'])
                         route.fulfill(json=d)
@@ -369,8 +372,24 @@ try:
                 prepare('Preparar accesos','stock')
                 assert len(queued)==1
                 bar.get_by_role('button',name='Mis ventas').click()
+                sales=page.locator('.cc-book')
+                expect(sales.locator('.cc-book-tag')).to_be_hidden()
+                expect(sales.locator('.cc-book-sale').first).to_contain_text('Curso mensual')
+                expect(sales.locator('[data-filter=PAID_AWAITING_DELIVERY] b')).to_have_text('1')
+                assert sales.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+                page.screenshot(path=out/'ventas-mejoradas.jpg',quality=95)
+                sales.locator('[data-filter=FULFILLED]').click()
+                expect(sales.locator('.cc-book-sale')).to_contain_text('Plan familiar')
+                sales.locator('[data-filter=all]').click()
+                saleSearch=page.get_by_label('Buscar en ventas')
+                saleSearch.fill('ORD 100003')
+                expect(sales.locator('.cc-book-sale')).to_have_count(1)
+                sales.locator('.cc-book-finance summary').click()
+                expect(sales.locator('.cc-book-totals')).to_contain_text('S/ 5.00')
                 prepare('Entregar credenciales','manual')
                 assert delivered==['s1']
+                expect(sales.locator('.cc-book-sale')).to_contain_text('Credenciales entregadas')
+                expect(saleSearch).to_have_value('ORD 100003')
                 bar.get_by_role("button",name="Menú").click()
                 expect(bar.locator(".cc-control-options button")).to_have_count(5)
                 expect(bar.locator(".cc-control-sheet")).not_to_contain_text("Usuarios")
