@@ -5137,7 +5137,7 @@ function init(){
   sync();if(!session()?.jwt||!app){window.cc77Auth?.(false);return;}
   const legacy=el('cc80wallet');if(legacy){legacy.hidden=true;legacy.style.display='none';}
   const fromModule=moduleEntry(back);
-  app.hidden=false;finance(tab==='manual'?(data.admin?'recharges':'manual'):tab==='movements'?'movements':'summary',{fromModule});
+  app.hidden=false;finance(['manual','automatic'].includes(tab)?(data.admin?'recharges':tab):tab==='movements'?'movements':'summary',{fromModule});
  };
  window.cc166OpenBusiness=code=>{
   sync();

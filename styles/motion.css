@@ -1,0 +1,79 @@
+/* Motion never controls visibility, navigation, or payment completion. */
+@keyframes clan-arrive{
+ from{opacity:.35;translate:0 10px}
+ to{opacity:1;translate:0 0}
+}
+@keyframes clan-reveal{
+ from{opacity:.4;scale:.975}
+ to{opacity:1;scale:1}
+}
+@keyframes clan-veil{from{opacity:0}to{opacity:1}}
+@keyframes clan-indicate{
+ 0%{scale:.85;rotate:-9deg}
+ 60%{scale:1.1;rotate:2deg}
+ 100%{scale:1;rotate:0deg}
+}
+@keyframes clan-tick{to{rotate:360deg}}
+@keyframes clan-credit{
+ 0%{scale:.76;box-shadow:0 0 0 0 #2ed6a55e}
+ 48%{scale:1.12;box-shadow:0 0 0 4px #2ed6a537}
+ 100%{scale:1;box-shadow:0 0 0 14px #2ed6a500}
+}
+@keyframes clan-glow{
+ from{opacity:.7;translate:0 3px}
+ 50%{opacity:1;translate:0 -2px}
+ to{opacity:1;translate:0 0}
+}
+
+@media screen and (prefers-reduced-motion:no-preference){
+ /* Portada. Las tarjetas aparecen una sola vez, sin retrasar el acceso. */
+ #cc77home.cc304-home .cc77intro h1{animation:clan-arrive .42s ease-out}
+ #cc77home.cc304-home .cc77intro p{animation:clan-arrive .42s .07s ease-out backwards}
+ #cc77home.cc304-home .cc77cards>article{animation:clan-arrive .38s var(--stagger,0ms) cubic-bezier(.16,.8,.34,1) backwards}
+ #cc77home .cc77cards>article:nth-child(2){--stagger:60ms}
+ #cc77home .cc77cards>article:nth-child(3){--stagger:120ms}
+ #cc77home .cc77cards>article:nth-child(4){--stagger:180ms}
+ #cc77home .cc77brand img{animation:clan-glow .7s ease-out}
+ :where(button:enabled,[role=button],a[href],summary){transition:scale .16s ease,background-color .18s ease,border-color .18s ease,color .18s ease}
+ :is(button:enabled,[role=button]:not([aria-disabled=true]),summary,a.cc321-link):active{scale:.97;transition:scale .09s ease-out}
+ :is(input:not([type=checkbox]),textarea,select){transition:outline-offset .15s ease,border-color .2s ease,box-shadow .2s ease}
+ :is(.cc166-navitem,.cc175-tab,.mc158tab,.ma3-tab,.cy371-tab,.u-tab,.cc441-service-tab,.sp-account-filter,.cc-book-chip):is(.selected,.active,[aria-pressed=true],[aria-selected=true]) svg,
+ .cc-pay-mark svg{animation:clan-indicate .32s ease-out}
+ .cc321-payment-progress,.cc-pay-intro,.cc-pay-warning:not(:empty),
+ :is(.cc166-notice,.cc398-support-message:last-of-type,.u-message,.cc321-note[role=status]:not(:empty)){
+   animation:clan-arrive .23s ease-out;
+ }
+ :is(.cc-pay-choices,.cc-pay-filters) button[aria-pressed=true]{animation:clan-reveal .24s ease-out}
+ .cc321-payment-progress[data-state=checking] .cc-pay-symbol{animation:clan-tick 1.3s linear infinite}
+ .cc321-payment-progress[data-state=success] .cc-pay-symbol{animation:clan-credit .64s cubic-bezier(.24,.84,.48,1)}
+ dialog[open],.cc-find-modal,.cc398-support-dialog,[role=dialog]:not([hidden]){animation:clan-reveal .22s cubic-bezier(.18,.75,.34,1)}
+ dialog[open]::backdrop{animation:clan-veil .2s ease-out}
+ details[open]>:is(div,form,article,select,p):not([hidden]){animation:clan-arrive .19s ease-out}
+ :is(.mc158kpi,.ma398-metric,.cy371-facts,.cc166-metric,.cc-wallet-tile,.sp-account-metric,.u-metric) svg{
+  transition:scale .24s ease,rotate .24s ease;
+ }
+}
+@media screen and (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
+ #cc77home .cc77cards :is(.cc78service-logo,.cc158-cochera-mark,.ma1611-card-icon),
+ :is(.sp-product,.v23-product,.product) img{
+  transition:scale .32s cubic-bezier(.16,.8,.35,1);
+ }
+ #cc77home .cc77cards>article:hover :is(.cc78service-logo,.cc158-cochera-mark,.ma1611-card-icon),
+ :is(.sp-product,.v23-product,.product):hover img{scale:1.04}
+ :is(.mc158kpi,.ma398-metric,.cy371-facts,.cc166-metric,.cc-wallet-tile,.sp-account-metric,.u-metric):hover svg{
+  scale:1.1;rotate:-5deg;
+ }
+ :is(.cc77cards>article,.cc166-metric,.cc-wallet-tile,.sp-product,.cc443-tile,.u-card,.mc158kpi,.ma398-metric,.cy371-board,.sp-account-metric,.cc-pay-choices button){
+  transition:translate .22s cubic-bezier(.2,.8,.35,1),box-shadow .22s ease,border-color .22s ease;
+ }
+ :is(.cc77cards>article,.cc166-metric,.cc-wallet-tile,.sp-product,.cc443-tile,.u-card,.mc158kpi,.ma398-metric,.cy371-board,.sp-account-metric,.cc-pay-choices button:enabled):hover:not(:has(input:focus,textarea:focus,[aria-expanded=true])){
+  translate:0 -2px;
+ }
+}
+@media (prefers-reduced-motion:reduce){
+ html:root body *,html:root body ::before,html:root body ::after,html:root body dialog::backdrop{
+  animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;
+  transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important;
+ }
+ html:root{scroll-behavior:auto!important}
+}
