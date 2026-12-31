@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="/styles/cartan-app.css?v=1">
 <script src="/scripts/cartan-app.js?v=1" defer></script>
 <meta name="cc-deploy-version" content="V479-20261224">
+<link rel="stylesheet" href="/styles/interaction.css?v=479h1">
 <link rel="stylesheet" href="/styles/ui-icons.css?v=407">
 <script src="/scripts/ui-icons.js?v=470"></script>
 <link rel="stylesheet" href="/styles/v409-courtesy.css?v=413">
@@ -4203,30 +4204,8 @@ function addRegistration(){const name=document.getElementById('rName').value.tri
 function resetDemo(){if(!isAdmin())return notify('Solo el administrador puede restablecer la demo.','error');if(!confirm('¿Restablecer toda la demo?'))return; db=seed(); db.users.find(u=>u.id==='admin').phone=''; ui={...ui,role:'visitor',face:'auth',panelView:'dashboard',storeCategory:'Todos',storeSearch:''}; save(); render(); notify('Demo restablecida.');}
 render();
 
-/* V22 · UX accesible: búsqueda global, permisos demo y filtros operativos */
-function openCommandMenu(){
- const u=currentUser();
- const signed=u.role!=='visitor';
- const entries=[
-  {icon:'⌂',label:'Portal principal',hint:'Inicio Clan Cartan',action:'goPortalHome()'},
-  {icon:'▣',label:'Explorar TIENDA',hint:'Stream Bull’s y productos',action:'openStorefront()'},
-  ...(signed?[{icon:'◈',label:'Mis espacios',hint:'Cambiar de empresa o módulo',action:'openWorkspaces()'},
-              {icon:'▦',label:'Mi panel Stream Bull’s',hint:'Panel según rol autorizado',action:"openWorkspace('store')"}]:
-             [{icon:'↪',label:'Iniciar sesión',hint:'Acceder con una cuenta demo',action:'openLogin()'},
-              {icon:'✦',label:'Registrarme',hint:'Afiliado o Reseller',action:'openRegister()'}]),
-  ...(u.role==='admin'?[{icon:'◉',label:'Administrador Total',hint:'Centro de control multiempresa',action:"openWorkspace('platform')"}]:[]),
-  {icon:'◇',label:'Solicitar empresa',hint:'Nuevos espacios y módulos',action:'openBusinessRegistration()'},
-  {icon:'☀',label:'Cambiar tema',hint:ui.theme==='dark'?'Activar modo claro':'Activar modo oscuro',action:'switchTheme()'},
-  {icon:'✆',label:'WhatsApp administrador',hint:'Contacto y soporte',action:'contactAdmin()'}
- ];
- const root=document.getElementById('modalRoot');
- root.innerHTML=`<div class="modal-backdrop ccc-command-backdrop" onclick="if(event.target===this)closeModal()"><section class="ccc-command-dialog" role="dialog" aria-modal="true" aria-label="Navegación rápida"><div class="ccc-command-search"><span aria-hidden="true">⌕</span><input id="ccc-command-input" placeholder="¿A dónde quieres ir?" aria-label="Buscar destino" oninput="filterCommandMenu()" autocomplete="off"><button type="button" onclick="closeModal()" aria-label="Cerrar acceso rápido">✕</button></div><div class="ccc-command-hint">NAVEGACIÓN Y ACCIONES</div><div class="ccc-command-list" id="ccc-command-list">${entries.map((x,i)=>`<button class="ccc-command-entry" data-search="${esc((x.label+' '+x.hint).toLowerCase())}" onclick="closeModal();${x.action}"><span class="ccc-command-icon">${x.icon}</span><span class="ccc-command-entry-text"><strong>${esc(x.label)}</strong><small>${esc(x.hint)}</small></span><span class="ccc-command-arrow">↗</span></button>`).join('')}</div><div class="ccc-command-footer">Consejo: utiliza <kbd>Ctrl</kbd> + <kbd>K</kbd> para abrir este menú · <kbd>Esc</kbd> para cerrar</div></section></div>`;
- const el=document.getElementById('ccc-command-input');if(el)el.focus();
-}
-function filterCommandMenu(){
- const q=(document.getElementById('ccc-command-input')?.value||'').toLowerCase().trim();
- document.querySelectorAll('.ccc-command-entry').forEach(el=>{el.hidden=!(el.dataset.search||'').includes(q)});
-}
+// The active panel supplies the commands allowed for this account.
+function openCommandMenu(){window.ccOpenQuickNav?.();}
 function filterBusinessRequests(){
  const q=(document.getElementById('ccc-business-search')?.value||'').toLowerCase().trim();
  const status=document.getElementById('ccc-business-status')?.value||'all';
@@ -4239,10 +4218,6 @@ function filterBusinessRequests(){
 }
 document.addEventListener('keydown',event=>{
  const key=event.key?.toLowerCase();
- if((event.ctrlKey||event.metaKey)&&key==='k'){
-  event.preventDefault();
-  if(document.getElementById('ccc-command-input'))closeModal();else openCommandMenu();
- }
  if(key==='escape'){
   const m=document.getElementById('modalRoot');if(m&&m.children.length)closeModal();
  }
@@ -6277,7 +6252,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <link rel="stylesheet" href="styles/v158-mi-cochera.css?v=406">
 <link rel="stylesheet" href="styles/v159-cobra-logo-cleanup.css?v=159">
 <link rel="stylesheet" href="styles/v160-stream-bulls-brand.css?v=160">
-<script src="scripts/v158-mi-cochera.js?v=479e2" defer></script>
+<script src="scripts/v158-mi-cochera.js?v=479h1" defer></script>
 <link rel="stylesheet" href="styles/v172-clan-referrals.css?v=172">
 <script src="scripts/v160-invitation-register.js?v=373" defer></script>
 <script src="scripts/v172-clan-referrals.js?v=172" defer></script>
@@ -6287,7 +6262,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <!-- V163.5: UI recuperada sobre main actual, sin modificar sistema financiero ni Auth -->
 <link rel="stylesheet" href="styles/v161-1-mi-alquiler.css?v=388">
 <link rel="stylesheet" href="styles/v164-portal-4-negocios.css?v=388">
-<script src="scripts/v161-1-mi-alquiler.js?v=479e2" defer></script>
+<script src="scripts/v161-1-mi-alquiler.js?v=479h1" defer></script>
 <link rel="stylesheet" href="styles/v161-2-mi-alquiler.css?v=429">
 <script src="scripts/v161-2-mi-alquiler.js?v=479e2" defer></script>
 <link rel="stylesheet" href="styles/v161-3-mi-alquiler.css?v=426">
@@ -6296,13 +6271,13 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <script src="scripts/v161-4-mi-alquiler.js?v=479" defer></script>
 <script src="scripts/v1635-rescate-ui.js?v=398" defer></script>
 <link rel="stylesheet" href="styles/v391-usd-reference.css?v=391">
-<script src="scripts/v391-usd-reference.js?v=391"></script>
+<script src="scripts/v391-usd-reference.js?v=479h1"></script>
 <link rel="stylesheet" href="styles/v394-account-admin.css?v=479s1">
 <script src="scripts/v394-account-admin.js?v=479t1"></script>
 <script src="scripts/v479-admin-users.js?v=479p1"></script>
 <link id="cc169-public-catalog-style" rel="stylesheet" href="styles/v169-catalogo-perfil.css?v=452">
-<script id="cc169-public-catalog-script" src="scripts/v169-catalogo-unico.js?v=479g1" defer></script>
-<script src="scripts/v151-portal-polish.js?v=479g1"></script>
+<script id="cc169-public-catalog-script" src="scripts/v169-catalogo-unico.js?v=479h1" defer></script>
+<script src="scripts/v151-portal-polish.js?v=479h1"></script>
 <script src="scripts/v311-business-dialogs.js?v=317" defer></script>
 <link rel="stylesheet" href="styles/v318-delivery-codes.css?v=319">
 <script src="scripts/v318-delivery-codes.js?v=479b1" defer></script>
@@ -6315,7 +6290,7 @@ window.cc82legal=function(type){const el=document.getElementById('cc82-legal-mod
 <link rel="stylesheet" href="styles/v217-home.css?v=456">
 <script src="scripts/v217-home.js?v=479e1" defer></script>
 <link rel="stylesheet" href="styles/v224-day.css?v=398">
-<script src="scripts/v223-contacto-portada.js?v=479s2" defer></script>
+<script src="scripts/v223-contacto-portada.js?v=479h1" defer></script>
 <!-- STREAMBULLS: catálogo unificado y estilos de navegación (carga efectiva). -->
 
 <!-- V252: estilos críticos inline al final del documento para evitar caché y precedencias históricas. -->
@@ -6348,7 +6323,7 @@ body:not(.light) .ccc-v14-panel .table tr:hover td{background:#0a344a55!importan
 
 <link rel="stylesheet" href="/styles/cobra-v371.css?v=372">
 <script src="/scripts/cobra-v372-tools.js?v=420" defer></script>
-<script src="/scripts/cobra-v371.js?v=479e2" defer></script>
+<script src="/scripts/cobra-v371.js?v=479h1" defer></script>
 <link rel="stylesheet" href="styles/v398-business-theme.css?v=450">
 <link rel="stylesheet" href="/styles/v411-platform.css?v=465">
 <link rel="stylesheet" href="/styles/stream-premium.css?v=479f1">

@@ -14,6 +14,11 @@ function paint(){
   if(!node.isConnected){nodes.delete(node);continue;}
   const value=node.dataset.cc391Pen,hasValue=value!==undefined&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0;
   const message=node.dataset.cc391Rate!==undefined?(fresh(quote)?'US$ 1 = S/ '+quote.penPerUsd.toLocaleString('es-PE',{maximumFractionDigits:6})+' · '+date(quote)+' · Referencial; el cobro se realiza en soles.':'Tipo de cambio no disponible. El precio y el cobro en soles se mantienen.'):(hasValue?(formatPen(Number(value))||'USD referencial no disponible'):'Ingresa el precio en soles');
+  // Catalog cards share a single exchange-rate notice below the results.
+  if(hasValue&&node.closest('.cc169-verified-grid')){
+   const unavailable=!fresh(quote);
+   if(node.hidden!==unavailable)node.hidden=unavailable;
+  }
   if(node.textContent!==message)node.textContent=message;
  }
 }

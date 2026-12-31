@@ -84,17 +84,65 @@ def check(browser, origin, width):
     page.route('**/*', serve)
     page.goto(origin, wait_until='domcontentloaded')
     page.wait_for_function('window.cc166OpenPanel && window.mc158Open && window.ma1611MiAlquiler')
+    def snapshot(name):
+        dest = Path('artifacts/polish')
+        dest.mkdir(parents=True,exist_ok=True)
+        page.wait_for_timeout(220)
+        page.screenshot(path=dest/f'{name}-{width}.jpg',quality=95,animations='disabled')
+    page.evaluate("CCTheme.set(innerWidth>850?'light':'dark')")
+    expect(page.locator('.cc447-directory #cc223-whatsapp')).to_be_visible()
+    snapshot('inicio')
     page.evaluate("""() => {
       window.CC_V53_SESSION={userId:'demo',root:location.origin,key:'fixture',jwt:'test',displayName:'Demo'};
       cc166OpenPanel();
     }""")
     expect(page.locator('#cc166-role')).to_contain_text('RESELLER')
+    panel=page.locator('#cc166-panel')
+    snapshot('panel')
+    expect(panel.locator('.cc-metric-link')).to_have_count(3)
+    panel.locator('.cc174-overview-hero .cc-find-launch').click()
+    finder=page.locator('.cc-find-modal')
+    field=finder.locator('input')
+    expect(field).to_be_focused()
+    expect(finder).not_to_contain_text('Usuarios')
+    snapshot('secciones')
+    field.fill('vencímientos')
+    expect(finder.locator('button.cc-find-item:visible')).to_have_count(1)
+    page.keyboard.press('ArrowDown')
+    expect(finder.get_by_text('Cuentas externas')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(finder).to_have_count(0)
+    page.keyboard.press('Control+k')
+    expect(field).to_be_focused()
+    field.fill('mis compras')
+    page.keyboard.press('Enter')
+    expect(panel.locator('.cc-book')).to_be_visible()
+    expect(panel.locator('.cc166-top button[title="Actualizar"]')).to_have_count(0)
+    panel.locator('.cc177-back').click()
+    panel.locator('.cc-metric-link',has_text='Saldo real').click()
+    expect(panel.locator('.cc-wallet-overview')).to_be_visible()
+    panel.locator('.cc177-back').click()
+    expect(panel.locator('.cc-metric-link').first).to_be_visible()
+    print('PASS',width,'Navegación por teclado, búsqueda y enlaces')
+    def try_search(selector):
+        field=page.locator('#'+selector)
+        clear=page.locator('.cc-wipe[aria-controls="'+selector+'"]')
+        expect(clear).to_be_hidden()
+        page.keyboard.press('Control+k')
+        expect(field).to_be_focused()
+        field.fill('Texto de prueba')
+        expect(clear).to_be_visible()
+        clear.click()
+        expect(clear).to_be_hidden()
+        expect(field).to_have_value('')
+        expect(field).to_be_focused()
 
     paused['mc373_workspace'] = None
     page.evaluate('void mc158Open()')
     release_after_rotation('mc373_workspace')
     new_cart = page.locator('#mc158layer [data-action=new]').first
     expect(new_cart).to_be_visible()
+    try_search('mc158search')
     new_cart.click()
     alias = page.locator('#mc158new [name=alias]')
     alias.fill('Carrito 18')
@@ -107,6 +155,7 @@ def check(browser, origin, width):
     paused['ma_properties'] = None
     page.evaluate('void ma1611MiAlquiler.open()')
     release_after_rotation('ma_properties')
+    try_search('ma388search')
     page.locator('#ma1611layer [data-ma-action=new-property]').first.click()
     form = page.locator('form[data-ma-form=property]')
     for field, value in [('name','Edificio uno'), ('address','Calle uno'), ('rooms','2')]:
@@ -124,6 +173,16 @@ def check(browser, origin, width):
     shell = page.locator('#cy53layer .cy371-layout')
     expect(shell).to_be_visible()
     search = page.locator('#cy371search')
+    try_search('cy371search')
+    paused['cy371_search']=None
+    with page.expect_request('**/rpc/cy371_search'):
+        search.fill('Consulta anterior')
+    page.locator('.cc-wipe[aria-controls=cy371search]').click()
+    route,_=paused.pop('cy371_search')
+    route.fulfill(json=[dict(kind='client',id=3,full_name='Cliente anterior')])
+    page.wait_for_timeout(100)
+    expect(page.locator('#cy371results')).to_be_hidden()
+    expect(page.locator('#cy371results button')).to_have_count(0)
     search.fill('Cliente local')
     search.evaluate("e=>{window.field=e;e.setSelectionRange(2,6)}")
     faults.add('cy371_access')
@@ -159,9 +218,13 @@ def check(browser, origin, width):
     print('PASS',width,'Comparación conservada y compra suspendida durante fallo temporal')
 
     # No sale leaves this test. Delay the synthetic confirmation until after a renewal.
-    page.evaluate('window.confirm=()=>true')
+
     paused['cc_portal_purchase_stream_product'] = None
     buy.evaluate('b=>{b.click();b.click()}')
+    pay=page.locator('.cc-checkout .cc-sale-submit')
+    expect(pay).to_have_text('Pagar S/ 10.00')
+    assert counts['cc_portal_purchase_stream_product']==0
+    pay.evaluate('b=>{b.click();b.click()}')
     release_after_rotation('cc_portal_purchase_stream_product')
     expect(page.locator('.cc167-receipt')).to_contain_text('pedido-simulado')
     assert counts['cc_portal_stream_price_for_me'] == counts['cc_portal_purchase_stream_product'] == 1

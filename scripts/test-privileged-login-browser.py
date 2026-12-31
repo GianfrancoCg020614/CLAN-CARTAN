@@ -135,6 +135,13 @@ try:
                     route.fulfill(json={"public_id":"demo"})
                 elif "cc_user_details?" in request.url:
                     route.fulfill(json=[{"phone_e164":phones[-1] if phones else "+51900000001"}])
+                elif "cc424_catalog_suppliers" in request.url:
+                    route.fulfill(json=[dict(product_id='p1',public_id='Tienda Norte'),dict(product_id='p2',public_id='Estudio Sur')])
+                elif "cc_portal_stream_products?" in request.url and panel=='admin':
+                    route.fulfill(json=[
+                        dict(id='p1',seller_id='seller1',title='Plan familiar',service='Netflix',price_pen=15.50,stock=4,status='ACTIVE'),
+                        dict(id='p2',seller_id='seller2',title='Premium',service='Spotify',price_pen=8,stock=0,status='ACTIVE'),
+                        dict(id='p3',seller_id='seller1',title='Cuenta completa',service='Disney+',price_pen=10,stock=2,status='PAUSED')])
                 elif "cc_portal_stream_products?" in request.url:
                     route.fulfill(json=[dict(id='sale1',seller_id=uid,title='Curso mensual',service='Curso',price_pen=5,stock=2,status='ACTIVE')])
                 elif "cc_portal_my_stream_orders" in request.url and panel=="superreseller":
@@ -242,6 +249,31 @@ try:
             page.screenshot(path=str(out/('private-'+panel+'.jpg')),quality=90)
             help_dialog=page.locator("#cc398-support-dialog")
             if panel=="admin":
+                bar.locator('.cc-control-tabs').get_by_role('button',name='Publicaciones',exact=True).click()
+                board=page.locator('.cc-listings')
+                expect(board.locator('.cc-stock-card')).to_have_count(3)
+                expect(board).to_contain_text('Tienda Norte')
+                board.locator('input').fill('nórte')
+                expect(board.locator('.cc-stock-card')).to_have_count(2)
+                board.locator('[data-filter=paused]').click()
+                expect(board.locator('.cc-stock-card')).to_contain_text('Disney+')
+                board.locator('.cc-book-clear').click()
+                board.locator('[data-filter=empty]').click()
+                expect(board.locator('.cc-stock-card')).to_contain_text('Spotify')
+                board.locator('[data-filter=all]').click()
+                page.set_viewport_size(dict(width=390,height=844))
+                expect(board.locator('.cc-stock-card')).to_have_count(3)
+                assert board.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+                page.screenshot(path=out/'control-stock.jpg',quality=95,animations='disabled')
+                page.set_viewport_size(dict(width=1366,height=900))
+                page.keyboard.press('Control+k')
+                menu_search=bar.locator('.cc-control-sheet .cc-find-line input')
+                expect(menu_search).to_be_focused()
+                menu_search.fill('créditos')
+                expect(bar.locator('.cc-control-options button:visible')).to_have_count(1)
+                page.keyboard.press('Escape')
+                expect(menu_search).to_have_count(0)
+                bar.locator('.cc-control-tabs').get_by_role('button',name='Resumen',exact=True).click()
                 bar.locator(".cc-control-tabs").get_by_role("button",name="Soporte",exact=True).click()
                 expect(help_dialog).to_contain_text("Bandeja de soporte")
             else:

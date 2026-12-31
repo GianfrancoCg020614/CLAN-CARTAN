@@ -108,7 +108,7 @@ function header(){return `<header class="cy371-header">
  ${button(icon('menu'),'menu','cy371-icon cy371-menu')}
  <img class="cy371-logo" src="/assets/logo-cobraya-v304.avif" width="100" height="72" alt="CobraYa! · CLAN CARTAN">
  ${button(icon('back')+'<span>Volver a<br><b>CLAN CARTAN</b></span>','back','cy371-back')}
- <div class="cy371-search"><label for="cy371search">${icon('search')}<input id="cy371search" type="search" maxlength="120" placeholder="Buscar cliente, DNI o préstamo…" autocomplete="off" aria-controls="cy371results" aria-expanded="false"></label><div id="cy371results" class="cy371-results" hidden></div></div>
+ <div class="cy371-search"><label for="cy371search">${icon('search')}<input id="cy371search" aria-label="Buscar cliente, DNI o préstamo" type="search" maxlength="120" placeholder="Buscar cliente, DNI o préstamo…" autocomplete="off" aria-controls="cy371results" aria-expanded="false"></label><button type="button" aria-label="Limpiar búsqueda" class="cc-wipe" aria-controls="cy371search">×</button><div id="cy371results" class="cy371-results" hidden></div></div>
  ${button(icon('bell')+'<span id="cy371bellCount" hidden></span>','attention','cy371-icon cy371-bell')}
  ${button(icon('profile'),'profile','cy371-icon cy371-profile')}
  </header>`;}
@@ -129,9 +129,12 @@ function setup(){
  // Replace duplicate chrome at its source; no hidden legacy header, logo, menu or empty card remains.
  layer.replaceChildren(newHeader,gate,shell,message);layer.classList.add('cy371-layer');
  layer.addEventListener('click',handle);
- const search=$('cy371search');search.addEventListener('input',()=>{clearTimeout(searchTimer);const seq=++searchSeq;searchTimer=setTimeout(()=>void searchFor(search.value,seq),250);});
+ const search=$('cy371search');search.addEventListener('input',()=>{hideResults();
+  if(search.value.trim().length<2)return;
+  const seq=searchSeq;
+  searchTimer=setTimeout(()=>void searchFor(search.value,seq),250);});
  search.addEventListener('keydown',e=>{if(e.key==='Escape'){hideResults();search.focus();}if(e.key==='ArrowDown'){e.preventDefault();$('cy371results').querySelector('button')?.focus();}if(e.key==='Enter'){e.preventDefault();const found=$('cy371results').querySelector('button');found?.click();}});
- $('cy371results').addEventListener('keydown',e=>{const list=[...$('cy371results').querySelectorAll('button')],i=list.indexOf(document.activeElement);if(e.key==='ArrowDown'){e.preventDefault();list[(i+1)%list.length]?.focus();}if(e.key==='ArrowUp'){e.preventDefault();(i?list[i-1]:search)?.focus();}if(e.key==='Escape')hideResults();});
+ $('cy371results').addEventListener('keydown',e=>{const list=[...$('cy371results').querySelectorAll('button')],i=list.indexOf(document.activeElement);if(e.key==='ArrowDown'){e.preventDefault();list[(i+1)%list.length]?.focus();}if(e.key==='ArrowUp'){e.preventDefault();(i?list[i-1]:search)?.focus();}if(e.key==='Escape'){hideResults();search.focus();}});
  document.addEventListener('click',e=>{if(!e.target.closest('.cy371-search'))hideResults();});
  const originalClose=window.cy53.close;
  window.cy53.open=open;
@@ -206,14 +209,16 @@ async function checkAccess(force=false){
   $('cy371gateStatus').textContent='No se pudo verificar la activación. Comprueba la conexión y vuelve a intentar.';
  }finally{if(generation===epoch)checking=false;}
 }
-function hideResults(){$('cy371results').hidden=true;$('cy371search').setAttribute('aria-expanded','false');}
+function hideResults(){
+ clearTimeout(searchTimer);searchSeq++;
+ $('cy371results').replaceChildren();$('cy371results').hidden=true;$('cy371search').setAttribute('aria-expanded','false');}
 async function searchFor(text,seq){
- if(!access?.allowed)return;const results=$('cy371results');
+ if(!opened||!access?.allowed||seq!==searchSeq)return;const results=$('cy371results');
  if(text.trim().length<2){hideResults();return;}
  results.hidden=false;results.textContent='Buscando…';$('cy371search').setAttribute('aria-expanded','true');const generation=epoch;
  try{const found=await api('cy371_search',{p_query:text,p_limit:8,p_offset:0});if(seq!==searchSeq||generation!==epoch||!access?.allowed)return;
   results.innerHTML=found.length?found.map(x=>button(`<strong>${esc(x.full_name)}</strong><small>${esc([x.alias,x.client_code,x.loan_code,x.score===20?'Coincidencia aproximada':''].filter(Boolean).join(' · '))}</small>`,'result:'+x.kind+':'+x.id)).join(''):'<p>No se encontraron coincidencias.</p>';
- }catch(e){if(seq===searchSeq){results.textContent='No se pudo buscar. Vuelve a intentar.';if(e.code==='42501')void checkAccess();}}
+ }catch(e){if(seq===searchSeq&&generation===epoch&&opened){results.textContent='No se pudo buscar. Vuelve a intentar.';if(e.code==='42501')void checkAccess();}}
 }
 async function reload(){
  if(!opened||!access?.allowed)return;

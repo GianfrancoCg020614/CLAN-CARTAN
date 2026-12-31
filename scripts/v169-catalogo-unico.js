@@ -84,6 +84,15 @@
     const clear=el('cc423-clear');
     if(clear)clear.hidden=!input?.value;
   }
+  function focusComparison(element){
+    if(!element)return;
+    element.focus({preventScroll:true});
+    const area=element.getBoundingClientRect();
+    const top=document.querySelector('.cc117-header')?.getBoundingClientRect().bottom||0;
+    if(area.top<Math.max(12,top)||area.bottom>innerHeight-12){
+      element.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
+  }
   function compare(holder,matches,count){
     const groups=new Map();
     for(const row of matches){
@@ -95,23 +104,36 @@
     const grid=text('div','products v6-grid v23-product-grid cc169-verified-grid');
     grid.dataset.cc169Source='verified';
     if(!groups.has(selected))selected='';
+    if(!selected&&count&&groups.size!==matches.length){
+      count.textContent=groups.size+(groups.size===1?' servicio':' servicios')+' · '+matches.length+' ofertas';
+    }
     if(!selected){
       for(const [key,offers] of groups){
         if(offers.length===1){grid.append(buildCard(offers[0]));continue;}
-        const card=button('',()=>{selected=key;duration=access='';redraw()},'cc-service');
+        const card=button('',()=>{
+          selected=key;duration=access='';sort='price';redraw();
+          focusComparison(document.querySelector('.cc-compare .cc-back'));
+        },'cc-service');
+        card.dataset.service=key;
         const mark=window.CCStreamVisual?.serviceMark(service(offers[0]));
-        if(mark)card.append(mark);
+        const identity=text('span','cc-service-art');
+        if(mark)identity.append(mark);
+        card.append(identity);
         const sellers=new Set(offers.map(o=>o.seller_id||o.seller_name||o.seller_display_name).filter(Boolean));
         card.append(text('small','',category(offers[0])),text('strong','',service(offers[0])),
           text('span','cc-offer-count',sellers.size?sellers.size+(sellers.size===1?' proveedor':' proveedores'):'Varias opciones'),
-          text('span','','Desde '+money(Math.min(...offers.map(o=>Number(o.price_pen))))),
-          text('b','','Comparar '+offers.length+' ofertas →'));
+          text('span','cc-service-min','Desde '+money(Math.min(...offers.map(o=>Number(o.price_pen))))),
+          text('b','','Comparar '+offers.length+' ofertas'));
         grid.append(card);
       }
     }else{
       const offers=groups.get(selected);
       const bar=text('div','cc-compare');
-      bar.append(button('← Volver',()=>{selected='';redraw()},'cc-back'),text('strong','',service(offers[0])));
+      bar.append(button('← Volver',()=>{
+        const previous=selected;
+        selected=duration=access='';sort='price';redraw();
+        focusComparison(Array.from(document.querySelectorAll('.cc-service')).find(card=>card.dataset.service===previous));
+      },'cc-back'),text('strong','',service(offers[0])));
       function filter(label,options,value,change){
         const select=text('select');select.setAttribute('aria-label',label);
         for(const [key,name] of options)select.add(new Option(name,key));
@@ -284,7 +306,10 @@
     const heading=text('h3','cc169-offer-title');
     if(serviceMark)heading.append(serviceMark);
     heading.append(button(product.title,()=>openProduct(product),'cc423-title-button'));
-    body.append(heading,meta,byline,text('p','cc423-service-meta',type(product)+' · '+product.duration_days+' días'));
+    body.append(heading,meta,byline);
+    const duration=Number(product.duration_days);
+    const details=[type(product)!=='Sin especificar'?type(product):'',duration>0?duration+(duration===1?' día':' días'):''].filter(Boolean);
+    if(details.length)body.append(text('p','cc423-service-meta',details.join(' · ')));
     const priceBox=text('div','v23-card-price');
     const tier=product.price_tier==='DISTRIBUTOR';
     const amount=text('div','');
@@ -359,6 +384,7 @@
       .filter(x=>x.rank).sort((a,b)=>b.rank-a.rank).map(x=>x.row);
     updateSuggestions(input,term);
     const count=section.querySelector('.v23-count');
+    if(count)count.setAttribute('role','status');
     if(count)count.textContent=loading?' Consultando…':loaded?matches.length+' producto'+(matches.length===1?'':'s'):' Sin verificación';
     const holder=text('div','cc169-result');
     if(loading&&!loaded)holder.append(text('p','cc169-status','Consultando publicaciones disponibles…'));
@@ -369,6 +395,16 @@
       holder.append(text('p','cc169-status',rows.length?
         'No encontramos servicios publicados para esta búsqueda.':
         'Todavía no hay productos disponibles. Las nuevas publicaciones aparecerán aquí.'));
+      if(rows.length){
+        holder.append(button('Ver todo el catálogo',()=>{
+          if(input){
+            input.value='';
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+          }
+          if(typeof cc117SelectCategory==='function')cc117SelectCategory('Todos');
+          input?.focus({preventScroll:true});
+        },'btn cc-all-offers'));
+      }
     } else {
       compare(holder,matches,count);
     }
@@ -497,6 +533,19 @@
     document.addEventListener('cc192-session-refreshed',refreshIfVisible);
     document.addEventListener('cc399-catalog-filter',schedule);
     document.addEventListener('input',event=>{if(event.target.id==='cc117-search')schedule();});
+    document.addEventListener('keydown',event=>{
+      if(event.defaultPrevented||event.isComposing||!document.body.classList.contains('view-store')||
+         document.querySelector('dialog[open]')||document.getElementById('cc166-panel')?.hidden===false)return;
+      const field=el('cc117-search');
+      if(!field?.getClientRects().length)return;
+      if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&
+         !event.target.closest('input,select,textarea,[contenteditable]')){
+        event.preventDefault();field.focus();field.select();
+      }
+      if(event.key==='Escape'&&event.target===field&&field.value){
+        event.preventDefault();el('cc423-clear')?.click();
+      }
+    });
     // Actualizar las tarifas cuando el usuario regresa a la tienda desde
     // otra pestaña o se renueva su membresía.
     window.addEventListener('focus',refreshIfVisible);
