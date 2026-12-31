@@ -105,7 +105,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  if(!document.getElementById('cc166-panel-script')){
   const script=document.createElement('script');script.id='cc166-panel-script';
-  script.src='scripts/v166-portal-roles.js?v=480';script.async=false;document.head.append(script);
+  script.src='scripts/v166-portal-roles.js?v=481';script.async=false;document.head.append(script);
  }
 })();
 
@@ -202,4 +202,32 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const link=document.createElement('link');link.id='cc308-panel-nav-css';
  link.rel='stylesheet';link.href='styles/v308-panel-navigation.css?v=309';
  document.head.append(link);
+})();
+
+/* Feedback is independent of the action. Never intercept a payment, link or form. */
+(function(){
+ 'use strict';
+ if(!Element.prototype.animate||!window.matchMedia)return;
+ const motion=matchMedia('(prefers-reduced-motion: no-preference)');
+ const effects=new WeakMap();
+ function play(node,frames,duration){
+  if(!motion.matches||!node?.isConnected)return;
+  effects.get(node)?.cancel();
+  effects.set(node,node.animate(frames,{duration,easing:'ease-out'}));
+ }
+ document.addEventListener('click',event=>{
+  if(!motion.matches||!event.isTrusted)return;
+  const item=event.target.closest?.('button,summary,[role="button"],a[href].cc321-link,.cc447-shortcuts a');
+  if(!item||item.matches(':disabled,[aria-disabled=true],[aria-busy=true]'))return;
+  const glyph=item.querySelector('svg');
+  const refresh=/actualizar|refrescar/i.test(item.getAttribute('aria-label')||item.title||item.textContent);
+  if(glyph&&refresh)play(glyph,[{rotate:'0deg'},{rotate:'360deg'}],410);
+  else if(glyph)play(glyph,[{scale:'.84'},{scale:'1.12',offset:.48},{scale:'1'}],245);
+  else play(item,[{filter:'brightness(1.12)'},{filter:'brightness(1)'}],190);
+ },{capture:true,passive:true});
+ document.addEventListener('invalid',event=>{
+  const input=event.target;
+  if(!input.matches?.('input,textarea,select')||!input.getClientRects().length)return;
+  play(input,[{translate:'0px'},{translate:'-3px'},{translate:'3px'},{translate:'0px'}],215);
+ },true);
 })();

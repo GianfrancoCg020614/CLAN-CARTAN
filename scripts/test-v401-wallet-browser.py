@@ -43,6 +43,19 @@ with sync_playwright() as p:
     page.locator('.cc401-wallet-tabs').get_by_role('button',name='Movimientos',exact=True).click();assert page.locator('.cc166-movement').count()==8;assert '1–8 de 19' in page.locator('.cc401-wallet-pager').inner_text();page.get_by_role('button',name='Siguientes →',exact=True).click();assert '9–16 de 19' in page.locator('.cc401-wallet-pager').inner_text();page.get_by_role('button',name='Siguientes →',exact=True).click();assert page.locator('.cc166-movement').count()==3;assert page.get_by_role('button',name='Siguientes →',exact=True).is_disabled()
     for tab in ['Recarga manual','Recarga automática']:
      page.locator('.cc401-wallet-tabs').get_by_role('button',name=tab,exact=True).click();page.locator('.cc321-form').wait_for();assert page.locator('.cc321-form input[type=number]').count()>0;assert page.locator('.cc321-root').evaluate('(n)=>n.scrollWidth<=n.clientWidth+1');page.screenshot(path=str(OUT/f'{tab.replace(" ","-")}-{role}-{width}.png'))
+     assert not page.locator('#cc166-top-actions button[title="Actualizar"]').count()
+     field=page.locator('.cc-pay-form input[name=amount]')
+     field.fill('29.90')
+     page.locator('.cc401-wallet-tabs').get_by_role('button',name=tab,exact=True).click()
+     assert field.input_value()=='29.90'
+     if tab=='Recarga automática':
+      page.get_by_role('radio',name='Binance',exact=False).check()
+      assert page.locator('.cc-pay-choices').is_hidden()
+      field.fill('6.125')
+      page.get_by_role('radio',name='Lemon',exact=False).check()
+      assert field.input_value()=='29.90'
+      page.get_by_role('radio',name='Binance',exact=False).check()
+      assert field.input_value()=='6.125'
     page.locator('.cc401-wallet-tabs').get_by_role('button',name='Resumen',exact=True).click();amount[0]='12345678.90';page.evaluate('cc166RefreshPanel()');page.wait_for_function("document.querySelector('.cc401-wallet-real strong')?.textContent.includes('12,345,678.90')");page.wait_for_timeout(100);assert page.locator('.cc401-wallet-real strong').evaluate('(n)=>n.scrollWidth<=n.clientWidth+1');page.screenshot(path=str(OUT/f'wallet-large-{role}-{width}.png'))
     empty[0]=True;amount[0]='0.00';page.evaluate('cc166RefreshPanel()');page.wait_for_function("document.querySelector('.cc401-wallet-real strong')?.textContent==='S/ 0.00'");assert page.locator('.cc401-wallet-bonus strong').inner_text()=='S/ 15.00';assert 'No se encontraron movimientos reales' in page.locator('#cc166-content').inner_text()
    assert not writes,writes;assert not errors,errors;assert page.evaluate('CC_V53_SESSION.jwt')=='fixture-token';c.close();print('PASS wallet',role,width,flush=True)

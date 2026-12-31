@@ -77,3 +77,29 @@
  }
  html:root{scroll-behavior:auto!important}
 }
+
+@keyframes clan-panel-slide{
+ from{opacity:.5;translate:0 8px}
+ to{opacity:1;translate:0 0}
+}
+@keyframes clan-focus{
+ 0%{box-shadow:0 0 0 0 #4edccb77}
+ 100%{box-shadow:0 0 0 7px #4edccb00}
+}
+@keyframes clan-search{from{rotate:-15deg;scale:.88}to{rotate:0deg;scale:1}}
+@keyframes clan-turn{from{rotate:-50deg}to{rotate:0deg}}
+@media screen and (prefers-reduced-motion:no-preference){
+ .cc-pay-check:not(:empty),.cc-find-modal[open] .cc-find-head,
+ #cc166-panel.cc308-menu-open .cc308-nav-secondary,
+ #cc166-panel.sb389-menu-open .cc166-sidebar,
+ .cc-control-options[open] .cc-control-link,
+ .cc-pay-methods label:has(input:checked) span{animation:clan-panel-slide .19s ease-out}
+ .cc-pay-methods label:has(:checked){animation:clan-focus .39s ease-out}
+ :is(.cc-pay-methods label,.cc-pay-choices button){transition:scale .14s ease,border-color .16s ease,color .16s ease}
+ .cc-pay-methods label:active{scale:.97}
+ :is(.cc77actions,.cc166-top,.cc117-header,.ma1611-brand,.mc158head,.cy371-head) button[aria-label*="tema" i] svg{animation:clan-turn .35s ease-out}
+ :is(.cc-wipe,.cc-find-launch,.cc-find-close):focus-visible svg{animation:clan-search .2s ease-out}
+ :is(.cc321-root,.cc398-support,.cc166-top,.cc-book) button[aria-busy=true] svg{animation:clan-tick 1.1s linear infinite}
+ :is(.cc174-overview-hero,.cc-wallet-overview,.mc373-search,.cy371-search,.ma388-search,.cc446-actions,.cc430-external) button:active svg{scale:.88}
+ :is(.cc77cards,.cc174-overview-hero,.cc-wallet-overview,.mc373-search,.cy371-search,.ma388-search,.cc446-actions,.cc430-external) button svg{transition:scale .17s ease}
+}

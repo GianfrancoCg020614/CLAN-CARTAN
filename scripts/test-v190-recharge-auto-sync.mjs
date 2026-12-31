@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const js=fs.readFileSync('scripts/v166-portal-roles.js','utf8');
 const sql=fs.readFileSync('supabase/migrations/20261026041500_cc_admin_manual_verified_recharge_v189.sql','utf8');
+const wallet=fs.readFileSync('scripts/v321-recharges.js','utf8');
 const loader=fs.readFileSync('scripts/v151-portal-polish.js','utf8');
 const html=fs.readFileSync('index.html','utf8');
 
@@ -19,7 +20,10 @@ assert.match(js,/ownPendingBusy=true/,'Evita consultas simultáneas del cliente'
 assert.match(js,/cc_manual_recharge_requests\?select=id,service,amount_pen,status,created_at,payer_reference&user_id=eq\./);
 assert.doesNotMatch(js,/cc_manual_recharge_requests\?select=[^'\n]*&status=eq\.PENDING/,'La lectura incluye aprobadas y rechazadas');
 assert.match(js,/next\.status==='APPROVED'/,'Detecta aprobación');
-assert.match(js,/if\(creditChanged\)void load\(\)/,'Vuelve a consultar saldo y movimientos tras aprobación');
+assert.match(js,/if\(creditChanged\)void load\(\{background:true\}\)/,'Sincroniza una aprobación en segundo plano sin reiniciar la página');
+assert.match(js,/afterCredit:refreshCreditedWallet/,'El panel conecta la confirmación al saldo y al historial');
+assert.match(js,/Promise\.allSettled\(\[refreshOwnWalletBalance\(\),readMoves\(true\)\]/,'La confirmación consulta el saldo y los movimientos del servidor');
+assert.match(wallet,/if\(lastCredit!==r\.rec_code\).*s\.ctx\.afterCredit\(\)/,'La misma acreditación no repite la lectura de movimientos');
 assert.match(js,/ownPending\?\.status==='APPROVED'/,'Muestra aprobación al cliente');
 assert.match(js,/ownPending\?\.status==='REJECTED'/,'Muestra rechazo al cliente');
 assert.match(js,/saveAdminReviewDrafts\(\)/,'Preserva campos escritos por ADMIN al actualizar');

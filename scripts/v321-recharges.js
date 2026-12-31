@@ -7,10 +7,9 @@ const date=v=>v?new Date(v).toLocaleString('es-PE',{timeZone:'America/Lima',date
 const label=v=>({MANUAL_BANK:'Revisión manual',LEMON_DALE:'Lemon / DALE · PEN',BINANCE_PERSONAL:'Binance personal · USDT',BINANCE_MERCHANT:'Binance Merchant · orden individual',PENDING:'Pendiente',VERIFYING:'En verificación',CLARIFICATION:'Requiere aclaración',CREDITED:'Acreditada',REJECTED:'Rechazada',REVERSED:'Revertida',REVERSAL_PENDING:'Reversión pendiente',UNIDENTIFIED:'Sin identificar',IN_REVIEW:'En revisión',LINKED:'Conciliado',IGNORED:'Descartado',CONNECTED:'Conectado',DISCONNECTED:'Desconectado',REAUTH_REQUIRED:'Requiere volver a autorizar'})[v]||v;
 const field=(form,text,type,name,value='')=>{const l=E('label','',text),i=E('input');i.type=type;i.name=name;i.value=value;if(type==='checkbox')l.className='cc321-check';l.append(i);form.append(l);return i;};
 const select=(form,text,name,rows)=>{const l=E('label','',text),s=E('select');s.name=name;for(const[v,t]of rows){const o=E('option','',t);o.value=v;s.append(o);}l.append(s);form.append(l);return s;};
-const foldMethod=(form,method,nodes,title)=>{const d=E('details','cc321-method-fold'),sum=E('summary','',title);d.style.cssText='margin:10px 0;border:1px solid rgba(135,160,175,.3);border-radius:14px;padding:12px 14px;background:rgba(110,140,155,.045)';sum.style.cssText='cursor:pointer;font-weight:650;list-style-position:inside';d.append(sum);for(const node of nodes)if(node)d.append(node);form.append(d);const update=()=>{sum.textContent=title+' · '+(method.selectedOptions?.[0]?.textContent||'');};method.addEventListener('change',update);update();return d;};
 const note=(box,text='',live=false)=>{const p=E('p','cc321-note',text);if(live){p.setAttribute('role','status');p.setAttribute('aria-live','polite');}box.append(p);return p;};
 let current=null,clean=[];function clear(){for(const fn of clean.splice(0))try{fn();}catch(_){}current=null;}
-function scope(page,ctx){clear();const root=E('section','cc321-root');current=root;page.append(root);const compactStyle=E('style');compactStyle.textContent=`.cc321-root .cc166-card{border-radius:22px;padding:clamp(18px,4vw,28px)}.cc321-root .cc321-form{display:grid;gap:14px}.cc321-root .cc321-form>label{display:grid;gap:8px;font-weight:600}.cc321-root .cc321-form input,.cc321-root .cc321-form select{width:100%;min-height:48px;border-radius:12px}.cc321-root .cc321-form button[type=submit]{min-height:52px;border-radius:14px;font-weight:750;background:#52cdd0;color:#06252d}.cc321-root .cc321-method-fold{border-radius:14px!important;background:rgba(120,175,185,.065)!important}.cc321-root .cc321-history-fold{margin-top:20px;padding:14px;border:1px solid rgba(140,180,190,.2);border-radius:14px}.cc321-root .cc321-history-fold summary{cursor:pointer;font-weight:650}.cc321-root .cc321-note:empty{display:none}`;root.append(compactStyle);const alive=()=>current===root&&root.isConnected&&window.CC_V53_SESSION?.userId===ctx.uid&&window.CC_V53_SESSION?.jwt===ctx.jwt;
+function scope(page,ctx){clear();const root=E('section','cc321-root');current=root;page.append(root);const compactStyle=E('style');compactStyle.textContent=`.cc321-root .cc166-card{border-radius:22px;padding:clamp(18px,4vw,28px)}.cc321-root .cc321-form{display:grid;gap:14px}.cc321-root .cc321-form>label{display:grid;gap:8px;font-weight:600}.cc321-root .cc321-form input,.cc321-root .cc321-form select{width:100%;min-height:48px;border-radius:12px}.cc321-root .cc321-form button[type=submit]{min-height:52px;border-radius:14px;font-weight:750;background:#52cdd0;color:#06252d}.cc321-root .cc321-history-fold{margin-top:20px;padding:14px;border:1px solid rgba(140,180,190,.2);border-radius:14px}.cc321-root .cc321-history-fold summary{cursor:pointer;font-weight:650}.cc321-root .cc321-note:empty{display:none}`;root.append(compactStyle);const alive=()=>current===root&&root.isConnected&&window.CC_V53_SESSION?.userId===ctx.uid&&window.CC_V53_SESSION?.jwt===ctx.jwt;
  const rpc=(action,data={})=>ctx.api('rpc/cc_recharge_admin','POST',{p_action:action,p_data:data});
  const edge=async body=>{const r=await fetch(ctx.root+'/functions/v1/cc-recharge-mail',{method:'POST',headers:{apikey:ctx.key,Authorization:'Bearer '+ctx.jwt,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});const d=await r.json();if(!r.ok){const error=Error(({OAUTH_NOT_CONFIGURED:'Falta configurar la aplicación OAuth de este proveedor.',ALLOWED_SENDERS_REQUIRED:'Configura primero los remitentes exactos de las notificaciones.',MAIL_DISCONNECTED:'Reconecta tu correo.',MAIL_REAUTH_REQUIRED:'Vuelve a autorizar el correo.',AUTH_REQUIRED:'Vuelve a iniciar sesión.',BINANCE_UNAVAILABLE:'Binance automático no está disponible. No envíes dinero.',MARKET_UNAVAILABLE:'No se pudo verificar el tipo de cambio. No envíes dinero; inténtalo más tarde.',INVALID_QUOTE:'Indica un importe USDT válido, con hasta ocho decimales.',QUOTE_EXPIRED:'La cotización anterior venció. Pulsa Generar de nuevo para obtener otra antes de pagar.',QUOTE_NOT_CREATED:'No se creó la cotización. Revisa tu nombre y apellido en Mi perfil, el importe y las recargas pendientes. No envíes dinero.'})[d.error]||'No se pudo completar la operación. No se acreditó dinero.');error.code=d.error;throw error;}return d;};
  return{ctx,root,alive,rpc,edge,card(title,text){const box=E('section','cc166-card');box.append(E('h2','',title));if(text)note(box,text);root.append(box);return box;},footer(){root.append(E('footer','cc321-credit','Creado por CLAN CARTAN'));}};
@@ -24,7 +23,7 @@ function wallet(s,automatic){
  const box=s.card(automatic?'Recarga automática':'Recarga manual','');
  box.classList.add('cc-pay',automatic?'cc-auto':'cc-manual');
  const intro=E('header','cc-pay-intro'),copy=E('div');
- copy.append(box.querySelector('h2'),E('p','',automatic?'Genera tu QR. Verificamos el pago por correo.':'Coordina el pago por WhatsApp. Un administrador revisará tu comprobante.'));
+ copy.append(box.querySelector('h2'),E('p','',automatic?'Verificamos tu pago por correo.':'Un administrador revisará tu comprobante.'));
  const mark=E('span','cc-pay-mark');mark.setAttribute('aria-hidden','true');
  mark.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+(automatic?'<path d="M13.5 2 4 14h7l-1 8L20 9h-7z"/>':'<path d="M20 12a8 8 0 0 1-11.4 7.25L4 20.5l1.25-4.6A8 8 0 1 1 20 12Z"/><path d="m8.5 12 2.3 2.2L15.5 10"/>')+'</svg>';
  intro.append(mark,copy);box.append(intro);
@@ -38,25 +37,29 @@ function wallet(s,automatic){
  });
  function syncChoices(){for(const b of presets)b.setAttribute('aria-pressed',String(!choices.hidden&&Number(amount.value)===Number(b.dataset.amount)));}
  amount.addEventListener('input',syncChoices);form.append(choices);
- const method=E('select','cc321-input');method.setAttribute('aria-label','Método de recarga');
+ const methods=E('fieldset','cc-pay-methods');
+ let selectedMethod='LEMON_DALE';
  if(automatic){
-  for(const [value,title] of [['LEMON_DALE','Lemon / DALE · Soles (Yape / Plin)'],['BINANCE_PERSONAL','Binance · USDT']]){
-   const o=E('option','',title);o.value=value;method.append(o);
+  methods.append(E('legend','','Método de pago'));
+  for(const [value,title,unit] of [['LEMON_DALE','Lemon / DALE','Yape o Plin · S/'],['BINANCE_PERSONAL','Binance','USDT']]){
+   const label=E('label'),radio=E('input'),text=E('span');
+   radio.type='radio';radio.name='provider';radio.value=value;radio.checked=selectedMethod===value;
+   text.append(E('strong','',title),E('small','',unit));label.append(radio,text);methods.append(label);
   }
-  const fold=foldMethod(form,method,[method],'Método de pago');
+  form.prepend(methods);
   const hint=note(form,'');let soles=amount.value,usdt='5';
   function changeUnit(){
-   const binance=method.value==='BINANCE_PERSONAL';
+   const binance=selectedMethod==='BINANCE_PERSONAL';
    if(binance){soles=amount.value;amount.value=usdt;}else{usdt=amount.value;amount.value=soles;}
    choices.hidden=binance;syncChoices();
    amount.parentNode.firstChild.textContent=binance?'Importe a enviar · USDT':'Importe (S/)';
    amount.min=binance?'0.00000001':'5';amount.step=binance?'0.00000001':'0.01';
    hint.textContent=binance?'Verás el cambio y los soles exactos antes de pagar. El primer pago puede requerir que el administrador vincule tu nombre de Binance.':'Paga desde una cuenta a tu nombre, por el importe exacto y dentro de 15 minutos.';
   }
-  method.addEventListener('change',()=>{changeUnit();fold.open=false;fold.querySelector('summary').focus();});changeUnit();
+  methods.addEventListener('change',e=>{selectedMethod=e.target.value;changeUnit();});changeUnit();
  }else{
   const info=E('div','cc-pay-guide');
-  info.append(E('strong','','Revisión del administrador'),E('p','','Primero solicita la recarga. Confirma el destinatario por WhatsApp antes de pagar y envía el comprobante con tu código REC.'));
+  info.append(E('strong','','Pago por WhatsApp'),E('p','','Solicita tu código REC, confirma el destinatario y envía el comprobante.'));
   form.append(info);
  }
  syncChoices();
@@ -67,12 +70,20 @@ function wallet(s,automatic){
  status.append(symbol,heading,summary,clock,help,actions);box.append(status);
  const historyFold=E('details','cc321-history-fold'),history=E('div'),log=E('summary','','Historial de recargas');
  historyFold.append(log,history);
- const refresh=B('Actualizar estado',()=>reload());refresh.classList.add('cc-pay-refresh');
- box.append(refresh,historyFold);
+ const refresh=B('Actualizar estado',()=>reload(false,false,true));refresh.classList.add('cc-pay-refresh');
+ refresh.setAttribute('aria-label','Actualizar estado');refresh.title='Actualizar estado';
+ const feedback=E('span','cc-pay-check');feedback.setAttribute('role','status');
+ const footer=E('div','cc-pay-footer');footer.append(historyFold,refresh);box.append(footer,feedback);
+ let clearFeedback=0;
+ function feedbackText(text){
+  clearTimeout(clearFeedback);feedback.textContent=text;
+  if(text)clearFeedback=setTimeout(()=>{feedback.textContent='';},3200);
+ }
+ clean.push(()=>clearTimeout(clearFeedback));
  let serial=0,ready=false,busy=false,checking=false,shown=null,active='',dialog=null,opening=false,lastHistory='',lastStatus='',lastCredit='',deadline=0,readError=false;
  function setBusy(value){
-  busy=value;create.disabled=busy||!ready||waiting(shown);
-  method.disabled=amount.disabled=busy;for(const b of presets)b.disabled=busy;
+  busy=value;refresh.disabled=busy;create.disabled=busy||!ready||waiting(shown);
+  methods.disabled=amount.disabled=busy;for(const b of presets)b.disabled=busy;
   form.setAttribute('aria-busy',String(value));
  }
  function closeDialog(){
@@ -96,7 +107,7 @@ function wallet(s,automatic){
   return a;
  }
  function renderStatus(r){
-  shown=r;status.hidden=!r;form.hidden=!!r;create.disabled=busy||!ready||waiting(r);
+  shown=r;status.hidden=!r;form.hidden=!!r;intro.hidden=!!r;create.disabled=busy||!ready||waiting(r);
   if(!r){lastStatus='';deadline=0;closeDialog();return;}
   const manual=isManual(r),done=r.status==='CREDITED',expiry=Date.parse(r.expires_at),expired=r.status==='PENDING'&&Number.isFinite(expiry)&&expiry<=Date.now();
   const payable=r.status==='PENDING'&&!manual&&!expired&&Number.isFinite(expiry)&&['BINANCE_PERSONAL','LEMON_DALE'].includes(r.receiver);
@@ -123,7 +134,7 @@ function wallet(s,automatic){
    if(r.status==='PENDING'&&(!r.origin||r.origin==='TOPUP'))actions.append(B('No pagué · Cancelar solicitud',()=>cancel(r)));
   }else if(done){
    if(s.ctx.openRecharge)actions.append(B('Ver movimientos',()=>s.ctx.openRecharge('movements'),true));
-   if(lastCredit!==r.rec_code){lastCredit=r.rec_code;void window.cc326Wallet?.refresh?.(true)?.catch?.(()=>{});}
+   if(lastCredit!==r.rec_code){lastCredit=r.rec_code;if(s.ctx.afterCredit)void s.ctx.afterCredit();else void window.cc326Wallet?.refresh?.(true)?.catch?.(()=>{});}
   }
   if(!waiting(r))actions.append(B('Nueva recarga',()=>{active='';renderStatus(null);amount.focus();}));
   tick();
@@ -151,8 +162,9 @@ function wallet(s,automatic){
   if(!rows.length)note(history,'Aquí aparecerán tus solicitudes de recarga.');
   for(const n of notifications.slice(0,5))note(history,n.message);
  }
- async function reload(preserve=false,quiet=false){
+ async function reload(preserve=false,quiet=false,explicit=false){
   if(busy||(quiet&&checking))return;
+  if(explicit)feedbackText('Consultando…');
   const n=++serial;checking=true;
   try{
    const d=await s.ctx.api('rpc/cc_recharge_my_requests','POST',{});
@@ -165,10 +177,11 @@ function wallet(s,automatic){
    if(current||!waiting(shown))renderStatus(current);
    else{ready=false;create.disabled=true;closeDialog();msg.textContent='Actualiza el estado de tu solicitud antes de continuar.';return;}
    renderHistory(rows,d.notifications||[]);
+   if(explicit)feedbackText('Estado actualizado');
    if(!preserve&&(!quiet||readError||current?.status==='CREDITED'))msg.textContent='';
    readError=false;
   }catch{
-   if(s.alive()&&n===serial){readError=true;ready=false;create.disabled=true;closeDialog();msg.textContent='No se pudo verificar el estado. Actualiza antes de pagar o volver a solicitar.';}
+   if(s.alive()&&n===serial){feedbackText('');readError=true;ready=false;create.disabled=true;closeDialog();msg.textContent='No se pudo verificar el estado. Actualiza antes de pagar o volver a solicitar.';}
   }finally{if(n===serial)checking=false;}
  }
 
@@ -218,7 +231,7 @@ function wallet(s,automatic){
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   if(create.disabled||busy||!ready||waiting(shown)||!form.reportValidity()||!s.alive())return;
-  const selected=automatic?method.value:'MANUAL_BANK',input=amount.value;
+  const selected=automatic?selectedMethod:'MANUAL_BANK',input=amount.value;
   const name='cc480-rec:'+s.ctx.uid+':'+selected+':'+Number(input);
   ++serial;checking=false;setBusy(true);msg.textContent='Creando solicitud…';
   try{

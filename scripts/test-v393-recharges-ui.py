@@ -50,8 +50,7 @@ async def run():
    await page.route('**/*',route)
    await page.goto('https://fixture.invalid/')
    await page.evaluate(BOOT)
-   await page.locator('.cc321-method-fold summary').click()
-   await page.get_by_role('combobox').select_option('BINANCE_PERSONAL')
+   await page.get_by_role('radio',name='Binance',exact=False).check()
    assert await page.get_by_label('Importe a enviar · USDT').get_attribute('step')=='0.00000001'
    await page.get_by_role('button',name='Generar REC y ver QR',exact=True).click()
    await page.get_by_role('dialog').wait_for()
@@ -68,8 +67,7 @@ async def run():
    await page.keyboard.press('Escape')
    assert await page.get_by_role('dialog').count()==0
    await page.evaluate("fixture.rows=[];fixture.quoteError=true;fixture.render()")
-   await page.locator('.cc321-method-fold summary').click()
-   await page.get_by_role('combobox').select_option('BINANCE_PERSONAL')
+   await page.get_by_role('radio',name='Binance',exact=False).check()
    await page.get_by_role('button',name='Generar REC y ver QR',exact=True).click()
    await page.get_by_text('No se pudo verificar el tipo de cambio.',exact=False).wait_for()
    assert await page.get_by_role('dialog').count()==0

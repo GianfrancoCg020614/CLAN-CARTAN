@@ -44,7 +44,7 @@ const enc=s=>encodeURIComponent(s);
 const session=()=>window.CC_V53_SESSION;
 function moduleContext(openRecharge){
  const owner=session(),uid=user;
- return {uid,openRecharge,get jwt(){return owner===session()&&owner?.userId===uid?owner.jwt:null;},
+ return {uid,openRecharge,afterCredit:refreshCreditedWallet,get jwt(){return owner===session()&&owner?.userId===uid?owner.jwt:null;},
   buyerOrders:view!=='codes'?[]:(data.orders||[]).filter(o=>o.buyer_id===uid&&o.order_code&&o.status==='FULFILLED'&&o.has_code!==false)
    .map(({title,service,order_code,valid_until,lifecycle})=>({title,service,order_code,valid_until,lifecycle})),
   root:owner?.root,key:owner?.key,api,nav,admin:verified&&data.admin,super:verified&&data.super};
@@ -476,7 +476,7 @@ function renderNav(){
   for(const [id,icon,labelText] of items){
    const selected=view===id||(id==='businesses'&&view.startsWith('business:'))||
     (id==='stream-operations'&&view==='business:STREAM_BULLS');
-   const b=button('',()=>nav(id),'cc166-navitem'+(selected?' selected':''));
+   const b=button('',()=>view===id?closePanelMenu():nav(id),'cc166-navitem'+(selected?' selected':''));
    b.setAttribute('aria-current',selected?'page':'false');
    b.setAttribute('aria-label',labelText);b.title=labelText;
    const iconHolder=make('span','cc407-nav-icon');
@@ -512,7 +512,7 @@ function renderNav(){
   for(const [id,label] of labels){
    const item=itemsById.get(id);
    if(!item)continue;
-   const link=button('',()=>nav(id),'sp-mobile-link');
+   const link=button('',()=>view===id?closePanelMenu():nav(id),'sp-mobile-link');
    const glyph=make('span','');
    glyph.setAttribute('aria-hidden','true');
    glyph.append(window.CCIcons?.node(navIcons[id])||item[1]);
@@ -533,15 +533,15 @@ function renderNav(){
  const top=el('cc166-top-actions');top.replaceChildren();
  if(view!=='home'&&(navigationHistory.length||moduleReturn))
   top.append(addPanelIcon(button('Atrás',()=>nav('back'),'cc166-secondary cc177-back'),'back'));
- const localRefresh=['orders','sales','admin'].includes(view)||['recharges','recharge-mail'].includes(view)||(view==='wallet'&&data.admin);
+ const localRefresh=['orders','sales','admin','recharges','recharge-mail'].includes(view)||(view==='wallet'&&(data.admin||['manual','automatic'].includes(walletTab)));
  if(view!=='home'&&!localRefresh&&view!=='bonuses'&&view!=='profile')
   top.append(addPanelIcon(button('Actualizar',()=>load({background:view==='external'}),'cc166-secondary'),'refresh'));
  top.append(addPanelIcon(button('Cerrar',closeToHome,'cc166-x'),'close'));
- applyStreamShell(top,role,heading);
+ applyStreamShell(top,role,heading,localRefresh);
  for(const control of top.children)
   control.title=control.getAttribute('aria-label')||control.textContent;
 }
-function applyStreamShell(top,role,heading){
+function applyStreamShell(top,role,heading,localRefresh){
  app.classList.toggle('sb389-mode',streamContext);
  const sidebar=app.querySelector('.cc166-sidebar'),brand=app.querySelector('.cc166-brand'),head=app.querySelector('.cc166-top>div:first-child'),small=head?.querySelector('small');
  app.querySelector('.sb389-back')?.remove();
@@ -557,11 +557,11 @@ function applyStreamShell(top,role,heading){
   if(!app.hidden)(app.querySelector('.sb389-back,.cc177-back')||top.querySelector('button'))?.focus({preventScroll:true});
  },'cc166-secondary sb389-back cc405-back'),'back'));
  top.append(addPanelIcon(button('Volver a CLAN CARTAN',closeToHome,'cc166-secondary sb389-exit'),'home'));
- const update=addPanelIcon(button('Actualizar',()=>void load({background:view==='external'}),'cc166-secondary cc414-refresh'),'refresh');update.setAttribute('aria-label','Actualizar datos');if(!['orders','sales'].includes(view))top.append(update);
- const profileShortcut=button('',()=>nav('profile'),'cc166-secondary sp-header-profile');
+ const update=addPanelIcon(button('Actualizar',()=>void load({background:view==='external'}),'cc166-secondary cc414-refresh'),'refresh');update.setAttribute('aria-label','Actualizar datos');if(!localRefresh)top.append(update);
+ const profileShortcut=button('',()=>view==='profile'?closePanelMenu():nav('profile'),'cc166-secondary sp-header-profile');
  profileShortcut.setAttribute('aria-label','Abrir mi perfil');
  profileShortcut.append(window.CCIcons?.node('profile')||'♙');
- top.append(profileShortcut);
+ if(view!=='profile')top.append(profileShortcut);
  if(!app.querySelector('.sb389-scrim')){const scrim=button('',()=>closePanelMenu(),'sb389-scrim');scrim.setAttribute('aria-label','Cerrar menú de STREAM BULL’S');app.append(scrim);}
  sidebar?.toggleAttribute('inert',matchMedia('(max-width:850px)').matches&&!app.classList.contains('sb389-menu-open'));
 }
@@ -578,6 +578,7 @@ function businessTabs(page){
  }
  page.append(tabs);
 }
+const movementLabels={RECHARGE:'Recarga',PURCHASE:'Compra',REFUND:'Reembolso',BONUS:'Bono',REVERSAL:'Reversión',CREDIT:'Abono',DEBIT:'Débito',PENDING:'Pendiente',CREDITED:'Acreditada',COMPLETED:'Completada',APPROVED:'Aprobada',REGISTERED:'Registrado',REJECTED:'Rechazada',PAID:'Pagado',CONFIRMED:'Confirmado'};
 function movementList(page,max,offset=0){
  const box=make('div','cc166-list');
  // Las transferencias contables entre servicios no son movimientos del cliente:
@@ -588,8 +589,8 @@ function movementList(page,max,offset=0){
   const row=make('div','cc166-movement'),a=make('div','');
   let dt='—';if(m.occurred_at){try{dt=new Date(m.occurred_at).toLocaleDateString('es-PE',{timeZone:'America/Lima'});}catch(_){}}
   const pending=m.affects_balance===false;
-  a.append(make('small','',dt+' · '+(m.movement_type==='RECHARGE'?'Billetera única':serviceName(m.service))+' · '+(m.movement_type||'Movimiento')+
-    (pending?' · SOLICITUD NO ACREDITADA':' · '+(m.status||'REGISTRADO'))));
+  a.append(make('small','',dt+' · '+(m.movement_type==='RECHARGE'?'Billetera única':serviceName(m.service))+' · '+(movementLabels[m.movement_type]||m.movement_type||'Movimiento')+
+    (pending?' · Sin acreditar':' · '+(movementLabels[m.status]||m.status||'Registrado'))));
   a.append(make('span','',String(m.description||m.reference||'Movimiento registrado').slice(0,130)));
   row.append(a,make('strong',pending?'pending':Number(m.amount_pen)<0?'minus':'plus',
    (pending?'Sin afectar saldo · ':'')+price(m.amount_pen)));box.append(row);
@@ -726,7 +727,7 @@ function adminSectionTabs(items,current,choose){
  const nav=make('nav','cc175-tabs');nav.setAttribute('aria-label','Secciones de administración');
  for(const [id,label] of items){
   const selected=current===id;
-  const b=button(label,()=>{if(id!==current)navigationHistory.push({view,walletTab,stream:streamContext});choose(id);},'cc175-tab'+(selected?' selected':''));
+  const b=button(label,()=>{if(id===current)return;navigationHistory.push({view,walletTab,stream:streamContext});choose(id);},'cc175-tab'+(selected?' selected':''));
   b.setAttribute('aria-pressed',String(selected));nav.append(b);
  }
  return nav;
@@ -4797,6 +4798,7 @@ function render(startAtTop=false){
  const supplierDraft=view==='supplier-onboarding'&&supplierEditorSession===token?el('cc425-supplier-onboarding'):null;
  if(streamContext&&view==='publish'&&verified&&(!data.super||data.admin))view='stream-operations';
  const location=JSON.stringify([user,view,view==='wallet'?walletTab:null]);
+ const changedScreen=!!renderedLocation&&renderedLocation!==location;
  if(startAtTop||location!==renderedLocation){
   const workspace=app.querySelector('.cc166-workspace');
   if(workspace)workspace.scrollTop=0;
@@ -4813,6 +4815,10 @@ function render(startAtTop=false){
   if(!controlNav())return;
  }else{mountLauncher();renderNav();}
  const page=el('cc166-content');page.dataset.cc316StreamOperations=String(view==='stream-operations'||view==='business:STREAM_BULLS');page.dataset.sb389Role=data.admin?'admin':data.super?'super':access('STREAM_BULLS').ok?'reseller':'affiliate';page.dataset.sb389Verified=String(verified);page.replaceChildren();
+ // Animate a deliberate route change only. A background refresh never animates the workspace.
+ if(changedScreen&&startAtTop&&!app.hidden&&page.animate&&matchMedia('(prefers-reduced-motion: no-preference)').matches){
+  page.animate([{opacity:.68},{opacity:1}],{duration:185,easing:'ease-out'});
+ }
  if(['recharges','recharge-mail'].includes(view)){if(typeof window.cc321Render==='function')window.cc321Render(page,view,moduleContext());else page.append(make('p','cc166-note','Preparando recargas…'));savePanelState();return;}
  if(['finance','referrals'].includes(view)){if(typeof window.cc320Render==='function')window.cc320Render(page,view,moduleContext());else page.append(make('p','cc166-note','Preparando finanzas…'));savePanelState();return;}
  if(['codes','delivery','mailboxes','delivery-requests','delivery-admin'].includes(view)){
@@ -4922,7 +4928,19 @@ document.addEventListener('cc-service-changed',async e=>{
   }
  }catch{/* Keep the current view and draft intact if the network is unavailable. */}
 });
-async function readMoves(){const [old,bonus,reversals]=await Promise.all([api('rpc/cc_my_real_wallet_movements','POST',{p_service:null,p_limit:120}).catch(()=>[]),api('rpc/cc_finance_my_movements','POST',{}).catch(()=>[]),api('rpc/cc_recharge_my_movements','POST',{}).catch(()=>[])]);return [...(Array.isArray(old)?old:[]),...(Array.isArray(bonus)?bonus:[]),...(Array.isArray(reversals)?reversals:[])].sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at)).slice(0,200);}
+async function refreshCreditedWallet(){
+ const uid=user,jwt=token,owner=panelSession;
+ if(!verified||!uid||!jwt||data.admin)return;
+ const fresh=await Promise.allSettled([refreshOwnWalletBalance(),readMoves(true)]);
+ if(!verified||user!==uid||token!==jwt||owner!==panelSession||data.admin)return;
+ if(fresh[1].status!=='fulfilled'){
+  if(view==='wallet'&&!app.hidden)notice('El saldo se acreditó. Actualiza Movimientos para consultar el historial más reciente.');
+  return;
+ }
+ data.moves=fresh[1].value;
+ if(view==='wallet'&&!app.hidden&&['movements','summary'].includes(walletTab))render();
+}
+async function readMoves(strict=false){const unavailable=error=>{if(strict)throw error;return [];};const [old,bonus,reversals]=await Promise.all([api('rpc/cc_my_real_wallet_movements','POST',{p_service:null,p_limit:120}).catch(unavailable),api('rpc/cc_finance_my_movements','POST',{}).catch(unavailable),api('rpc/cc_recharge_my_movements','POST',{}).catch(unavailable)]);return [...(Array.isArray(old)?old:[]),...(Array.isArray(bonus)?bonus:[]),...(Array.isArray(reversals)?reversals:[])].sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at)).slice(0,200);}
 async function readOwnPriceDetails(){try{const r=await api('rpc/cc_portal_my_stream_prices','POST',{});return Array.isArray(r)?r:[];}catch(_){return[];}}
 async function readBusinessAccess(){
  const result=await api('rpc/cc_portal_my_business_access_v316','POST',{});
