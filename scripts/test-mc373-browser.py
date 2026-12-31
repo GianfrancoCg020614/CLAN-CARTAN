@@ -57,7 +57,7 @@ with sync_playwright() as p:
    if width<=850:page.locator('.mc158head [data-action=menu]').click()
    page.locator('.mc158sidebar [data-view='+view+']').click();page.wait_for_timeout(100)
    assert page.locator('[data-action=new]').count()==(1 if view in ['home','carts'] else 0)
-   assert page.locator('.mc158main h2').inner_text()=={'carts':'Carritos','sales':'Ventas','collections':'Cobros','reports':'Reportes','settings':'Configuración','home':'Inicio'}[view]
+   assert page.locator('.mc158main h2').inner_text()=={'carts':'Carritos','sales':'Ventas','collections':'Cobros','reports':'Reportes','settings':'Configuración','home':'Mi cochera'}[view]
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
   page.locator('[data-action=new]').click();assert page.locator('#mc158new').is_visible();page.keyboard.press('Escape');assert page.locator('#mc158dialog').count()==0
   # Recovery from picker failure and late responses after switching owner.
