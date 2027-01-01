@@ -167,16 +167,18 @@ with sync_playwright() as p:
     expect(form.get_by_text('Prueba sintética de envío')).to_be_visible()
     assert loan_payloads[-1]['issued_on']=='2095-12-31'
     page.locator('dialog[open] [data-action=close-modal]').click()
-    assert page.locator('.cy371-tabs button').evaluate_all("ns=>ns.length===4 && ns.every(n=>n.getBoundingClientRect().left>=0 && n.getBoundingClientRect().right<=innerWidth+1)")
+    nav='.cy371-tabs' if width<=1000 else '.cy371-sidebar'
+    expect(page.locator(nav)).to_be_visible()
+    if width<=1000:assert page.locator('.cy371-tabs button').evaluate_all("ns=>ns.length===5 && ns.every(n=>n.getBoundingClientRect().left>=0 && n.getBoundingClientRect().right<=innerWidth+1)")
     for state in ['late','today','soon','paid','all','active']:
      chip=page.locator('.cy469-list-chips [data-action="loan-filter:'+state+'"]')
      chip.click()
      expect(chip).to_have_attribute('aria-pressed','true')
      expect(page.locator('.cy469-list-chips [aria-pressed=true]')).to_have_count(1)
-    page.locator('.cy371-tabs [data-action="nav:clients"]').click()
+    page.locator(nav+' [data-action="nav:clients"]').click()
     expect(page.locator('#cy53layer [data-action=refresh]')).to_have_count(1)
     page.locator('#cy371sort').select_option('name')
-    page.locator('.cy371-tabs [data-action="nav:reports"]').click()
+    page.locator(nav+' [data-action="nav:reports"]').click()
     previous=page.locator('[data-action=previous-view]')
     page.screenshot(path=str(BACK/f'cobra-{width}.png'))
     previous.click()

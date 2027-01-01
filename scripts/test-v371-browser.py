@@ -123,7 +123,7 @@ with sync_playwright() as p:
     page.locator('.cy371-dialog button[type=submit]').click()
     page.wait_for_function("document.querySelector('.cy371-dialog button[type=submit]')?.textContent==='Reintentar'")
     page.locator('.cy371-dialog button[type=submit]').click()
-    page.wait_for_function("document.querySelector('#cy371dialogTitle')?.textContent.startsWith('Préstamo PR-')")
+    page.wait_for_function("document.querySelector('#cy371dialogTitle')?.textContent==='Comprobante de abono'")
     assert int(sql("select count(*) from public.cy_payments where loan_id="+literal(loan_id)))==1
     assert sql("select sum(amount-paid_total) from public.cy_installments where loan_id="+literal(loan_id))=='1249.99'
     print('PASS forms, double submission and lost-response idempotency')
@@ -147,7 +147,7 @@ with sync_playwright() as p:
     page.locator('.cy371-sidebar [data-action="nav:home"]').click()
     page.wait_for_selector('.cy371-table tbody tr')
     page.locator('[data-action=attention]').click()
-    page.locator('.cy371-dialog [data-action="attention-filter:active"]').click()
+    page.locator('.cy371-dialog [data-action="attention-filter:today"]').click()
     page.wait_for_selector('.cy371-table tbody tr')
     print('PASS navigation, six tabs, attention and report export')
 
@@ -166,7 +166,7 @@ with sync_playwright() as p:
             assert page.locator('.drawer-open').count()==0
         else:
             page.locator('[data-action=menu]').first.click()
-        page.locator('.cy371-tabs [data-action="nav:home"]').click()
+        page.locator(('.cy371-tabs' if width<=1000 else '.cy371-sidebar')+' [data-action="nav:home"]').click()
         page.wait_for_timeout(180)
     page.set_viewport_size({'width':390,'height':844})
     page.evaluate("document.getElementById('cy53layer').scrollTop=0");page.wait_for_timeout(350);page.screenshot(path=str(OUT/'celular-local.png'),full_page=False)
@@ -175,7 +175,8 @@ with sync_playwright() as p:
     page.locator('[data-action=close-modal]').click()
     print('PASS mobile 390px, 320px, landscape, drawer and dialogs')
 
-    page.locator('[data-action="stat:loans"]').click();page.wait_for_selector('.cc398-theme-bar [data-action=refresh]')
+    page.locator('.cy371-menu').click()
+    page.locator('.cy371-sidebar [data-action="nav:loans"]').click();page.wait_for_selector('.cc398-theme-bar [data-action=refresh]')
     offline=True
     page.locator('.cc398-theme-bar [data-action=refresh]').click()
     page.wait_for_timeout(500)

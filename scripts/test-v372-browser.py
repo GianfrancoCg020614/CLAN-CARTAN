@@ -226,6 +226,7 @@ with sync_playwright() as p:
     assert '1,170.00' in page.locator('.cy416-correction .cy411-preview').inner_text()
     assert sql("select count(*) from public.cy_loan_corrections where loan_id="+literal(loan_id))==corrections_before
     while page.locator('dialog[open]').count():page.locator('[data-action=close-modal]').click()
+    page.locator('.cy371-sidebar [data-action="nav:home"]').click()
     page.locator('.cy371-actions [data-action=new-loan]').click();page.locator('#cy371pickClient').fill('Anita')
     page.wait_for_selector('#cy371pickResults button');page.locator('#cy371pickResults button').first.click()
     page.locator('dialog[open] input[name=principal]').fill('0.01');page.locator('dialog[open] input[name=monthly_rate]').fill('0')
@@ -250,7 +251,7 @@ with sync_playwright() as p:
             assert page.locator('.drawer-open').count()==0
         else:
             page.locator('[data-action=menu]').first.click()
-        page.locator('.cy371-tabs [data-action="nav:home"]').click()
+        page.locator(('.cy371-tabs' if width<=1000 else '.cy371-sidebar')+' [data-action="nav:home"]').click()
         page.wait_for_timeout(180)
     page.set_viewport_size({'width':390,'height':844})
     page.evaluate("document.getElementById('cy53layer').scrollTop=0");page.wait_for_timeout(350);page.screenshot(path=str(OUT/'celular-local.png'),full_page=False)
@@ -278,12 +279,14 @@ with sync_playwright() as p:
     print('PASS mobile agenda, WhatsApp preview, popup close and actual PDF download')
 
 
-    page.locator('[data-action="stat:loans"]').click();page.wait_for_selector('.cc398-theme-bar [data-action=refresh]')
+    page.locator('.cy371-menu').click()
+    page.locator('.cy371-sidebar [data-action="nav:loans"]').click();page.wait_for_selector('.cc398-theme-bar [data-action=refresh]')
     offline=True
     page.locator('.cc398-theme-bar [data-action=refresh]').click()
     page.wait_for_timeout(500)
     assert page.locator('#cy371status').inner_text()
     offline=False
+    page.locator('.cy371-tabs [data-action="nav:clients"]').click()
     page.locator('.cy371-actions [data-action=new-client]').click()
     draft=page.locator('dialog[open] input[name=full_name]')
     draft.fill('Cliente en borrador')
