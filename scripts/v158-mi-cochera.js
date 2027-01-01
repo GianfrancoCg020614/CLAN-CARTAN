@@ -1,4 +1,4 @@
-/* CLAN CARTAN V483 / MI COCHERA: modulo multiempresa protegido en Supabase.
+/* CLAN CARTAN V484 / MI COCHERA: modulo multiempresa protegido en Supabase.
  No intenta cobrar pagos comerciales ni transferir bonos. */
 (function(){
 "use strict";
@@ -121,7 +121,8 @@ function currencyCountryChanged(event){
 function person(id){return people.find(p=>p.id===id)||{};}
 const icons={menu:'M4 6h16M4 12h16M4 18h16',back:'m11 5-7 7 7 7M4 12h17',search:'m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',home:'m3 10 9-8 9 8M5 9v12h5v-7h4v7h5V9',cart:'M2 4h3l3 12h11l3-8H6M9 20h1M18 20h1',pay:'M2 18h5l4 3 9-6c2-2-1-4-3-2l-5 2M7 18v-6h5c3 0 3 4 0 4H9M13 2l7 3v5l-7 3-5-3V5l5-3Z',sales:'M3 7h18v14H3V7ZM3 7l3-5h12l3 5M9 11h6',report:'M3 21h18M6 18v-5M12 18V9M18 18V4',settings:'M9 3h6l1 3 3 1 2 5-2 4-3 1-1 4H9l-1-4-3-1-2-4 2-5 3-1 1-3ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',user:'M20 21a8 8 0 0 0-16 0M17 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0',wallet:'M3 7h17v14H3V7Zm0 0 13-5 2 5M15 12h7v5h-7v-5Z',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',close:'m5 5 14 14M5 19 19 5',refresh:'M20 7V2l-4 4a8 8 0 1 0 4 8M20 2h-5',chevron:'m6 9 6 6 6-6'};
 const icon=name=>window.CCIcons?.svg(({sales:'box',user:'profile'})[name]||name)||'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[name]+'"/></svg>';
-const sections={home:['home','Inicio'],carts:['cart','Carritos'],sales:['sales','Ventas'],collections:['pay','Cobros'],retired_due:['pay','Retirados con deuda'],reports:['report','Reportes'],settings:['settings','Configuración']};
+const ops=window.mc484Create?.({api,ses,sameLogin,drawer,clearDialogs,currency,esc,icon,note,openCartPicker,announce});
+const sections={home:['home','Inicio'],carts:['cart','Carritos'],sales:['sales','Ventas'],collections:['pay','Cobros'],retired_due:['pay','Retirados con deuda'],reports:['report','Reportes'],...(ops?{inventory:['sales','Inventario']}:{}),settings:['settings','Configuración']};
 let section='home',listPage=0,serverTotal=0,allCartCount=0,selectedData=null,workspaceSummary=[],summaryCurrency='',searchTimer,historySequence=0;
 const sectionHistory=[];
 // While typing, narrow the visible rows immediately. Only fetch the authorized page.
@@ -205,6 +206,7 @@ function renderRows(preview=false){
    '<td><div class="mc483-actions"><button type="button" data-action="select-cart" data-cart="'+c.id+'" class="mc158-row-open" aria-label="Ver carrito '+name+'">'+icon('eye')+'<span>Abrir</span></button>'+collect+'</div></td></tr>';
  }).join('')||'<tr><td colspan="6" class="mc158empty">'+(filtered?'No hay carritos que coincidan con estos filtros.':!allCartCount?'Usa Nuevo carrito para registrar el primero.':section==='collections'?'Todos los carritos están al día.':'No hay carritos retirados con deuda.')+'</td></tr>';
  $('mc158count').textContent=preview?'…':String(serverTotal);
+ if(!preview)ops?.ages(body,summaryCurrency,carts);
 }
 function selectedDetail(){
  const c=selectedData;if(!c)return '<div class="mc373-empty">'+icon('cart')+'<h3>Todo sobre tu carrito</h3><p>Abre una ficha para registrar pagos, añadir productos y consultar movimientos.</p></div>';
@@ -218,7 +220,7 @@ function selectedDetail(){
  const queries='<button type="button" data-action="calendar" data-cart="'+c.id+'">Calendario</button>'+
   '<button type="button" data-action="history" data-cart="'+c.id+'">Historial</button>'+
   '<button type="button" data-action="whatsapp" data-cart="'+c.id+'">WhatsApp</button>';
- return '<div class="mc158detail-head"><div><small>C-'+String(c.id).padStart(3,'0')+' · '+esc(c.business_type)+'</small><h3>'+esc(c.alias||o.full_name||'Carrito')+'</h3></div><span class="mc158status '+(active?'is-active':'is-retired')+'">'+(active?'Activo':'Retirado')+'</span></div><div class="mc158person"><strong>'+esc(o.full_name||'Propietario')+'</strong><small>Propietario'+(o.document_number?' · '+esc(o.document_number):'')+'</small></div>'+(w.id?'<div class="mc158detail-line"><span>Trabajador</span><strong>'+esc(w.full_name)+'</strong></div>':'')+'<div class="mc158detail-line"><span>Tarifa diaria</span><strong>'+currency(c.daily_rate,c.currency)+'</strong></div><div class="mc158detail-line"><span>Alquiler registrado</span><strong>'+currency(c.rent_total,c.currency)+'</strong></div><div class="mc158detail-line"><span>Productos registrados</span><strong>'+currency(c.product_total,c.currency)+'</strong></div><div class="mc158detail-debt"><span>Saldo pendiente · '+esc(c.currency)+'</span><strong>'+currency(due,c.currency)+ '</strong></div><div class="mc158detail-actions mc395-primary-actions mc483-main-actions">'+primary+secondary+
+ return '<div class="mc158detail-head"><div><small>C-'+String(c.id).padStart(3,'0')+' · '+esc(c.business_type)+'</small><h3>'+esc(c.alias||o.full_name||'Carrito')+'</h3></div><span class="mc158status '+(active?'is-active':'is-retired')+'">'+(active?'Activo':'Retirado')+'</span></div><div class="mc158person"><strong>'+esc(o.full_name||'Propietario')+'</strong><small>Propietario'+(o.document_number?' · '+esc(o.document_number):'')+'</small></div>'+(w.id?'<div class="mc158detail-line"><span>Trabajador</span><strong>'+esc(w.full_name)+'</strong></div>':'')+'<div class="mc158detail-line"><span>Tarifa diaria</span><strong>'+currency(c.daily_rate,c.currency)+'</strong></div><div class="mc158detail-line"><span>Alquiler registrado</span><strong data-charge="rent">'+currency(c.rent_total,c.currency)+'</strong></div><div class="mc158detail-line"><span>Productos registrados</span><strong data-charge="sales">'+currency(c.product_total,c.currency)+'</strong></div><div class="mc158detail-debt"><span>Saldo pendiente · '+esc(c.currency)+'</span><strong>'+currency(due,c.currency)+ '</strong></div><div class="mc158detail-actions mc395-primary-actions mc483-main-actions">'+primary+secondary+
  '</div><div class="mc158detail-actions mc483-queries">'+queries+'</div><details class="mc395-more"><summary>Más acciones '+icon('chevron')+'</summary><div class="mc158detail-actions">'+
  '<button type="button" data-action="corrections" data-cart="'+c.id+'">Corregir registros</button>'+
  '<button type="button" data-action="historical" data-cart="'+c.id+'">Fechas y deudas anteriores</button>'+
@@ -240,16 +242,17 @@ function renderList(){
  const quick='<section class="mc396-quick" aria-label="Acciones rápidas">'+newCart+addProduct+'<button type="button" data-action="pick-payment" class="mc396-pay" '+(!hasDue?'disabled title="No hay deuda pendiente"':'')+'>'+icon('pay')+'<span>Registrar pago</span></button></section>';
  const dateLabel=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',weekday:'short',day:'numeric',month:'short'}).format(new Date()).replaceAll('.','');
  const controls=titleBar(section==='home'?'Mi cochera':sections[section][1],section==='home'?dateLabel:'Mi cochera',
-  units.length>1&&['home','reports'].includes(section)?moneyOptions:'');
- const tabs='<nav class="mc396-tabs" aria-label="Vistas de la cochera">'+[['carts','cart','Carritos'],['collections','pay','Cobros'],['sales','sales','Ventas'],['reports','report','Reportes']].map(([view,i,label])=>'<button type="button" data-action="nav" data-view="'+view+'" '+((section===view||(section==='home'&&view==='carts'))?'aria-current="page"':'')+'>'+icon(i)+'<span>'+label+'</span></button>').join('')+'</nav>';
- const list='<section class="mc158workspace"><div class="mc158panel mc158list-panel">'+tabs+'<div class="mc158filters"><h3>'+(section==='retired_due'?'Retirados con deuda':section==='collections'?'Carritos con deuda':'Mis carritos')+'<span id="mc158count" aria-live="polite"></span></h3><button type="button" id="mc483reset" data-action="reset-list" hidden>Limpiar</button>'+(section==='retired_due'?'<span class="mc158status is-retired">Retirados · saldo pendiente</span>':'<select id="mc158state" aria-label="Filtrar estado"><option value="ALL">Todos</option><option value="ACTIVE">Activos</option><option value="RETIRED">Retirados</option></select>')+'</div><div class="mc158table-wrap"><table class="mc158table"><thead><tr><th>Código</th><th>Carrito / propietario</th><th>Tarifa diaria</th><th>Estado</th><th>Saldo</th><th>Acciones</th></tr></thead><tbody id="mc158rows"></tbody></table></div>'+(serverTotal>pageSize()?'<div class="mc373-pages"><span>'+(listPage+1)+' de '+Math.ceil(serverTotal/pageSize())+'</span><button type="button" data-action="page-prev" '+(!listPage?'disabled':'')+'>Anterior</button><button type="button" data-action="page-next" '+((listPage+1)*pageSize()>=serverTotal?'disabled':'')+'>Siguiente</button></div>':'')+'</div></section>';
+  units.length>1&&['home','reports','inventory'].includes(section)?moneyOptions:'');
+ const tabs='<nav class="mc396-tabs" aria-label="Vistas de la cochera">'+[['home','home','Inicio'],['carts','cart','Carritos'],['collections','pay','Cobros'],['sales','sales','Ventas'],['reports','report','Caja']].map(([view,i,label])=>'<button type="button" data-action="nav" data-view="'+view+'" '+((section===view||(view==='sales'&&section==='inventory')||(view==='collections'&&section==='retired_due'))?'aria-current="page"':'')+'>'+icon(i)+'<span>'+label+'</span></button>').join('')+'</nav>';
+ const list='<section class="mc158workspace"><div class="mc158panel mc158list-panel"><div class="mc158filters"><h3>'+(section==='retired_due'?'Retirados con deuda':section==='collections'?'Carritos con deuda':'Mis carritos')+'<span id="mc158count" aria-live="polite"></span></h3><button type="button" id="mc483reset" data-action="reset-list" hidden>Limpiar</button>'+(section==='retired_due'?'<span class="mc158status is-retired">Retirados · saldo pendiente</span>':'<select id="mc158state" aria-label="Filtrar estado"><option value="ALL">Todos</option><option value="ACTIVE">Activos</option><option value="RETIRED">Retirados</option></select>')+'</div><div class="mc158table-wrap"><table class="mc158table"><thead><tr><th>Código</th><th>Carrito / propietario</th><th>Tarifa diaria</th><th>Estado</th><th>Saldo</th><th>Acciones</th></tr></thead><tbody id="mc158rows"></tbody></table></div>'+(serverTotal>pageSize()?'<div class="mc373-pages"><span>'+(listPage+1)+' de '+Math.ceil(serverTotal/pageSize())+'</span><button type="button" data-action="page-prev" '+(!listPage?'disabled':'')+'>Anterior</button><button type="button" data-action="page-next" '+((listPage+1)*pageSize()>=serverTotal?'disabled':'')+'>Siguiente</button></div>':'')+'</div></section>';
  let content=list;
- if(section==='reports')content='<section class="mc158panel mc373-report">'+tabs+'<h3>Resumen de hoy · '+esc(summaryCurrency)+'</h3><p>Zona de cobro: America/Lima. Cada moneda se consulta por separado.</p><dl><div><dt>Alquiler registrado</dt><dd>'+currency(s.rent_today,summaryCurrency)+'</dd></div><div><dt>Ventas añadidas a deuda</dt><dd>'+currency(s.product_today,summaryCurrency)+'</dd></div><div><dt>Pagos recibidos</dt><dd>'+currency(s.paid_today,summaryCurrency)+'</dd></div><div><dt>Saldo pendiente</dt><dd>'+currency(s.debt,summaryCurrency)+'</dd></div></dl><button type="button" data-action="export">Descargar resumen CSV</button></section>';
- if(section==='sales')content='<section class="mc158panel">'+tabs+'<div class="mc483-sales-title"><h3>Ventas de productos</h3>'+addProduct+'</div><p>Los productos se añaden a la deuda hasta registrar el pago.</p><div id="mc373sales">Consultando movimientos…</div></section>';
+ if(ops&&['reports','inventory'].includes(section))content='<section class="mc158panel mc484-board" id="mc484desk">Consultando…</section>';
+ else if(section==='reports')content='<section class="mc158panel mc373-report"><h3>Resumen de hoy · '+esc(summaryCurrency)+'</h3><p>Zona de cobro: America/Lima. Cada moneda se consulta por separado.</p><dl><div><dt>Alquiler registrado</dt><dd>'+currency(s.rent_today,summaryCurrency)+'</dd></div><div><dt>Ventas añadidas a deuda</dt><dd>'+currency(s.product_today,summaryCurrency)+'</dd></div><div><dt>Pagos recibidos</dt><dd>'+currency(s.paid_today,summaryCurrency)+'</dd></div><div><dt>Saldo pendiente</dt><dd>'+currency(s.debt,summaryCurrency)+'</dd></div></dl><button type="button" data-action="export">Descargar resumen CSV</button></section>';
+ if(section==='sales')content='<section class="mc158panel"><div class="mc483-sales-title"><h3>Ventas de productos</h3>'+addProduct+'</div><p>Los productos se añaden a la deuda hasta registrar el pago.</p>'+(ops?'<button type="button" data-action="nav" data-view="inventory">'+icon('sales')+' Inventario y precios</button>':'')+'<div id="mc373sales">Consultando movimientos…</div></section>';
  if(section==='settings')content='<section class="mc158panel mc373-report"><h3>Mi cuenta MI COCHERA</h3><dl><div><dt>Acceso</dt><dd>'+esc(Date.parse(account.subscription_until)>Date.now()
   ?'Activación vigente hasta '+new Date(account.subscription_until).toLocaleDateString('es-PE')
   :account.courtesy?.ends_at?'Cortesía hasta '+new Date(Date.parse(account.courtesy.ends_at)-1).toLocaleDateString('es-PE',{timeZone:'America/Lima'}):'Cortesía activa')+'</dd></div><div><dt>Moneda de operación</dt><dd>'+esc(account.currency)+'</dd></div></dl><p>La sesión y la Billetera única pertenecen a CLAN CARTAN.</p><div class="mc158detail-actions"><button type="button" data-action="currency">Configurar país y moneda</button><button type="button" data-action="wallet">Abrir billetera</button><button type="button" data-action="profile">Abrir mi perfil</button></div></section>';
- $('mc158body').innerHTML='<div class="mc158dashboard">'+navHTML()+'<main class="mc158main">'+(sectionHistory.length?'<button type="button" class="cc405-back" data-action="previous-section">← Atrás</button>':'')+controls+'<p id="mc158notice" role="status"></p>'+(section==='home'?'<div class="mc483-summary">'+hero+stats+'</div>'+quick:section==='carts'?'<div class="mc483-create">'+newCart+'</div>':'')+content+'</main></div>';
+ $('mc158body').innerHTML='<div class="mc158dashboard">'+navHTML()+'<main class="mc158main">'+(sectionHistory.length?'<button type="button" class="cc405-back" data-action="previous-section">← Atrás</button>':'')+controls+'<p id="mc158notice" role="status"></p>'+(section==='home'?'<div class="mc483-summary">'+hero+stats+'</div>'+quick:section==='carts'?'<div class="mc483-create">'+newCart+'</div>':'')+content+'</main>'+tabs+'</div>';
  if($('mc373unit'))$('mc373unit').onchange=e=>{summaryCurrency=e.target.value;renderList();};
  if($('mc158state')){
   $('mc158state').value=cartState;
@@ -258,6 +261,7 @@ function renderList(){
   };
  }
  renderRows();
+ if($('mc484desk'))ops.mount($('mc484desk'),section,summaryCurrency);
  if(section==='sales')void movementPage(null,0,$('mc373sales'),'PRODUCT');
 }
 function returnToPublicHome(){
@@ -306,6 +310,7 @@ function openCartAction(id,kind){
    '<label>Precio · '+esc(cart.currency)+'<select name="price"><option value="1.50">1.50</option><option value="2">2.00</option><option value="3">3.00</option></select></label></div>'+
    '<div class="mc483-preview"><span>Se suma a la deuda</span><output aria-live="polite"></output></div><button type="submit">Agregar producto</button></form>');
   const form=modal.querySelector('form');
+  ops?.prepareSale(form,cart.currency);
   const update=()=>{
    const total=productTotal(form),valid=form.elements.quantity.validity.valid&&total>0&&total<=100000;
    form.querySelector('output').textContent=valid?currency(total,cart.currency):'Revisa la cantidad';
@@ -343,15 +348,15 @@ function openCartPicker(kind){
 function mc376Date(value){return new Date(value+"T12:00:00");}
 function mc376Money(v){return Math.round((Number(v)||0)*100);}
 function mc376Timeline(rows){
- const entries=rows.slice().sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
- const debts=[],payments=[],credits=[];
+ const entries=rows.slice().sort((a,b)=>String(a.occurred_on).localeCompare(String(b.occurred_on))||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
+ const debts=[],payments=[],credits=[];let firstDebt=0;
  for(const m of entries){
   const cents=mc376Money(m.amount_local),kind=String(m.kind||"").toUpperCase();
   if(cents>0){debts.push({m,amount:cents,remaining:cents,allocations:[]});continue;}
   if(kind!=="PAYMENT"||cents>=0)continue;
   const p={m,amount:-cents,remaining:-cents,allocations:[]};payments.push(p);
   let rest=p.remaining;
-  for(const d of debts){if(rest<=0)break;const applied=Math.min(rest,d.remaining);if(applied<=0)continue;d.remaining-=applied;rest-=applied;d.allocations.push({payment:p,amount:applied});p.allocations.push({debt:d,amount:applied});}
+  while(rest>0&&firstDebt<debts.length){const d=debts[firstDebt],applied=Math.min(rest,d.remaining);d.remaining-=applied;if(!d.remaining)firstDebt++;rest-=applied;d.allocations.push({payment:p,amount:applied});p.allocations.push({debt:d,amount:applied});}
   p.remaining=rest;
   if(rest>0)credits.push(p);
  }
@@ -366,23 +371,30 @@ function mc376Render(cart,rows,month,chosen){
  for(const d of daily){const key=d.m.occurred_on;if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(d);}
  const chosenDebts=byDay.get(chosen)||[],charges=chosenDebts.reduce((n,d)=>n+d.amount,0),unpaid=chosenDebts.reduce((n,d)=>n+d.remaining,0);
  const monthName=new Intl.DateTimeFormat("es-PE",{month:"long",year:"numeric"}).format(first);
+ const counts={paid:0,due:0,partial:0,none:0,review:0};
  const dayButtons=Array.from({length:offset},()=>'<span></span>');
  for(let day=1;day<=days;day++){const key=month+"-"+String(day).padStart(2,"0"),ds=byDay.get(key)||[],total=ds.reduce((n,d)=>n+d.amount,0),left=ds.reduce((n,d)=>n+d.remaining,0),state=!total?"none":t.unreconciled?"review":!left?"paid":left===total?"due":"partial";
+ counts[state]++;
  dayButtons.push('<button type="button" class="mc376-day mc376-'+state+(key===chosen?' mc376-selected':'')+'" data-mc376-day="'+key+'" aria-label="'+key+' · '+({none:"Sin cargo registrado",paid:"Pagado",due:"Pendiente",partial:"Parcial",review:"Requiere conciliación"}[state])+'">'+day+'</button>');}
- const info=t.unreconciled?'<strong>'+esc(chosen)+'</strong><p>Este historial contiene ajustes o abonos sin asignar. Consulta los movimientos y el saldo verificado; no se puede confirmar qué días están pagados.</p>':chosenDebts.length?'<strong>'+esc(chosen)+'</strong><p>Alquiler: '+currency(charges/100,cur)+' · Pendiente: '+currency(unpaid/100,cur)+'</p>'+chosenDebts.flatMap(d=>d.allocations.map(a=>'<p>Abono aplicado: '+currency(a.amount/100,cur)+' · Cobrado '+new Intl.DateTimeFormat("es-PE",{dateStyle:"short",timeStyle:"short",timeZone:"America/Lima"}).format(new Date(a.payment.m.created_at))+' · '+esc(a.payment.m.payment_method||"Sin método")+'</p>')).join(''):'<strong>'+esc(chosen)+'</strong><p>Sin alquiler registrado para este día.</p>';
- const recent=t.payments.slice().reverse().slice(0,12).map(p=>'<tr><td>'+new Intl.DateTimeFormat("es-PE",{dateStyle:"short",timeStyle:"short",timeZone:"America/Lima"}).format(new Date(p.m.created_at))+'</td><td>'+currency(p.amount/100,cur)+'</td><td>'+esc(p.m.payment_method||"—")+'</td><td>'+(t.unreconciled?'Requiere conciliación':p.allocations.map(a=>esc(a.debt.m.occurred_on||"Producto")+" ("+currency(a.amount/100,cur)+")").join(", "))+(p.remaining?' · Saldo sin asignar: '+currency(p.remaining/100,cur):"")+'</td></tr>').join('');
- return '<div class="mc376-head"><button type="button" data-mc376-month="-1">‹</button><strong>'+esc(monthName)+'</strong><button type="button" data-mc376-month="1">›</button></div><div class="mc376-grid">'+["L","M","M","J","V","S","D"].map(x=>'<b>'+x+'</b>').join('')+dayButtons.join('')+'</div><div class="mc376-legend"><span>🟢 Pagado</span><span>🔴 Pendiente</span><span>🟡 Parcial</span><span>⚪ Sin cargo</span><span>◻ Requiere conciliación</span></div><div class="mc376-info">'+info+'</div><h4>Últimos cobros y días aplicados</h4><div class="mc158scroll"><table><thead><tr><th>Fecha y hora</th><th>Importe</th><th>Método</th><th>Aplicación</th></tr></thead><tbody>'+ (recent||'<tr><td colspan="4">Sin pagos registrados</td></tr>')+'</tbody></table></div><p class="mc376-help">Los abonos se muestran aplicados a las deudas más antiguas, incluidos productos. Es una reconstrucción informativa del historial; no modifica los movimientos ni sustituye una conciliación contable. Horario de cobros: Lima (Perú).</p>';
+ const info=t.unreconciled?'<strong>'+esc(chosen.split('-').reverse().join('/'))+'</strong><p>Este historial contiene ajustes o abonos sin asignar. Consulta los movimientos y el saldo verificado; no se puede confirmar qué días están pagados.</p>':chosenDebts.length?'<strong>'+esc(chosen.split('-').reverse().join('/'))+'</strong><p>Alquiler: '+currency(charges/100,cur)+' · Pendiente: '+currency(unpaid/100,cur)+'</p>'+chosenDebts.flatMap(d=>d.allocations.map(a=>'<p>Abono aplicado: '+currency(a.amount/100,cur)+' · Cobrado '+new Intl.DateTimeFormat("es-PE",{dateStyle:"short",timeStyle:"short",timeZone:"America/Lima"}).format(new Date(a.payment.m.created_at))+' · '+esc(a.payment.m.payment_method||"Sin método")+'</p>')).join(''):'<strong>'+esc(chosen.split('-').reverse().join('/'))+'</strong><p>Sin alquiler registrado para este día.</p>';
+ const recent=t.payments.slice().reverse().slice(0,12).map(p=>'<tr><td>'+new Intl.DateTimeFormat("es-PE",{dateStyle:"short",timeStyle:"short",timeZone:"America/Lima"}).format(new Date(p.m.created_at))+'</td><td>'+currency(p.amount/100,cur)+'</td><td>'+esc(p.m.payment_method||"—")+'</td><td>'+(t.unreconciled?'Requiere conciliación':p.allocations.map(a=>esc(a.debt.m.occurred_on?.split('-').reverse().join('/')||"Producto")+" ("+currency(a.amount/100,cur)+")").join(", "))+(p.remaining?' · Saldo sin asignar: '+currency(p.remaining/100,cur):"")+'</td></tr>').join('');
+ return '<div class="mc376-head"><button type="button" aria-label="Mes anterior" data-mc376-month="-1">‹</button><strong>'+esc(monthName)+'</strong><button type="button" aria-label="Mes siguiente" data-mc376-month="1">›</button></div><div class="mc376-grid">'+["L","M","M","J","V","S","D"].map(x=>'<b>'+x+'</b>').join('')+dayButtons.join('')+'</div><div class="mc376-legend"><span><b>'+counts.paid+'</b> '+(counts.paid===1?'Pagado':'Pagados')+'</span><span><b>'+counts.due+'</b> '+(counts.due===1?'Pendiente':'Pendientes')+'</span><span><b>'+counts.partial+'</b> '+(counts.partial===1?'Parcial':'Parciales')+'</span>'+(counts.review?'<span>Requiere conciliación</span>':'')+'<span>Sin color · Sin cargo</span></div><div class="mc376-info">'+info+'</div><h4>Últimos cobros y días aplicados</h4><div class="mc158scroll"><table><thead><tr><th>Fecha y hora</th><th>Importe</th><th>Método</th><th>Aplicación</th></tr></thead><tbody>'+ (recent||'<tr><td colspan="4">Sin pagos registrados</td></tr>')+'</tbody></table></div><p class="mc376-help">El calendario estima qué días cubre cada pago, empezando por las deudas más antiguas, incluidos los productos. Horario de Lima.</p>';
 }
 async function mc376Open(cart){
  const c=carts.find(x=>Number(x.id)===Number(cart))||selectedData;
  const d=drawer('Calendario · '+(c?.alias||'C-'+cart),'<div id="mc376calendar">Consultando pagos…</div>');
  const target=d.querySelector("#mc376calendar"),uid=ses()?.userId,login=ses();
  try{
+ let rows,today;
+ if(ops){({rows,today}=await ops.read('calendar',{cart:Number(cart)}));}
+ else{
  const [rawRows,corrections]=await Promise.all([window.cc80.api('mc_movements?select=id,cart_id,kind,label,occurred_on,amount_local,currency,payment_method,created_at&reseller_id=eq.'+encodeURIComponent(uid)+'&cart_id=eq.'+Number(cart)+'&order=created_at.asc,id.asc&limit=5000'),api('rpc/mc_list_corrections',{p_cart:Number(cart)})]);
- const excluded=new Set(corrections.flatMap(x=>[x.original_id,x.correction_id]));const rows=rawRows.filter(x=>!excluded.has(x.id));
+ const excluded=new Set(corrections.flatMap(x=>[x.original_id,x.correction_id]));rows=rawRows.filter(x=>!excluded.has(x.id));
  if(!target.isConnected||!sameLogin(login,uid))return;
  if(rawRows.length===5000){target.textContent="Hay demasiados movimientos para mostrar un calendario completo. Consulta el historial.";return;}
- const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/Lima",year:"numeric",month:"2-digit"}).formatToParts(new Date());let month=parts.find(p=>p.type==="year").value+"-"+parts.find(p=>p.type==="month").value,selected=month+"-01";
+ }
+ if(!target.isConnected||!sameLogin(login,uid))return;
+ let selected=today||new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Lima"}).format(new Date()),month=selected.slice(0,7);
  const paint=()=>{if(target.isConnected)target.innerHTML=mc376Render(cart,rows,month,selected);};
  target.addEventListener("click",e=>{const b=e.target.closest("[data-mc376-day],[data-mc376-month]");if(!b)return;if(b.dataset.mc376Day)selected=b.dataset.mc376Day;else{const [y,m]=month.split("-").map(Number),d=new Date(y,m-1+Number(b.dataset.mc376Month),1);month=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");selected=month+"-01";}paint();});
  paint();
@@ -406,7 +418,7 @@ async function movementPage(cart,page,target,kind=null){
  const uid=ses()?.userId,login=ses(),seq=++historySequence;
  try{const path='mc_movements?select=id,cart_id,kind,label,occurred_on,amount_local,currency&reseller_id=eq.'+encodeURIComponent(uid)+(cart?'&cart_id=eq.'+cart:'')+(kind?'&kind=eq.'+kind:'')+'&order=created_at.desc,id.desc&limit=21&offset='+(page*20),data=await window.cc80.api(path);
  if(seq!==historySequence||!target.isConnected||!sameLogin(login,uid))return;
- target.innerHTML=data.length?'<div class="mc158scroll"><table><thead><tr><th>Fecha</th><th>Carrito</th><th>Movimiento</th><th>Importe</th></tr></thead><tbody>'+data.slice(0,20).map(m=>'<tr><td>'+esc(m.occurred_on||'Sin fecha')+'</td><td>C-'+String(m.cart_id).padStart(3,'0')+'</td><td>'+esc(m.label)+'</td><td>'+currency(m.amount_local,m.currency)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="mc158empty">Sin movimientos registrados.</p>';
+ target.innerHTML=data.length?'<div class="mc158scroll"><table><thead><tr><th>Fecha</th><th>Carrito</th><th>Movimiento</th><th>Importe</th></tr></thead><tbody>'+data.slice(0,20).map(m=>'<tr><td>'+esc(m.occurred_on||'Sin fecha')+'</td><td>C-'+String(m.cart_id).padStart(3,'0')+'</td><td>'+esc(m.label)+'</td><td>'+currency(m.amount_local,m.currency)+(ops&&m.kind==='PAYMENT'?'<button type="button" data-action="receipt" data-mid="'+esc(m.id)+'">Recibo</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="mc158empty">Sin movimientos registrados.</p>';
  if(page||data.length>20){const controls=document.createElement('div');controls.className='mc373-pages';for(const [label,next,enabled]of[['Anterior',page-1,page>0],['Siguiente',page+1,data.length>20]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!enabled;b.onclick=()=>void movementPage(cart,next,target,kind);controls.append(b);}target.append(controls);}
  }catch(e){if(target.isConnected)target.textContent='No se pudo consultar el historial. Cierra y vuelve a abrir para reintentar.';}
 }
@@ -414,7 +426,7 @@ const dialogHistory=[];
 function clearDialogs(){dialogHistory.length=0;$('mc158dialog')?.remove();}
 function finishDialog(form){const root=form.closest('#mc158dialog');if(root===$('mc158dialog'))clearDialogs();else root?.remove();}
 function dismissDialog(){
- const root=$('mc158dialog');if(!root)return;root.remove();
+ const root=$('mc158dialog');if(!root||root.querySelector('.mc484-form[aria-busy=true]'))return;root.remove();
  const prior=dialogHistory.pop();
  if(prior&&sameLogin(prior.login,prior.uid)&&$('mc158layer')?.style.display!=='none'){
   document.body.append(prior.node);requestAnimationFrame(()=>{if(prior.node.isConnected)prior.focus?.focus({preventScroll:true});});
@@ -482,7 +494,7 @@ async function reloadSaved(message){
  clearTimeout(searchTimer);
  try{
   await load();
-  if(sameLogin(login,uid)&&seq===loadSequence)announce(message);
+  if(sameLogin(login,uid)&&seq===loadSequence){announce(message);return true;}
  }catch{
   if(!sameLogin(login,uid)||seq!==loadSequence)return;
   $('mc158search').disabled=true;
@@ -532,13 +544,15 @@ async function submit(e){
   const payload=JSON.stringify([cart,amount,method]);
   if(form.dataset.attempt&&form.dataset.attempt!==payload)throw Error('El pago anterior está sin confirmar. Revisa el historial antes de cambiar el importe o el medio.');
   form.dataset.attempt=payload;
-  await api("rpc/mc_record_payment_once",{p_cart:cart,p_amount:amount,p_method:method,p_request:form.dataset.request});
-  if(!current())return;finishDialog(form);await reloadSaved('Pago registrado · C-'+String(cart).padStart(3,'0')+' · '+method);
+  const mid=await api("rpc/mc_record_payment_once",{p_cart:cart,p_amount:amount,p_method:method,p_request:form.dataset.request});
+  if(!current())return;finishDialog(form);
+  const refreshed=await reloadSaved('Pago registrado · C-'+String(cart).padStart(3,'0')+' · '+method);
+  if(refreshed&&current()&&typeof mid==='string'&&!$('mc158dialog'))ops?.receipt(mid,true);
  }else if(e.target.id==="mc158sale"){
   const f=e.target,q=num(f.elements.quantity.value),price=num(f.elements.price.value);
   const total=productTotal(f);
   if(!f.elements.namedItem('item').value.trim()||total<=0||total>100000)throw Error('Revisa el producto y la cantidad.');
-  await api("rpc/mc_record_movement",{p_cart:Number(f.dataset.cart),p_kind:"PRODUCT",p_label:f.elements.namedItem('item').value.trim(),p_quantity:q,p_unit:price,p_amount:total,p_method:null});if(!current())return;finishDialog(form);await reloadSaved("Producto agregado a la deuda.");
+  if(ops)await ops.sale(f,q,price);else await api("rpc/mc_record_movement",{p_cart:Number(f.dataset.cart),p_kind:"PRODUCT",p_label:f.elements.namedItem('item').value.trim(),p_quantity:q,p_unit:price,p_amount:total,p_method:null});if(!current())return;finishDialog(form);await reloadSaved("Producto agregado a la deuda.");
  }
  }catch(e){if(!current())return;if(form.isConnected)note(String(e.message||e));}
  finally{busy=false;for(const field of editables)field.disabled=false;form.removeAttribute('aria-busy');if(button){button.disabled=false;button.textContent=label;}}
@@ -547,6 +561,7 @@ async function click(e){
  let btn=e.target.closest("[data-action]");if(!btn)return;
  e.preventDefault();const act=btn.dataset.action,id=Number(btn.dataset.cart),actor=ses()?.userId,login=ses();
  try{
+ if(act==="receipt"){ops?.receipt(btn.dataset.mid,false);return;}
  if(act==="historical"){mc385History(id);return;}
  if(act==="retire-backdated"){
  const target=carts.find(c=>Number(c.id)===id)||(Number(selectedData?.id)===id?selectedData:null);if(!target||target.state!=='ACTIVE'){note('Selecciona un carrito activo antes de retirarlo.');return;}
@@ -603,7 +618,7 @@ async function click(e){
   const cart=carts.find(c=>Number(c.id)===Number(btn.dataset.id));if(!cart)return;
   selectCartData(cart);openCartAction(Number(cart.id),'payment');return;
  }
- if(act==="select-cart"){const cart=carts.find(c=>Number(c.id)===id);if(!cart)return;selectCartData(cart);drawer('Ficha del carrito','<div class="mc158detail-actions-scope">'+selectedDetail()+'</div>');return;}
+ if(act==="select-cart"){const cart=carts.find(c=>Number(c.id)===id);if(!cart)return;selectCartData(cart);drawer('Ficha del carrito','<div class="mc158detail-actions-scope" data-detail-cart="'+id+'">'+selectedDetail()+'</div>');return;}
  if(act==='pick-sale'||act==='pick-payment'){openCartPicker(act==='pick-sale'?'sale':'payment');return;}
  if(act==="close-module"){returnToPublicHome();return;}
  if(act==="reload"){

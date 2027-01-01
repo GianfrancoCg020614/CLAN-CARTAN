@@ -36,6 +36,9 @@ def check(browser, width):
                          state='RETIRED' if i==4 else 'ACTIVE',currency='PEN',business_type=kind,
                          daily_rate=4,balance_local=due,rent_total=due,product_total=0))
     offline = False
+    closings = []
+    totals = dict(paid=35,cash=15,yape=10,plin=6,bank=4,other=0,rent=24,sales=9,
+                  payments=4,margin=2,series=[['2026-12-31',35]],uncosted=0)
 
     def serve(route):
         req = route.request
@@ -68,6 +71,25 @@ def check(browser, width):
                 parked.append((route,reply))
                 return
             return route.fulfill(json=reply)
+        if key=='mc484_work' and b['p_action']=='age':
+            if writes and writes[-1][0]=='mc484_work':
+                return route.fulfill(status=503,json={'message':'Sin conexión de prueba'})
+            return route.fulfill(json=dict(ages={'1':9,'3':2},totals=dict(rent=24,sales=9,paid=35),
+                charges={c['id']:dict(rent=c['rent_total'],sales=c['product_total']) for c in data}))
+        if key=='mc484_work' and b['p_action']=='report':
+            return route.fulfill(json=dict(day='2026-12-31',today='2026-12-31',start='2026-12-31',
+                totals=totals,prior=totals,previous_start='2026-12-30',previous_end='2026-12-30',saved=closings))
+        if key=='mc484_work' and b['p_action']=='close':
+            payload=b['p_data']
+            assert payload['expected']==totals and payload['version']==0 and payload['request']
+            assert payload['counted']==15 and not closings
+            closings.append(dict(snapshot=totals,note='',version=1,counted=15,saved_at='2026-12-31T20:00:00Z'))
+            return route.fulfill(json=dict(version=1))
+        if key=='mc484_work' and b['p_action']=='inventory':
+            return route.fulfill(json={'items':[]})
+        if key=='mc484_work' and b['p_action']=='sale':
+            writes.append((key,b['p_data']))
+            return route.fulfill(json={'movement':'fixture'})
         if key in ['mc_record_payment_once','mc_record_movement','mc_change_cart_state']:
             writes.append((key,b))
             cart=data[b['p_cart']-1]
@@ -102,10 +124,13 @@ def check(browser, width):
         cc166OpenPanel();
     }""")
     expect(q('#cc166-role')).to_contain_text('RESELLER')
-    page.evaluate("""async()=>{
-        await window.mc158Open();
-    }""")
+    page.evaluate("cc166OpenBusiness('MI_COCHERA')")
+    expect(q('.cc484-membership')).to_be_visible()
+    expect(q('.cc484-entry button')).to_have_count(2)
+    expect(q('.cc484-entry button').first).to_have_text('Ingresar a MI COCHERA')
+    q('.cc484-entry .cc166-primary').click()
     expect(q('#mc158rows tr')).to_have_count(5)
+    expect(q('#mc158rows .mc484-late')).to_contain_text('Hace 9 días')
     shot('inicio')
     q('[data-action=collect]').first.click()
     field=q('#mc158pay [name=amount]')
@@ -127,8 +152,9 @@ def check(browser, width):
     expect(q('#mc158sale output')).to_contain_text('3.02')
     shot('producto')
     q('#mc158sale').evaluate('(f)=>{f.requestSubmit();f.requestSubmit()}')
+    expect(q('.mc158main')).to_contain_text('Resumen provisional')
     expect(q('#mc158notice')).to_contain_text('Producto agregado')
-    assert len(writes)==1 and writes[0][1]['p_label']=='Bolsa de hielo' and writes[0][1]['p_amount']==3.02
+    assert len(writes)==1 and writes[0][1]['name']=='Bolsa de hielo' and writes[0][1]['qty']==2.01 and writes[0][1]['price']==1.5 and writes[0][1]['request']
     q('#mc158layer').evaluate('(el)=>el.scrollTop=0')
     page.evaluate("CCTheme.set('light')")
     q('#mc158layer [data-action=new]').click()
@@ -162,6 +188,15 @@ def check(browser, width):
     expect(q('#mc158count')).to_have_text('6')
     q(tab+' [data-view=reports]').click()
     expect(q('.mc158main h2')).to_have_text('Reportes')
+    expect(q('.mc484-total')).to_contain_text('35.00')
+    q('[data-op=close]').click()
+    q('.mc484-form input[name=counted]').fill('13')
+    expect(q('.mc484-form output')).to_contain_text('Falta')
+    q('.mc484-form input[name=counted]').fill('15')
+    expect(q('.mc484-form output')).to_contain_text('coincide')
+    q('.mc484-form').evaluate('(f)=>{f.requestSubmit();f.requestSubmit()}')
+    expect(q('.mc484-status')).to_contain_text('Cierre 1 guardado')
+    assert len(closings)==1
     q('.mc158main [data-action=previous-section]').click()
     expect(q('.mc158main h2')).to_have_text('Cobros')
     q('#mc158rows [data-cart="4"]').click()

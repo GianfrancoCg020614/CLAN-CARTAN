@@ -1462,6 +1462,17 @@ function businessPeriodInfo(box,code){
  const active=access(code).ok&&Number.isFinite(Date.parse(period.end))&&Date.parse(period.end)>Date.now();
  const status=active?remaining+' día'+(remaining===1?'':'s')+' restante'+(remaining===1?'':'s'):'Membresía vencida';
  box.dataset.period=active?(remaining<=7?'soon':'live'):'expired';
+ if(box.classList?.contains?.('cc484-membership')&&active){
+  const dates=make('div','cc484-period');
+  for(const [glyph,label,value] of [['clock','Te quedan',remaining+' día'+(remaining===1?'':'s')],['calendar','Vence el',new Date(period.end).toLocaleDateString('es-PE',{timeZone:'America/Lima',day:'numeric',month:'short',year:'numeric'})]]){
+   const cell=make('div',''),symbol=window.CCIcons?.node(glyph);
+   if(symbol)cell.append(symbol);
+   cell.append(make('small','',label),make('strong','',value));
+   dates.append(cell);
+  }
+  box.append(dates);
+  return;
+ }
  box.append(make('p','cc166-note',status+' · '+(period.start?'Inicio: '+fmt(period.start)+' · ':'')+'Vencimiento: '+fmt(period.end)));
 }
 const businessMonthlyPrice=15;
@@ -1510,8 +1521,8 @@ function pendingMembershipReturn(page){
 function businessPayButtons(box,code,active){
  if(data.admin||code==='STREAM_BULLS'||complimentaryBusiness(code))return;
  const cost=monthlyPrice(code);
- const trigger=button(active?'Renovar membresía':'Pagar para activar',()=>openBusinessActivationModal(code,active),'cc166-primary');
- if(!Number.isFinite(cost)||cost<=0)trigger.disabled=true;
+ const trigger=button(active?'Renovar membresía':'Pagar para activar',()=>openBusinessActivationModal(code,active),active?'cc166-secondary':'cc166-primary');
+ if(!Number.isFinite(cost)||cost<=0){trigger.disabled=true;trigger.textContent='Precio por verificar';}
  box.append(trigger);
 }
 function openBusinessActivationModal(code,active){
@@ -1602,7 +1613,9 @@ async function activateBusiness(code,b,intent='ACTIVATE',funding='REAL'){
   }
   if(reply?.service!==code||!reply?.active_until||Number(reply.amount_pen)!==cost||reply.status==='REFUNDED')throw Error('El servidor no confirmó la membresía. Revisa los movimientos antes de reintentar.');
   forgetKey(keyInfo.name);await load();if(!current())return;view='business:'+code;app.hidden=false;render();
-  notice('✅ '+serviceName(code)+' activo hasta '+new Date(reply.active_until).toLocaleDateString('es-PE',{timeZone:'America/Lima'})+'. Medio: '+(funding==='BONUS'?'BONO':'SALDO REAL')+'.');
+  const confirmation=make('p','cc484-confirmed',(intent==='ACTIVATE'?'Activación':'Renovación')+' confirmada · '+price(cost)+' con '+(funding==='BONUS'?'bono':'saldo real'));
+  confirmation.setAttribute('role','status');
+  (el('cc166-content').querySelector('.cc484-membership')||el('cc166-content')).append(confirmation);
   // V371: enter the SAME module after a server-confirmed Cobra activation/renewal.
   // cy53.open revalidates entitlement with Supabase before displaying any protected data.
   if(code==='COBRA_YA'&&typeof window.cy53?.open==='function')exitTo(()=>void window.cy53.open());
@@ -1693,7 +1706,7 @@ function businessPage(page,code){
   actions.append(button('← Negocios',()=>nav('businesses'),'cc166-secondary'));
   panel.append(actions);page.append(panel);return;
  }
- const info=access(code);title(page,serviceName(code),info.ok?'Membresía verificada · Controles habilitados':'Tu acceso a este negocio está bloqueado hasta activar o renovar la membresía.');
+ const info=access(code);if(code==='STREAM_BULLS')title(page,serviceName(code),'');
  if(code==='STREAM_BULLS'){
   streamPriorities(page);
   const shell=card('STREAM BULL’S · Servicios digitales',info.ok?'Tu suscripción de gestión está activa.':'Puedes comprar productos sin membresía. Para gestionar cuentas necesitas activar el plan.');
@@ -1712,11 +1725,21 @@ function businessPage(page,code){
   if(info.ok&&!data.admin){const cost=monthlyPrice('STREAM_BULLS');if(cost>0)actions.append(button('Renovar suscripción · '+price(cost),()=>void buyStreamMembership(cost,'RENEW'),'cc166-secondary'));}
   shell.append(actions);page.append(shell);
  }else{
-  const shell=card(info.ok?(complimentaryBusiness(code)?'Acceso de cortesía':'Membresía activa'):'Activa tu membresía',
-   info.ok?(complimentaryBusiness(code)?'Puedes operar con tu acceso gratuito.':'Tu membresía está vigente.'):'Elige saldo real o bono promocional disponible para este negocio. Solo se descontará el medio confirmado.');
+  const shell=card(serviceName(code));
+  shell.classList.add('cc484-membership');
+  brandBusiness(shell,code);
+  shell.append(make('strong','cc484-access',info.ok?(complimentaryBusiness(code)?'Cortesía activa':'Membresía activa'):'Sin activar'));
+  if(!info.ok)shell.append(make('p','cc166-subline','Elige saldo real o bono antes de confirmar el pago.'));
   businessPeriodInfo(shell,code);
-  businessPayButtons(shell,code,info.ok);
-  if(info.ok)shell.append(button('Ingresar a '+serviceName(code),()=>openMyBusiness(code),'cc166-primary'));
+  const actions=make('div','cc484-entry');
+  if(info.ok)actions.append(button('Ingresar a '+serviceName(code),()=>openMyBusiness(code),'cc166-primary'));
+  businessPayButtons(actions,code,info.ok);
+  for(const action of actions.querySelectorAll('button')){
+   const forward=action.classList.contains('cc166-primary');
+   const glyph=window.CCIcons?.node(forward?'back':'refresh');
+   if(glyph)forward?action.append(glyph):action.prepend(glyph);
+  }
+  shell.append(actions);
   page.append(shell);
  }
 }
@@ -2456,8 +2479,8 @@ function supplierProfile(target=null,onboarding=false){
  const body=make('div','cc424-supplier-fields');
  const status=make('p','cc166-note','');status.setAttribute('role','status');
  panel.append(body,status);
- const uid=user,jwt=token;
- const sameSession=()=>session()?.userId===uid&&session()?.jwt===jwt;
+ const uid=user,owner=session();
+ const sameSession=()=>session()===owner&&session()?.userId===uid&&!!session()?.jwt;
  const input=(caption,type,max)=>{
   const label=make('label','',caption),field=document.createElement('input');
   field.type=type;field.required=true;
@@ -2477,19 +2500,30 @@ function supplierProfile(target=null,onboarding=false){
    const idField=input('ID comercial público','text',40);idField.minLength=3;
    idField.value=record?.public_id||'';
    if(!target&&record?.public_id)idField.readOnly=true;
-   const second=target?input('Motivo de validación','text',500):input(record?.logo_path?'Cambiar logo público':'Logo público (JPG, PNG o WebP)','file');
+   const second=target?input('Motivo de validación','text',500):input('Logo público','file');
    let previewedFile=null,extension='';
    idField.autocomplete='off';
    const commercialId=()=>idField.value.trim().replace(/ +/g,' ');
+   let refreshPreview=()=>{};
    if(!target){
+    idField.placeholder='Ej. Stream Norte';idField.spellcheck=false;
+    const idHelp=make('small','cc484-id-hint',record?.public_id?'Solo ADMIN puede corregir tu ID.':'De 3 a 40 caracteres. Solo ADMIN podrá corregirlo.');
+    idField.after(idHelp);
+    const pick=second.closest('label');pick.classList.add('cc484-file');
+    const upload=make('span','cc484-upload'),uploadText=make('strong','',record?.logo_path?'Cambiar logo':'Elegir logo');
+    const glyph=window.CCIcons?.node('upload')||make('span','','＋');
+    upload.append(glyph,uploadText);
+    pick.insertBefore(upload,second);
+    pick.append(make('small','cc484-id-hint','JPG, PNG o WebP · Máximo 2 MB'));
+    second.setAttribute('aria-label','Seleccionar logo público');
     second.accept='image/jpeg,image/png,image/webp';
     const preview=make('section','cc425-supplier-preview');
-    preview.append(make('h3','','Así te verán en el catálogo'));
+    preview.append(make('h3','','Vista previa del catálogo'));
     const byline=make('p','cc423-seller');
     const logo=make('img','cc424-catalog-logo');logo.alt='';logo.hidden=true;
     const name=make('span','','');
     byline.append(logo,name);preview.append(byline);
-    const logoStatus=make('p','cc166-note',record?.logo_path?'':'JPG, PNG o WebP · Hasta 2 MB.');
+    const logoStatus=make('p','cc166-note','');
     logoStatus.setAttribute('role','status');preview.append(logoStatus);
     const savedLogo=/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(record?.logo_path||'')
      ?session().root+'/storage/v1/object/public/cc-stream-supplier-logos/'+record.logo_path:'';
@@ -2498,10 +2532,17 @@ function supplierProfile(target=null,onboarding=false){
      else logo.removeAttribute('src');
      logo.hidden=!url;
     };
-    const refreshPreview=()=>{
+    refreshPreview=()=>{
      const normalized=commercialId();
      name.textContent=normalized||'Tu ID comercial';
-     save.disabled=normalized.length<3||!!second.validationMessage||second.files[0]!==previewedFile;
+     const idOk=Array.from(normalized).length>=3;
+     const validLogo=!!previewedFile&&second.files[0]===previewedFile&&!second.validationMessage;
+     save.disabled=!idOk||!validLogo;
+     idField.setAttribute('aria-invalid',String(!idOk&&!!idField.value));
+     uploadText.textContent=validLogo?'Cambiar logo':'Elegir logo';
+     pick.classList.toggle('is-ready',validLogo);
+     note.textContent=!idOk?(validLogo?'Falta el ID comercial.':'Escribe tu ID y selecciona un logo.'):!validLogo?(record?.public_id?'Selecciona otro logo para actualizarlo.':'Selecciona tu logo para continuar.'):record?.public_id?'Tu nuevo logo está listo.':'Revisa tu ID antes de confirmar.';
+     note.classList.toggle('is-ready',!save.disabled);
     };
     idField.addEventListener('input',refreshPreview);
     second.addEventListener('change',async()=>{
@@ -2509,7 +2550,7 @@ function supplierProfile(target=null,onboarding=false){
      previewedFile=null;extension='';showLogo(savedLogo);
      second.setCustomValidity('');
      refreshPreview();
-     logoStatus.textContent=file?'Verificando imagen…':savedLogo?'':'JPG, PNG o WebP · Hasta 2 MB.';
+     logoStatus.textContent=file?'Verificando imagen…':'';
      if(!file)return;
      try{
       if(file.size>2*1024*1024)throw Error('El logo puede pesar hasta 2 MB.');
@@ -2536,7 +2577,8 @@ function supplierProfile(target=null,onboarding=false){
     name.textContent=commercialId()||'Tu ID comercial';
    }
    const note=make('p','cc166-note',target?'La corrección se aplicará a todas sus publicaciones.':
-    'Tu ID queda fijo al registrarlo. Solo ADMIN puede corregirlo. Puedes cambiar el logo desde tu perfil.');
+    '');
+   if(!target){note.classList.add('cc484-next');note.setAttribute('role','status');}
    body.append(note);
    const save=button(target?'Validar cambio de ID':record?.public_id?'Guardar logo':'Registrar ID y logo',async()=>{
     if(!sameSession()||!idField.reportValidity()||!second.reportValidity())return;
@@ -2552,7 +2594,7 @@ function supplierProfile(target=null,onboarding=false){
       const {root,key}=session();
       const path=crypto.randomUUID()+'.'+extension;
       const result=await fetch(root+'/storage/v1/object/cc-stream-supplier-logos/'+path,{
-       method:'POST',headers:{apikey:key,Authorization:'Bearer '+jwt,'Content-Type':file.type},body:file
+       method:'POST',headers:{apikey:key,Authorization:'Bearer '+session().jwt,'Content-Type':file.type},body:file
       });
       if(!result.ok)throw Error('No se pudo subir el logo.');
       if(!sameSession())return;
@@ -2573,9 +2615,9 @@ function supplierProfile(target=null,onboarding=false){
      status.textContent=target?'ID actualizado y cambio registrado.':'Perfil de proveedor guardado.';
      void window.cc169RefreshCatalog?.();
     }catch(e){if(sameSession())status.textContent=String(e.message||e);}
-    finally{save.disabled=false;idField.disabled=false;second.disabled=false;}
+    finally{save.disabled=false;idField.disabled=false;second.disabled=false;if(panel.isConnected&&save.isConnected)refreshPreview();}
    },'cc166-primary');
-   if(!target)save.disabled=true;
+   if(!target)refreshPreview();
    body.append(save);
   }catch(e){
    initialized=false;
@@ -2591,11 +2633,15 @@ function supplierProfile(target=null,onboarding=false){
 
 function supplierOnboarding(page,draft){
  if(draft){page.append(draft);return;}
- const welcome=card('Configura tu perfil de proveedor',
-  'Registra tu ID comercial y tu logo para aparecer en el catálogo de STREAM BULL’S.');
+ const welcome=card('Tu perfil de proveedor',
+  'Elige cómo aparecerás en el catálogo de STREAM BULL’S.');
  welcome.id='cc425-supplier-onboarding';
+ const symbol=window.CCIcons?.node('store');
+ if(symbol)welcome.querySelector('h2').prepend(symbol);
  supplierEditorSession=token;
- welcome.append(supplierProfile(null,true));page.append(welcome);
+ welcome.append(supplierProfile(null,true));
+ if(!catalogControl)welcome.append(button('Completar más tarde',()=>nav('home'),'cc484-later cc166-secondary'));
+ page.append(welcome);
 }
 
 async function loadCategories(target){
@@ -4790,7 +4836,7 @@ function render(startAtTop=false){
     el('sb317dialog')?.querySelector('form')&&app.querySelector('#sb195-attention'))return;
  const canSetSupplier=verified&&!data.admin&&data.superPermission;
  if(verified&&view==='supplier-onboarding'&&(!canSetSupplier||data.supplierProfile?.public_id))view='stream-operations';
- if(canSetSupplier&&data.supplierProfile===null&&!app.hidden&&(!supplierWelcomeShown||view==='publish')){
+ if(canSetSupplier&&data.supplierProfile===null&&!app.hidden&&(!supplierWelcomeShown&&['home','stream-operations','business:STREAM_BULLS'].includes(view)||view==='publish')){
   supplierWelcomeShown=true;
   view='supplier-onboarding';
   streamContext=true;
@@ -4809,7 +4855,8 @@ function render(startAtTop=false){
  const bonusDraft=saveAdminBonusDraft();
  const publishDraft=view==='publish'&&data.super&&!data.admin&&!discardPublishDraft?el('cc166-publish-form'):null;
  el('cc177-return-panel')?.remove();
- if(view==='business:STREAM_BULLS'||view==='stream-operations')streamContext=true;
+ if(view.startsWith('business:'))streamContext=view==='business:STREAM_BULLS';
+ if(view==='stream-operations')streamContext=true;
  app.dataset.cc401Wallet=String(view==='wallet');
  if(catalogControl){
   if(!controlNav())return;
