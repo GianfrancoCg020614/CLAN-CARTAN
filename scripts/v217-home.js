@@ -3,9 +3,9 @@
 'use strict';
 const names=[
  {key:'cobra',matcher:/cobra\s*ya|cobraya/i,title:'COBRA YA',tag:'Control de préstamos',description:'Registra abonos y revisa qué cuotas vencen hoy.'},
- {key:'cochera',matcher:/mi\s*cochera/i,title:'MI COCHERA',tag:'Gestión de vehículos',description:'Controla entradas, salidas y cobros de vehículos.'},
+ {key:'cochera',matcher:/mi\s*cochera/i,title:'MI COCHERA',tag:'Control de carritos',description:'Gestiona tus carritos, tarifas diarias y cobros.'},
  {key:'alquiler',matcher:/mi\s*alquiler/i,title:'MI ALQUILER',tag:'Habitaciones y locales',description:'Organiza tus inmuebles, contratos y mensualidades.'},
- {key:'stream',matcher:/stream\s*bull/i,title:"STREAM BULL'S",tag:'Servicios digitales',description:'Compara servicios, precios y proveedores del catálogo.'}
+ {key:'stream',matcher:/stream\s*bull/i,title:"STREAM BULL'S",tag:'Servicios digitales',description:'Compara ofertas con precio público o de distribuidor.'}
 ];
 let busy=false;
 function apply(){
@@ -21,6 +21,7 @@ function apply(){
   const current=heading.textContent||'';
   const item=names.find(n=>n.matcher.test(current));if(!item)continue;
   found[item.key]=card;
+  window.cc486Guides?.attach(card,item.key);
   card.classList.add('cc217-'+item.key);
   const headingId='cc447-'+item.key;
   if(heading.id!==headingId){heading.id=headingId;heading.tabIndex=-1;card.setAttribute('aria-labelledby',headingId);}
@@ -33,14 +34,20 @@ function apply(){
    const buttons=card.querySelectorAll('.cc77actions button');
    if(buttons[0]&&buttons[0].textContent!=='Ver catálogo')buttons[0].textContent='Ver catálogo';
    if(buttons[1]){
-    if(buttons[1].textContent!=='Acceder como distribuidor')buttons[1].textContent='Acceder como distribuidor';
+    if(buttons[1].textContent!=='Suscribirme')buttons[1].textContent='Suscribirme';
+    if(!buttons[1].classList.contains('cc486-subscribe')){
+     buttons[1].classList.add('cc486-subscribe');
+     buttons[1].title='Suscribirme a STREAM BULL’S para ver precios de distribuidor';
+    }
     // El botón conserva el flujo real de membresía, sin activación ficticia.
     buttons[1].type='button';
     buttons[1].onclick=function(event){
      event.preventDefault();
      event.stopPropagation();
      // Priorizar el panel de membresía real; no abrir el modal informativo.
-     if(typeof window.cc166OpenStreamMembership==='function'){
+     if(typeof window.cc326OpenStreamActivation==='function'){
+      void window.cc326OpenStreamActivation();
+     }else if(typeof window.cc166OpenStreamMembership==='function'){
       window.cc166OpenStreamMembership();
      }else if(!window.CC_V53_SESSION?.jwt){
       window.cc77Auth?.(false);

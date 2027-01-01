@@ -1642,7 +1642,7 @@ function memberships(page){
    const cost=monthlyPrice('STREAM_BULLS');
    cardEl.append(make('p','cc166-note','Plan anual · 365 días · '+(cost>0?price(cost):'Precio no verificado')));
    if(verified&&Number.isFinite(cost)&&cost>0&&!data.admin){
-    cardEl.append(button(active?'Renovar suscripción · '+price(cost):'Pagar suscripción · '+price(cost),()=>void buyStreamMembership(cost,active?'RENEW':'ACTIVATE'),'cc166-primary'));
+    cardEl.append(button(active?'Renovar suscripción · '+price(cost):'Suscribirme · '+price(cost),()=>void buyStreamMembership(cost,active?'RENEW':'ACTIVATE'),active?'cc166-primary':'cc166-primary cc486-subscribe'));
     if(realBalance()<cost)cardEl.append(button('Recargar saldo real',()=>finance('manual'),'cc166-secondary'));
    }
   }else businessPayButtons(cardEl,code,active);
@@ -1709,7 +1709,7 @@ function businessPage(page,code){
  const info=access(code);if(code==='STREAM_BULLS')title(page,serviceName(code),'');
  if(code==='STREAM_BULLS'){
   streamPriorities(page);
-  const shell=card('STREAM BULL’S · Servicios digitales',info.ok?'Tu suscripción de gestión está activa.':'Puedes comprar productos sin membresía. Para gestionar cuentas necesitas activar el plan.');
+  const shell=card('STREAM BULL’S · Servicios digitales',info.ok?'Tu suscripción de gestión está activa.':'Compra al precio público o suscríbete para acceder a las tarifas de distribuidor. El ahorro depende de cada oferta.');
   businessPeriodInfo(shell,code);
   const actions=make('div','cc166-actions');
   if(!data.admin)actions.append(button('Comprar en catálogo público',()=>nav('shop'),'cc166-secondary'));
@@ -1720,7 +1720,7 @@ function businessPage(page,code){
   }else{
    const cost=monthlyPrice('STREAM_BULLS');
    shell.append(metric('Membresía anual · 365 días',Number.isFinite(cost)&&cost>0?price(cost):'Precio no verificado','gold'));
-   if(!data.admin){const pay=button('Pagar suscripción · '+price(cost),()=>void buyStreamMembership(cost),'cc166-primary');pay.disabled=!(Number.isFinite(cost)&&cost>0&&verified&&realBalance()>=cost);actions.append(pay);if(verified&&realBalance()<cost)actions.append(button('Recargar saldo real',()=>finance('manual'),'cc166-secondary'));}
+   if(!data.admin){const pay=button('Suscribirme',()=>void buyStreamMembership(cost),'cc166-primary cc486-subscribe');pay.disabled=!(Number.isFinite(cost)&&cost>0&&verified);actions.append(pay);if(verified&&realBalance()<cost)actions.append(button('Recargar saldo real',()=>finance('manual'),'cc166-secondary'));}
   }
   if(info.ok&&!data.admin){const cost=monthlyPrice('STREAM_BULLS');if(cost>0)actions.append(button('Renovar suscripción · '+price(cost),()=>void buyStreamMembership(cost,'RENEW'),'cc166-secondary'));}
   shell.append(actions);page.append(shell);
@@ -1770,13 +1770,14 @@ function contactSeller(o){
  seller.append(label);block.append(seller);
  if(validPhone(o.seller_whatsapp)){
   const phone=digits(o.seller_whatsapp);
-  const link=make('a','cc-sale-wa','WhatsApp');
+  const pending=orderState(o)==='PAID_AWAITING_DELIVERY';
+  const link=make('a','cc-sale-wa',pending?'Avisar por WhatsApp':'WhatsApp');
   const ref=o.order_code||o.id||o.order_id;
-  const intent=o.status==='PAID_AWAITING_DELIVERY'?'¿Me ayudas con la activación?':'¿Me ayudas con mi servicio?';
+  const intent=pending?'¿Me ayudas con la activación?':'¿Me ayudas con mi servicio?';
   const message='Hola, te escribo por mi compra de '+(o.service||o.title)+' en CLAN CARTAN. Pedido '+ref+'. '+intent;
   link.href='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
   link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';
-  link.setAttribute('aria-label','WhatsApp de '+(o.supplier||'mi vendedor')+' · '+ref);
+  link.setAttribute('aria-label',(pending?'Avisar por WhatsApp a ':'WhatsApp de ')+(o.supplier||'mi vendedor')+' · '+ref);
   link.title='Escribir al vendedor al +'+phone;
   const chat=window.CCIcons?.node('chat');if(chat)link.prepend(chat);
   block.append(link);
@@ -1846,7 +1847,7 @@ function receipt(page){
  info.append(detail);box.append(paid,info);
  const state=orderState(o);
  if(state==='PAID_AWAITING_DELIVERY'){
-  box.append(make('p','cc-sale-pending',validPhone(o.seller_whatsapp)?'Activación pendiente. Escribe al vendedor por WhatsApp.':'Activación pendiente. Coordina la entrega en Soporte.'));
+  box.append(make('p','cc-sale-pending',validPhone(o.seller_whatsapp)?'Activación pendiente. Abre WhatsApp y pulsa Enviar para que el vendedor pueda responderte.':'Activación pendiente. Coordina la entrega en Soporte.'));
  }else if(['PAUSED','REFUNDED','SUSPENDED','CANCELLED','EXPIRED','FUTURE','CONSUMED','DISPUTED'].includes(state)){
   const note={PAUSED:'El tiempo de tu servicio está en pausa.',REFUNDED:'Servicio reembolsado.',EXPIRED:'Este servicio ya venció.',FUTURE:'Disponible desde el '+orderDate(o.valid_from),CONSUMED:'La renovación se aplicó al pedido original.',DISPUTED:'Este pago está en revisión.'};
   box.append(make('p','cc-sale-pending',note[state]||'Este acceso no está activo.'));
@@ -2167,7 +2168,10 @@ async function purchaseFromPublicCatalog(productId,buttonEl,displayedPrice,offer
 }
 
 function receiptFocus(){el('cc166-content')?.querySelector('.cc167-receipt')?.scrollIntoView({behavior:'smooth',block:'start'});}
-async function buyStreamMembership(amount,intent='ACTIVATE'){return activateBusiness('STREAM_BULLS',null,intent);}
+async function buyStreamMembership(amount,intent='ACTIVATE'){
+ if(intent==='ACTIVATE'&&window.cc326OpenStreamActivation)return window.cc326OpenStreamActivation();
+ return activateBusiness('STREAM_BULLS',null,intent);
+}
 function orderStatusName(status){
  return {PAID_AWAITING_DELIVERY:'Pendiente de entrega',FULFILLED:'Entregado',REFUNDED:'Reembolsado',DISPUTED:'En revisión'}[status]||String(status||'Sin estado').replaceAll('_',' ');
 }
@@ -2248,7 +2252,7 @@ function purchaseCard(o){
  const actions=make('div','cc480-purchase-footer cc-sale-footer');
  const usable=delivered&&!stopped&&!(end<=now)&&!(start>now);
  const support=orderSupport(o);
- if(pending)row.append(make('p','cc-sale-pending',validPhone(o.seller_whatsapp)?'Coordina la activación con el vendedor.':'Solicita la activación en Soporte.'));
+ if(pending)row.append(make('p','cc-sale-pending',validPhone(o.seller_whatsapp)?'Para solicitar la activación, abre WhatsApp y pulsa Enviar.':'Solicita la activación en Soporte.'));
  if(usable&&o.has_access)row.append(accessButton(o));
  const code=usable&&o.order_code&&o.has_code!==false?consultation(o.order_code,service):null;
  if(code)actions.append(code);

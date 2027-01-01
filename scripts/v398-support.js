@@ -53,6 +53,7 @@ function listView(composeIfEmpty=false){
  clearTimeout(searchTimer);threadSeq++;purchaseSeq++;
  ticket=null;hold=null;request=null;customer='';chrome();
  $('.cc398-support-content').innerHTML=`<h3>${sales?'Reportes de mis ventas':admin?'Bandeja de soporte':'Mis tickets'}</h3>${admin||sales?'':btn('+ Crear ticket','new')}<label>Buscar por nombre, asunto o código<input type="search" name="support-query" maxlength="100" value="${esc(query)}"></label><nav aria-label="Estado de consultas">${btn('Pendientes','open',`aria-pressed="${state==='OPEN'}"`)}${btn('Resueltos','resolved',`aria-pressed="${state==='RESOLVED'}"`)}</nav><div class="cc398-support-list"></div><footer>${admin?btn('+ Crear ticket','new'):''}${btn('Actualizar','refresh')}</footer>`;
+ if(!admin&&!sales)window.cc486Guides?.support($('.cc398-support-note'),business);
  if(seller){
   const nav=document.createElement('nav');nav.setAttribute('aria-label','Bandeja de soporte');
   nav.className='cc-sales-switch';
@@ -98,6 +99,13 @@ function newView(orderId=''){
  listSeq++;ticket=null;request=crypto.randomUUID();chrome();
  $('.cc398-support-content').innerHTML=`${btn('← Volver a mis tickets','list')}<h3>¿Cuál es el problema?</h3><form data-support-form="create"><label>Motivo<select name="reason"><option>Reportar una falla</option><option>Ayuda con mi compra</option>${topics.map(t=>`<option>${esc(t)}</option>`).join('')}<option>Información de producto</option><option>Propuesta de proveedor</option><option>Otro motivo</option></select></label><label data-support-business>Negocio<select name="business"><option value="CLAN_CARTAN">CLAN CARTAN</option><option value="COBRA_YA">COBRA YA</option><option value="MI_COCHERA">MI COCHERA</option><option value="MI_ALQUILER">MI ALQUILER</option><option value="STREAM_BULLS">STREAM BULL’S</option></select></label><div class="cc399-purchase-fields" hidden><label>Pedido<select name="order_id" aria-label="Seleccionar mi compra"></select></label><div class="cc399-purchase-pagination"></div><label>Producto<select name="order_product" aria-label="Producto del pedido" disabled></select></label></div><label class="cc-hold-consent" hidden><input type="checkbox" name="pause"><span><strong>Pausar solo este servicio</strong>El vendedor y el ADMIN verán este chat y sus capturas. El tiempo se conserva hasta la solución. Solo el ADMIN aprueba reembolsos.</span></label><label data-support-subject>Asunto (opcional)<input name="subject" minlength="3" maxlength="160"></label><label>Cuéntanos qué pasó<textarea name="body" required maxlength="4000" rows="4" placeholder="Describe qué ocurrió. No incluyas contraseñas ni códigos de acceso."></textarea></label><button type="submit">Crear ticket y abrir chat</button></form>`;
  $('[name=business]').value=business;
+ if(!admin&&!sales&&!preferredOrder){
+  const select=$('[name=business]');
+  const guide=()=>window.cc486Guides?.support($('.cc398-support-note'),purchaseReason($('[name=reason]').value)?null:select.value);
+  $('[name=reason]').addEventListener('change',guide);
+  select.addEventListener('change',guide);
+  guide();
+ }
  $('[name=reason]').value='Problema técnico';
  if(preferredOrder){
   $('[name=reason]').value='Ayuda con mi compra';

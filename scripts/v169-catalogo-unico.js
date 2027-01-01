@@ -315,6 +315,9 @@
     const amount=text('div','');
     amount.append(text('small','',tier?'Precio distribuidor':'Precio público'));
     amount.append(text('strong','',money(product.price_pen)));
+    const saving=Math.round(100*Number(product.public_price_pen))-Math.round(100*Number(product.price_pen));
+    if(tier&&Number.isSafeInteger(saving)&&saving>0)
+      amount.append(text('small','cc486-saving','Ahorras '+money(saving/100)));
     if(window.cc391Usd)amount.append(window.cc391Usd.amount(product.price_pen));
     priceBox.append(amount);
     const actions=text('div','product-actions cc117-one-action');
@@ -426,9 +429,10 @@
     if(scheduled)return;scheduled=true;
     requestAnimationFrame(()=>{scheduled=false;render();});
   }
+  let priceRevision=0;
   async function refresh(background=false){
     if(inFlight)return inFlight;
-    const jwt=jwtNow(),login=loginNow();
+    const pricing=priceRevision,jwt=jwtNow(),login=loginNow();
     const quiet=background&&loaded&&catalogLogin===login;
     let redraw=!quiet;
     if(catalogLogin!==login){
@@ -475,6 +479,7 @@
           method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:'{}',signal:controller.signal
         }).then(r=>r.ok?r.json():null).catch(()=>null);
         if(jwt!==jwtNow())return;
+        if(pricing!==priceRevision)return;
         const nextCategories=[...new Set([...defaults,...(info?.categories||[])])];
         const suppliers=new Map((Array.isArray(supplierRows)?supplierRows:[]).map(s=>[s.product_id,s]));
         const next=result.map(p=>{
@@ -487,7 +492,7 @@
         if(quiet&&JSON.stringify(categories)===JSON.stringify(nextCategories)&&authNotice===notice&&JSON.stringify(rows)===JSON.stringify(next))return;
         categories=nextCategories;rows=next;loaded=true;error='';authNotice=notice;redraw=true;
       }catch(_){
-        if(jwt===jwtNow()&&login===loginNow()){
+        if(pricing===priceRevision&&jwt===jwtNow()&&login===loginNow()){
           if(quiet&&transportError){
             paused=true;updateAvailability();return;
           }
@@ -497,8 +502,8 @@
         }
       }finally{
         clearTimeout(timeout);loading=false;inFlight=null;
-        if(jwt!==jwtNow()||login!==loginNow()){
-          void refresh(login===loginNow());
+        if(pricing!==priceRevision||jwt!==jwtNow()||login!==loginNow()){
+          void refresh(pricing===priceRevision&&login===loginNow());
         }else if(redraw){
           revision++;
           const active=document.activeElement;
@@ -559,6 +564,11 @@
       childList:true,subtree:true
     });
     window.cc169OpenCatalog=openCatalog;
+    // Never reuse an in-flight quote from before the server confirmed membership.
+    window.cc486ShowMemberCatalog=()=>{
+      priceRevision++;productDialog?.close();rows=[];loaded=false;loading=true;
+      revision++;error='';authNotice='';openCatalog();
+    };
     window.cc169RefreshCatalog=refresh;
     render();
     void refresh();

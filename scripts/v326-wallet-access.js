@@ -3,6 +3,13 @@
 'use strict';
 let owner='',generation=0,value=null,updated=0,attempted=0,pending=null,error='',scheduled=false,dialog=null,quote=null,quoting=false,paying=false;
 let needsReview=false;
+let intentUntil=0,resumeSession=null;
+function forgetIntent(){intentUntil=0;resumeSession=null;}
+document.addEventListener('cc192-session-ready',()=>{
+ if(intentUntil>Date.now()&&identity()){resumeSession=identity();schedule();}
+});
+document.addEventListener('click',e=>{if(e.target.closest?.('#cc223-auth-close,#cc77back'))forgetIntent();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')forgetIntent();});
 const session=()=>window.CC_V53_SESSION;
 const identity=()=>{const s=session();return s?.userId&&s?.jwt?s:null;};
 const same=k=>!!k&&identity()===k;
@@ -57,11 +64,21 @@ function slots(){
 function catalogAction(){
  const c=context();
  for(const existing of document.querySelectorAll('.cc217-stream .cc77actions button:nth-child(2)')){const hide=!!c&&(c.admin||c.active);if(existing.hidden!==hide)existing.hidden=hide;}
+ if(resumeSession&&c){
+  const resume=same(resumeSession)&&intentUntil>Date.now()&&!c.admin&&!c.active;
+  forgetIntent();
+  if(resume)void open();
+ }
  const host=document.querySelector('#productos .v23-catalog-section .section-head');if(!host)return;
  const show=!identity()||!!c&&!c.admin&&!c.active;
  let b=host.querySelector('.cc326-distributor-cta');
  if(!show){b?.remove();return;}
- if(!b){b=node('button','cc326-distributor-cta','Acceder a precio distribuidor');b.type='button';b.addEventListener('click',()=>void open());host.append(b);}
+ if(!b){
+  b=node('button','cc326-distributor-cta cc486-subscribe');
+  b.type='button';
+  b.append(node('strong','','Suscribirme'),node('span','','Ver precios de distribuidor'));
+  b.addEventListener('click',()=>void open());host.append(b);
+ }
 }
 function drawDialog(){
  if(!dialog)return;
@@ -69,16 +86,16 @@ function drawDialog(){
  const recovery=!quoting&&(needsReview||!quote||value===null);
  retry.hidden=!recovery;retry.disabled=paying||quoting;
  pay.hidden=recovery;pay.disabled=true;
- dialog.querySelector('[data-action=recharge]').hidden=recovery;
+ dialog.querySelector('[data-action=recharge]').hidden=quoting||recovery;
  dialog.querySelector('[data-action=close]').disabled=paying;
  set(dialog.querySelector('[data-field=balance]'),value===null?(error||'Consultando…'):money(value));
  if(!quote||!same(quote.key)){set(dialog.querySelector('[data-field=price]'),quoting?'Verificando…':'Por verificar');set(pay,quoting?'Verificando…':'Pagar para activar · saldo real');return;}
  const balance=value,shortfall=balance===null?null:Math.max(0,quote.amount-balance);
- set(dialog.querySelector('[data-field=price]'),needsReview?'Por verificar':money(quote.amount)+' · un año');
+ set(dialog.querySelector('[data-field=price]'),needsReview?'Por verificar':money(quote.amount)+' · 365 días');
  set(dialog.querySelector('[data-field=balance]'),balance===null?(error||'Consultando…'):money(balance));
  set(dialog.querySelector('[data-field=shortfall]'),needsReview||shortfall===null?'Por verificar':money(shortfall));
  pay.disabled=paying||quoting||needsReview||balance===null||shortfall>0;
- set(pay,paying?'Procesando…':'Pagar para activar · saldo real');
+ set(pay,paying?'Procesando…':'Activar por '+money(quote.amount));
  const recharge=dialog.querySelector('[data-action=recharge]');recharge.hidden=recovery||shortfall===0;recharge.disabled=paying;
  dialog.querySelector('[data-action=close]').disabled=paying;
  set(dialog.querySelector('[data-pending]'),context()?.pendingRecharge?'Recarga en verificación. Solo puedes utilizar el saldo ya confirmado.':'');
@@ -94,10 +111,15 @@ async function loadQuote(){
   const rows=access?.business_access;
   const stream=Array.isArray(rows)&&rows.find(r=>r.service==='STREAM_BULLS');
   if(!rate||!Number.isFinite(Number(rate.amount_pen))||Number(rate.amount_pen)<=0||!stream)throw Error('No se pudo verificar la tarifa y el acceso. Pulsa «Volver a verificar» para intentar nuevamente.');
-  if(stream.status==='ACTIVE'&&Date.parse(stream.active_until)>Date.now()){close();window.cc169RefreshCatalog?.();return;}
+  if(stream.status==='ACTIVE'&&Date.parse(stream.active_until)>Date.now()){
+   close();
+   if(window.cc486ShowMemberCatalog)window.cc486ShowMemberCatalog();
+   else window.cc169RefreshCatalog?.();
+   return;
+  }
   if(['SUSPENDED','PENDING'].includes(stream.status))throw Error('Tu membresía necesita revisión. Contacta con CLAN CARTAN antes de activar.');
   quote={key,amount:Number(rate.amount_pen)};
-  set(target.querySelector('[data-message]'),value===null?'No pudimos verificar tu saldo. Pulsa «Volver a verificar» para intentar nuevamente.':'La activación es voluntaria y se cobra una sola vez al confirmar.');
+  set(target.querySelector('[data-message]'),value===null?'No pudimos verificar tu saldo. Pulsa «Volver a verificar» para intentar nuevamente.':'Pago único con tu saldo real. Te pediremos confirmar el importe.');
  }catch(e){if(target===dialog&&same(key)){const message=String(e.message||e);set(target.querySelector('[data-message]'),/network|offline|failed to fetch|load failed/i.test(message)?'No pudimos completar la consulta. Revisa tu conexión y pulsa «Volver a verificar».':message);}}
  finally{if(target===dialog){quoting=false;drawDialog();}}
 }
@@ -110,20 +132,26 @@ async function pay(){
   if(target!==dialog||!same(key))return;
   if(result?.status==='CANCELLED'){set(target.querySelector('[data-message]'),'Activación cancelada.');return;}
   if(result?.active_until&&result.status!=='REFUNDED'){
-   close();await refresh(true);if(!same(key))return;window.cc169OpenCatalog?.();window.cc169RefreshCatalog?.();return;
+   close();await refresh(true);if(!same(key))return;
+   if(window.cc486ShowMemberCatalog)window.cc486ShowMemberCatalog();
+   else{window.cc169OpenCatalog?.();window.cc169RefreshCatalog?.();}
+   return;
   }
   needsReview=true;set(target.querySelector('[data-message]'),'No se confirmó la activación. Revisa tus movimientos y vuelve a verificar antes de reintentar.');
  }catch(e){if(target===dialog&&same(key)){needsReview=true;set(target.querySelector('[data-message]'),String(e.message||e));}}
  finally{if(target===dialog&&same(key)){paying=false;drawDialog();}else if(!dialog)paying=false;}
 }
 async function open(){
- if(!identity()){window.cc77Auth?.(false);return;}
+ if(!identity()){intentUntil=Date.now()+180000;window.cc77Auth?.(false);return;}
  if(owner!==identity())reset();
  const c=context();if(c?.admin||c?.active){window.cc169OpenCatalog?.();return;}
+ forgetIntent();
  if(dialog){dialog.focus();return;}
  dialog=node('dialog','cc326-activation');dialog.id='cc326-activation';dialog.setAttribute('aria-labelledby','cc326-title');
- const title=node('h2','','STREAM BULL’S');title.id='cc326-title';
- dialog.append(title,node('p','cc326-benefits','Accede al precio distribuidor de las publicaciones disponibles con tu membresía vigente. La activación solo corresponde a STREAM BULL’S.'));
+ const title=node('h2','','Suscripción anual');title.id='cc326-title';
+ const cover=node('img','cc486-cover');cover.src='/assets/demos/stream.svg?v=486';cover.alt='';
+ dialog.append(cover,node('strong','cc486-label','STREAM BULL’S'),title,
+  node('p','cc326-benefits','Activa el precio de distribuidor en el catálogo. El ahorro depende de cada oferta. También puedes comprar al precio público sin suscribirte.'));
  const facts=node('dl','cc326-facts');for(const [field,label] of [['price','Activación'],['balance','Saldo disponible'],['shortfall','Importe faltante']]){const line=node('div','');line.append(node('dt','',label));const dd=node('dd','','Consultando…');dd.dataset.field=field;line.append(dd);facts.append(line);}dialog.append(facts);
  const message=node('p','cc326-message','');message.dataset.message='';message.setAttribute('role','status');dialog.append(message);
  const pendingNote=node('p','cc326-message','');pendingNote.dataset.pending='';dialog.append(pendingNote);
@@ -139,7 +167,7 @@ window.cc326Wallet={refresh,accept};window.cc326OpenStreamActivation=open;
 new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
 window.addEventListener('focus',()=>{if(!document.hidden)void refresh(true);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh(true);});
-document.addEventListener('cc192-session-ended',()=>{reset();schedule();});
+document.addEventListener('cc192-session-ended',()=>{forgetIntent();reset();schedule();});
 setInterval(()=>{if(!document.hidden&&identity())void refresh(true);},45000);
 schedule();
 })();
