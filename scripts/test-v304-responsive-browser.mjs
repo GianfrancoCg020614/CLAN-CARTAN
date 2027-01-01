@@ -12,7 +12,8 @@ const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css'
 const server=http.createServer((req,res)=>{
  const file=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
  if(file!==root&&!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
- const target=file===root?path.join(root,'index.html'):file;
+ // Cloudflare Pages serves /offline from offline.html, including during service worker setup.
+ const target=file===root?path.join(root,'index.html'):file===path.join(root,'offline')?file+'.html':file;
  try{res.setHeader('Content-Type',mime[path.extname(target)]||'application/octet-stream');res.end(fs.readFileSync(target));}
  catch{if(!req.url.startsWith('/favicon.ico'))badResources.push(req.url);res.writeHead(404).end();}
 });
@@ -52,7 +53,8 @@ try{
   }
  }
  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
- assert.equal(await evaluate("document.querySelectorAll('.cc77intro :is(a,button)').length"),0);
+ // The intro has two utility buttons. All business entry points stay in the directory.
+ assert.deepEqual(await evaluate("[...document.querySelectorAll('.cc77intro :is(a,button)')].map(b=>b.matches('button.cc-motion-toggle')?'motion':b.matches('button#cartan-install')?'install':'other').sort()"),['install','motion']);
  await evaluate("document.querySelector('.cc447-shortcuts a[href=\"#cc447-alquiler\"]').click()");
  assert.equal(await evaluate("document.activeElement.id"),'cc447-alquiler');
  assert.equal(await evaluate("document.activeElement.closest('article').classList.contains('cc447-highlight')"),true);
