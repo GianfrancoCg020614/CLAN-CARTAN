@@ -60,8 +60,10 @@ with sync_playwright() as p:
                 route.fulfill(json=value)
             except Exception as e:
                 route.fulfill(status=400,json={'message':str(e),'code':'P0001'})
+        elif name=='rpc/cc_finance_rates':
+            route.fulfill(json=[{'service':'COBRA_YA','amount_pen':15}])
         elif name=='rpc/cc_finance_activate_membership':
-            route.fulfill(json={'service':'COBRA_YA','status':'ACTIVE','amount_pen':15,'active_until':'2026-12-31T23:59:59Z'})
+            route.fulfill(json={'service':'COBRA_YA','status':'ACTIVE','amount_pen':15,'active_until':'2099-12-31T23:59:59Z'})
         elif name=='rpc/cc_finance_wallet':
             route.fulfill(json={'available_pen':'17.00'})  # Explicit LOCAL fixture; no wallet movement.
         else:
@@ -202,6 +204,7 @@ with sync_playwright() as p:
     page.wait_for_selector('#cc166-panel:not([hidden])')
     page.evaluate('window.cy53.open()')
     page.wait_for_selector('.cy371-layout:not([hidden])')
+    page.locator('.cy371-tabs [data-action="nav:home"]').click()
     page.locator('.cy371-wallet [data-action=wallet]').click()
     page.wait_for_selector('#cc166-panel:not([hidden])')
     assert page.evaluate('!!window.CC_V53_SESSION?.jwt')

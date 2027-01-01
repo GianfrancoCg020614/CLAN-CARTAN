@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync('index.html','utf8');
 const normalized=html.replace(/\s+/g,' ');
 function has(pattern,description){assert.match(normalized,pattern,description)}
-has(/const auth=await api\('\/auth\/v1\/token\?grant_type=password'/,'Password login');
+has(/async function signIn\(event\).*?let auth=null,waitingForCode=false;.*?auth=await api\('\/auth\/v1\/token\?grant_type=password',\s*\{\s*method:'POST',body:JSON\.stringify\(\{email,password,gotrue_meta_security:\{captcha_token:/,'Password login');
 has(/const me=await api\('\/auth\/v1\/user'/,'Identity validation');
 has(/let admins=\[\];\s*try\s*\{\s*admins=await api\('\/rest\/v1\/cc_admins/,'ADMIN lookup with guarded failure');
 has(/let memberships=\[\];\s*try\s*\{\s*memberships=await api\('\/rest\/v1\/cc_memberships/,'Membership lookup with guarded failure');
