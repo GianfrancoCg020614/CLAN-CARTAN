@@ -19,6 +19,7 @@ def check(browser,width):
         locale='es-PE',timezone_id='America/Lima',service_workers='block')
     page.set_default_timeout(5500)
     errors,requests=[],[]
+    single=False
     page.on('pageerror',lambda err:errors.append(str(err)))
     clock=dict(configured=True,timezone='America/Lima',local_date=at(0),verified_at=datetime.now(timezone.utc).isoformat())
     loans=[]
@@ -51,6 +52,8 @@ def check(browser,width):
         if key=='cy372_dashboard':
             val=dict(portfolios=[dict(currency=c,amount=sum(int(l['balance']) for l in loans if l['currency']==c)) for c in ('PEN','USD')],
                      currencies=['PEN','USD'],clients=6,active=5,today=1,tomorrow=1,soon=2,late=1,paid=1,attention=2,**clock)
+        if key=='cy372_dashboard' and single:
+            val.update(portfolios=[dict(currency='PEN',amount=42400)],currencies=['PEN'])
         if key in ('cy371_list','cy372_agenda'):
             mode=b.get('p_kind','agenda')
             f=b.get('p_bucket',b.get('p_filter'))
@@ -108,6 +111,15 @@ def check(browser,width):
         expect(q('#cy53layer .cy371-layout')).to_have_attribute('data-section',tab)
     def fits():
         assert page.evaluate("""()=>[...document.querySelectorAll('#cy53layer,.cy371-main,.cy371-board,dialog[open],.cy371-dialog-body,.cy371-table-wrap')].every(x=>x.scrollWidth<=x.clientWidth+2)"""),width
+    # Verify progress uses the actual amount due, never capital or a guessed value.
+    progress=q('.cy485-loans .cy488-progress').first
+    expect(progress.locator('.cy371-avatar')).to_be_visible()
+    assert progress.evaluate("el=>el.style.getPropertyValue('--covered')")=='30%'
+    assert q('.cy488-unit').count()==1 and q('.cy488-unit').first.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    assert q('.cy488-wallet-link').first.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    expect(q('.cy488-wallet-link')).to_contain_text('85.50')
+    expect(q('.cy488-filters [aria-pressed=true]')).to_have_count(1)
+    assert q('.cy488-filters button').evaluate_all("buttons=>buttons.every(b=>b.scrollWidth<=b.clientWidth+1)")
     shot('cartera')
     fits()
     expect(q('.cy371-table tbody tr').first).to_contain_text('Vencido · 5 días')
@@ -200,6 +212,17 @@ def check(browser,width):
     go('home')
     expect(q('.cy485-loans')).to_contain_text('Mariana')
     shot('dia')
+    single=True
+    q('.cy371-main [data-action=refresh]').click()
+    expect(q('.cy488-due strong')).to_contain_text('42,400.00')
+    expect(q('.cy488-unit')).to_have_text('PEN')
+    expect(q('.cy488-unit img')).to_have_count(1)
+    assert q('.cy488-unit').evaluate("el=>el.offsetHeight<30")
+    assert q('.cy488-due strong').evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    page.evaluate("window.cc166OpenWallet=(tab)=>{window.walletTabTest=tab}")
+    q('.cy488-wallet-link').click()
+    assert page.evaluate('walletTabTest')=='summary'
+    assert len(requests)==2 and len(receipts)==1
     assert not errors,errors
     print('PASS',width,'payment, retry, filters, receipt, navigation')
     page.close()

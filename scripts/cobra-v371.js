@@ -1,4 +1,4 @@
-/* COBRA YA V485. Existing CLAN CARTAN session, activation, wallet and financial RPCs. */
+/* COBRA YA V488. Existing CLAN CARTAN session, activation, wallet and financial RPCs. */
 (() => {
 'use strict';
 const $=id=>document.getElementById(id), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -9,7 +9,7 @@ function readTimeZone(){try{const saved=localStorage.getItem('cobra:timezone:'+s
 const today=()=>tools.todayAt(timeZone,new Date(Date.now()+clockOffset));
 const date=v=>v?new Date(String(v).slice(0,10)+'T12:00:00').toLocaleDateString('es-PE',{day:'2-digit',month:'short',year:'numeric'}):'—';
 const money=(n,c='PEN')=>{try{return new Intl.NumberFormat('es-PE',{style:'currency',currency:c,minimumFractionDigits:2,maximumFractionDigits:2}).format(n||0);}catch{return c+' '+String(n||'0.00');}};
-const paths={menu:'M4 6h16M4 12h16M4 18h16',back:'m11 5-7 7 7 7M4 12h17',search:'m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+const paths={tune:'M3 6h3m5 0h10M3 18h10m5 0h3 M11 6a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0 M18 18a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0',menu:'M4 6h16M4 12h16M4 18h16',back:'m11 5-7 7 7 7M4 12h17',search:'m21 21-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
  home:'m3 10 9-8 9 8M5 9v12h5v-7h4v7h5V9',clients:'M16 21v-3a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v3M17 4a4 4 0 0 1 0 8M22 21v-3a4 4 0 0 0-3-4M13 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
  loan:'M3 6c0-5 18-5 18 0s-18 5-18 0v12c0 5 18 5 18 0V6M3 12c0 5 18 5 18 0',calendar:'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2M8 14h2M14 14h2',
  alert:'m12 3 10 18H2L12 3ZM12 9v5M12 17v1',wallet:'M3 7h17v14H3V7Zm0 0 13-5 2 5M15 12h7v5h-7v-5Z',
@@ -249,8 +249,21 @@ async function reload(){
 function renderSummary(wallet){
  const portfolios=summary.portfolios,selected=portfolios.find(p=>p.currency===(currency||portfolioCurrency))||portfolios[0];
  if(selected)portfolioCurrency=selected.currency;
- $('cy371summary').innerHTML=`<div class="cy371-balances"><article class="cy371-portfolio">${icon('coins')}<div><strong class="${selected?'':'cy371-no-balance'}">${selected?esc(money(selected.amount,selected.currency)):'Sin saldos pendientes'}</strong><small>Total por cobrar</small></div>${portfolios.length>1?`<label class="cy371-currency"><span>Moneda</span>${currencyFlag(selected.currency)}<select id="cy371currency" aria-label="Moneda de la cartera">${portfolios.map(p=>`<option value="${esc(p.currency)}" ${p.currency===portfolioCurrency?'selected':''}>${esc(p.currency)}</option>`).join('')}</select></label>`:selected?currencyBadge(selected.currency):''}</article>
- <article class="cy371-wallet">${icon('wallet')}<div><h2>Billetera</h2><strong class="${wallet?.available_pen!=null?'':'cy371-no-balance'}">${wallet?.available_pen!=null?esc(money(wallet.available_pen)):'Saldo sin verificar'}</strong><small>CLAN CARTAN ${currencyBadge('PEN')}</small></div>${button(icon('plus'),'wallet','cy371-icon')}</article></div>
+ const amount=selected?money(selected.amount,selected.currency):'Sin saldos pendientes';
+ const balance=wallet?.available_pen!=null?money(wallet.available_pen):'Saldo sin verificar';
+ const picker=portfolios.length>1?`<label class="cy488-unit">
+   <select id="cy371currency" aria-label="Moneda de la cartera">${portfolios.map(p=>`<option value="${esc(p.currency)}" ${p.currency===portfolioCurrency?'selected':''}>${esc(p.currency)}</option>`).join('')}</select>
+  </label>`:selected?`<span class="cy488-unit">${currencyFlag(selected.currency)}${esc(selected.currency)}</span>`:'';
+ $('cy371summary').innerHTML=`<div class="cy488-summary">
+  <div class="cy488-due">
+   <div class="cy488-caption"><span>Por cobrar</span>${picker}</div>
+   <strong class="${!selected?'cy488-zero':amount.length>13?'cy488-large':''}">${esc(amount)}</strong>
+  </div>
+  <img class="cy488-illustration" src="/assets/lumen/cobra.webp" width="736" height="432" alt="">
+  <div class="cy371-wallet cy488-account">
+   ${button(icon('wallet')+'<span>Billetera</span><strong>'+esc(balance)+'</strong>'+icon('chevron'),'wallet','cy488-wallet-link')}
+  </div>
+ </div>
  ${[['cy371-stats',[['clients','clients',summary.clients,'Clientes'],['loans','loan',summary.active,'Préstamos'],['today','calendar',summary.today,'Vencen hoy'],['late','alert',summary.late,'Vencidos']]],
  ['cy371-stats cy466-stats-secondary',[['soon','calendar',summary.soon,'Próximos 7 días'],['paid','pay',summary.paid,'Pagados']]]].map(([className,stats])=>
   `<div class="${className}">${stats.filter(([, ,count])=>Number.isInteger(count)).map(([key,i,n,text])=>button(icon(i)+`<span><strong>${n}</strong><small>${text}</small></span>`+icon('chevron'),'stat:'+key,key)).join('')}</div>`
@@ -299,9 +312,9 @@ async function loadList(){
  const title=clients?'Directorio':payments?'Historial':'Préstamos';
  $('cy371controls').innerHTML=`<div class="cy371-list-controls cy485-controls">
    <div class="cy485-controls-top"><h2>${title}<span id="cy485-total"></span></h2>
-    ${payments?units:clients?order:`<details class="cy485-order"><summary>${icon('settings')}<span>${currency?esc(currency):'Filtros'}</span></summary><div>${order}${units}</div></details>`}
+    ${payments?units:clients?order:`<details class="cy485-order"><summary aria-label="Filtros de orden y moneda">${icon('tune')}<span>${currency?esc(currency):'Filtros'}</span></summary><div>${order}${units}</div></details>`}
    </div>
-   ${quickFilters?`<div class="cy469-list-chips" role="group" aria-label="Filtros rápidos de préstamos">${quickFilters}</div>`:''}
+   ${quickFilters?`<div class="cy469-list-chips cy488-filters" role="group" aria-label="Filtros rápidos de préstamos">${quickFilters}</div>`:''}
    ${clients?`<form id="cy464-client-search" role="search"><label><span class="cy371-sr">Buscar clientes</span><input name="query" type="search" maxlength="120" placeholder="Nombre, alias o DNI" value="${esc(query)}"></label><button type="submit">Buscar</button></form>`:''}</div>`;
  shell.querySelector('.cy485-order')?.classList.toggle('is-filtered',!!currency||sort!=='recent');
  const clientSearch=$('cy464-client-search');
@@ -327,7 +340,16 @@ async function loadList(){
  }catch(e){if(seq!==loadSeq||generation!==epoch)return;$('cy371content').innerHTML='<div class="cy371-empty">No se pudieron cargar los registros. Comprueba tu conexión y pulsa Actualizar.</div>';$('cy371pages').replaceChildren();fail(e);}
 }
 const initials=name=>String(name||'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
-const person=x=>`<span class="cy371-person"><span class="cy371-avatar">${esc(initials(x.full_name))}</span><span>${esc(x.full_name)}${x.alias?`<small>${esc(x.alias)}</small>`:''}</span></span>`;
+function loanAvatar(x,showProgress){
+ const paid=Number(x.paid),totalDue=Number(x.total_due);
+ const avatar=`<span class="cy371-avatar">${esc(initials(x.full_name))}</span>`;
+ if(!showProgress||x.paid==null||!(totalDue>0)||!Number.isFinite(totalDue)||!Number.isFinite(paid)||paid<0||paid>totalDue)return avatar;
+ const percentage=paid===totalDue?100:Math.min(99,Math.floor(100*paid/totalDue));
+ const title=esc('Pagado · '+money(paid,x.currency)+' de '+money(totalDue,x.currency));
+ return `<span class="cy488-progress" style="--covered:${percentage}%" title="${title}">${avatar}
+  <span class="cy371-sr">${title}</span></span>`;
+}
+const person=(x,showProgress=false)=>`<span class="cy371-person">${loanAvatar(x,showProgress)}<span>${esc(x.full_name)}${x.alias?`<small>${esc(x.alias)}</small>`:''}</span></span>`;
 const code=x=>x.loan_code||'ID '+String(x.loan_id||x.id).slice(0,8);
 const flagCountry=new Map(Object.entries({PEN:'pe',USD:'us',EUR:'eu',MXN:'mx',COP:'co',CLP:'cl',ARS:'ar',BOB:'bo',CHF:'ch',GBP:'gb',BRL:'br'}));
 function currencyFlag(code){
@@ -372,7 +394,7 @@ function renderRows(clients,payments){
   if(payments)return `<tr data-state="paid"><td data-label="Cliente">${person(x)}</td><td data-label="Préstamo">${esc(code(x))}</td><td data-label="Importe"><strong>${esc(money(x.amount,x.currency))}</strong></td><td data-label="Fecha">${date(x.paid_on||x.created_at)}</td><td data-label="Medio">${esc(x.payment_method||'No indicado')}</td><td><div class="cy485-row">${rowAction('receipt:'+x.id,'document','Comprobante')}${rowAction('loan:'+x.loan_id,'eye','Préstamo')}</div></td></tr>`;
   const state=dueState(x,now),active=x.status==='ACTIVE'&&Number(x.balance)>0;
   return `<tr data-state="${state.tone}">
-   <td data-label="Cliente">${person(x)}</td>
+   <td data-label="Cliente">${person(x,true)}</td>
    <td data-label="Préstamo"><span class="cy471-loan-id">${esc(code(x))}</span></td>
    <td data-label="Capital">${esc(money(x.principal,x.currency))}</td>
    <td data-label="Moneda">${currencyBadge(x.currency)}</td>
