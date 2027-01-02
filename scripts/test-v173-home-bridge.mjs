@@ -22,12 +22,17 @@ assert.ok(html.includes("if(adminBtn)adminBtn.style.display='none'; // Accesible
  'El antiguo botón ADMIN aún aparece en el menú principal');
 assert.ok(html.includes('Los visitantes y afiliados ven precios públicos.'),'Precios públicos no explicados');
 const terms=fs.readFileSync('terminos/index.html','utf8');
+const activation=fs.readFileSync('scripts/v326-wallet-access.js','utf8');
+assert.ok(activation.includes("money(quote.amount)+' · 1 año'"),'El plazo debe coincidir con el año calendario de la activación');
+for(const file of [html,terms,panel,activation,fs.readFileSync('scripts/lumen/guide.js','utf8'),fs.readFileSync('scripts/guides-486.js','utf8')]){
+ assert.doesNotMatch(file,/(?:anual|un año|vigencia|365 días de membresía)[^<>\n]{0,32}365 días|365 días de membresía/i,'La membresía anual se calcula por calendario');
+}
 for(const content of [html,terms]){
- assert.ok(content.includes('S/ 25 por un año (365 días)')&&!content.includes('S/ 25 por mes'),'Membresía anual de STREAM BULL’S');
+ assert.ok(content.includes('S/ 25 por un año')&&!content.includes('S/ 25 por mes'),'Membresía anual de STREAM BULL’S');
  assert.ok(content.includes('Las condiciones de las operaciones ya confirmadas se respetan.'),'Protección de periodos ya pagados');
  assert.ok(!content.includes('S/ 20 por mes'),'La antigua tarifa mensual no debe anunciarse como vigente');
 }
-assert.ok(panel.includes("price(cost)+' · 30 días'")&&panel.includes("Plan anual · 365 días")&&panel.includes('code=eq.STREAM_365&is_active=eq.true'),'Vigencias y tarifas verificadas de los cuatro negocios');
+assert.ok(panel.includes("price(cost)+' · 1 mes'")&&panel.includes("Plan anual")&&panel.includes('code=eq.STREAM_365&is_active=eq.true'),'Vigencias y tarifas verificadas de los cuatro negocios');
 assert.ok(fs.readFileSync('scripts/v217-home.js','utf8').includes('S/ 25 al año'),'La portada muestra el precio anual');
 assert.ok(html.includes('COBRA YA, MI COCHERA y MI ALQUILER'),'Una cuenta para cuatro negocios');
 assert.ok(html.includes('id="cc93-affiliate" hidden'),'Marcador de compatibilidad no inactivo');

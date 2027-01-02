@@ -1,9 +1,9 @@
 // Motion graphics in logical pixels. A single orbit comes from the original Blender scenes.
 const demos={
- stream:{brand:'STREAM BULL’S',tone:'#bf9bff',glow:'#7346e6',title:['Elige mejor','en el catálogo'],out:['S/ 25 al año','365 días de membresía'],steps:[
+ stream:{brand:'STREAM BULL’S',tone:'#bf9bff',glow:'#7346e6',title:['Elige mejor','en el catálogo'],out:['S/ 25 al año','Accede a precios de distribuidor'],steps:[
   ['Busca un servicio','Prueba con el nombre de la plataforma.','Catálogo','Buscar','Netflix','Disney+','ChatGPT','Buscar Netflix'],
   ['Revisa la oferta','Compara el precio y la duración.','Netflix','Precio público','S/ 18.00','Duración','30 días','Ver condiciones'],
-  ['Tarifa de reseller','La membresía no incluye los servicios.','Membresía anual','STREAM BULL’S','S/ 25.00','Vigencia','365 días','Revisar suscripción']]},
+  ['Tarifa de reseller','La membresía no incluye los servicios.','Membresía anual','STREAM BULL’S','S/ 25.00','Vigencia','1 año','Revisar suscripción']]},
  cobra:{brand:'COBRA YA',tone:'#ffd370',glow:'#cb7028',title:['De la cuota','al comprobante'],out:['Abono registrado','Saldo pendiente de S/ 35'],steps:[
   ['Revisa los vencidos','Filtra los préstamos por fecha.','Préstamos','Todos','Vencidos','Lucía R.   ·   Cuota 03','S/ 60.00','Abonar'],
   ['Registra el abono','Escribe lo que recibiste.','Lucía R.','Importe recibido','S/ 25.00','Saldo anterior','S/ 60.00','Revisar saldo'],

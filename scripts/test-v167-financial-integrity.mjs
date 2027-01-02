@@ -103,7 +103,7 @@ const checks=[
  [!index.includes('rpc/sb_pay_affiliation_test')&&!index.includes('rpc/cc_request_test_topup'),'Afiliación y recarga ficticias retiradas'],
  [index.includes("if(adminBtn)adminBtn.style.display='none'; // Accesible"),'ADMIN antiguo oculto de navegación principal'],
  [index.includes('Los visitantes y afiliados ven precios públicos.'),'Publicidad explica precio por rol'],
- [index.includes('S/ 25 por un año (365 días)')&&!index.includes('S/ 25 por mes')&&fs.readFileSync('terminos/index.html','utf8').includes('S/ 25 por un año (365 días)'),'Tarifa anual STREAM BULL’S coherente en registro y términos'],
+ [index.includes('S/ 25 por un año')&&!index.includes('S/ 25 por mes')&&fs.readFileSync('terminos/index.html','utf8').includes('S/ 25 por un año'),'Tarifa anual STREAM BULL’S coherente en registro y términos'],
  [/if\(s.userId===user&&panelSession===s\)\{[^]*?token=s.jwt;serial\+\+;busy=false;\s*void load\(\{background:permissions!==null\}\);return;/.test(js),'Renovación JWT conserva pestaña y recarga permisos'],
  [js.includes("window.cc166OpenStreamMembership=()=>{"),'Membresía real accesible desde portada'],
  [catalog.includes('response.status===401||response.status===403'),'Sesión caducada permite catálogo público seguro'],

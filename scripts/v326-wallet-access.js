@@ -91,7 +91,7 @@ function drawDialog(){
  set(dialog.querySelector('[data-field=balance]'),value===null?(error||'Consultando…'):money(value));
  if(!quote||!same(quote.key)){set(dialog.querySelector('[data-field=price]'),quoting?'Verificando…':'Por verificar');set(pay,quoting?'Verificando…':'Pagar para activar · saldo real');return;}
  const balance=value,shortfall=balance===null?null:Math.max(0,quote.amount-balance);
- set(dialog.querySelector('[data-field=price]'),needsReview?'Por verificar':money(quote.amount)+' · 365 días');
+ set(dialog.querySelector('[data-field=price]'),needsReview?'Por verificar':money(quote.amount)+' · 1 año');
  set(dialog.querySelector('[data-field=balance]'),balance===null?(error||'Consultando…'):money(balance));
  set(dialog.querySelector('[data-field=shortfall]'),needsReview||shortfall===null?'Por verificar':money(shortfall));
  pay.disabled=paying||quoting||needsReview||balance===null||shortfall>0;

@@ -1557,7 +1557,7 @@ function openBusinessActivationModal(code,active){
   if(emphasis){left.style.color='#e7f8fb';right.style.color='#75e5e5';}
   row.append(left,right);priceCard.append(row);return right;
  };
- priceRow(active?'Renovación':'Activación',valid?price(cost)+' · 30 días':'Tarifa por verificar',true);
+ priceRow(active?'Renovación':'Activación',valid?price(cost)+' · 1 mes':'Tarifa por verificar',true);
  const balanceValue=priceRow('Saldo disponible','—');
  const missingValue=priceRow('Importe faltante','—');
  panel.append(priceCard);
@@ -1646,7 +1646,7 @@ function memberships(page){
   if(!cardEl.querySelector('.cc166-note'))cardEl.append(make('p','cc166-note',active?'Membresía activa':'Sin activar'));
   if(code==='STREAM_BULLS'){
    const cost=monthlyPrice('STREAM_BULLS');
-   cardEl.append(make('p','cc166-note','Plan anual · 365 días · '+(cost>0?price(cost):'Precio no verificado')));
+   cardEl.append(make('p','cc166-note','Plan anual · '+(cost>0?price(cost):'Precio no verificado')));
    if(verified&&Number.isFinite(cost)&&cost>0&&!data.admin){
     cardEl.append(button(active?'Renovar suscripción · '+price(cost):'Suscribirme · '+price(cost),()=>void buyStreamMembership(cost,active?'RENEW':'ACTIVATE'),active?'cc166-primary':'cc166-primary cc486-subscribe'));
     if(realBalance()<cost)cardEl.append(button('Recargar saldo real',()=>finance('manual'),'cc166-secondary'));
@@ -1725,7 +1725,7 @@ function businessPage(page,code){
 
   }else{
    const cost=monthlyPrice('STREAM_BULLS');
-   shell.append(metric('Membresía anual · 365 días',Number.isFinite(cost)&&cost>0?price(cost):'Precio no verificado','gold'));
+   shell.append(metric('Membresía anual',Number.isFinite(cost)&&cost>0?price(cost):'Precio no verificado','gold'));
    if(!data.admin){const pay=button('Suscribirme',()=>void buyStreamMembership(cost),'cc166-primary cc486-subscribe');pay.disabled=!(Number.isFinite(cost)&&cost>0&&verified);actions.append(pay);if(verified&&realBalance()<cost)actions.append(button('Recargar saldo real',()=>finance('manual'),'cc166-secondary'));}
   }
   if(info.ok&&!data.admin){const cost=monthlyPrice('STREAM_BULLS');if(cost>0)actions.append(button('Renovar suscripción · '+price(cost),()=>void buyStreamMembership(cost,'RENEW'),'cc166-secondary'));}
