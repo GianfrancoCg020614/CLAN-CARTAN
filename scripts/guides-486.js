@@ -5,9 +5,9 @@
   cobra:['COBRA YA','Filtra tus préstamos por fecha de vencimiento.','Pulsa Abonar y revisa el saldo restante.','Confirma el dinero recibido y descarga o comparte el comprobante.'],
   cochera:['MI COCHERA','Registra un carrito con su titular y tarifa diaria.','Abre la ficha para ver los días pendientes.','Pulsa Cobrar, registra el pago y revisa el recibo.'],
   alquiler:['MI ALQUILER','Registra tu inmueble y sus habitaciones o locales.','Crea un contrato con el inquilino y la renta acordada.','Registra el pago y revisa el saldo del contrato.'],
-  stream:['STREAM BULL’S','Busca por servicio o proveedor. Prueba con Netflix, Disney+ o ChatGPT.','La oferta de Netflix de S/ 18 por 30 días es un ejemplo del 2 de enero de 2027. Confirma el precio actual, la disponibilidad y las condiciones del proveedor antes de comprar.','La membresía de STREAM BULL’S cuesta S/ 25 por un año y activa la tarifa de distribuidor. Los servicios se pagan por separado. El ahorro depende de cada oferta.']
+  stream:['STREAM BULL’S','Busca por servicio o proveedor. Prueba con Netflix, Disney+ o ChatGPT.','Ejemplo de Netflix por 30 días. Precio público S/ 15. Con suscripción pagas S/ 8 y ahorras S/ 7. El precio real depende de la oferta del proveedor.','La membresía de STREAM BULL’S cuesta S/ 25 por un año y activa la tarifa de distribuidor. Los servicios se pagan por separado.']
  };
- const source=(key,ext)=>'/assets/demos/'+key+'.'+ext+(key==='stream'&&ext==='mp4'?'?v=488':'?v=487');
+ const source=(key,ext)=>'/assets/demos/'+key+'.'+ext+(key==='stream'&&ext==='mp4'?'?v=489':'?v=487');
  const play='<svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 3q0-2 2-1l11 7q1.5 1 0 2L7 18q-2 1-2-1Z"/></svg>';
  let viewer;
  function open(key,from,home){

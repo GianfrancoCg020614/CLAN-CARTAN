@@ -40,8 +40,8 @@ def test(browser,width):
                 response=dict(service='STREAM_BULLS',status='ACTIVE',amount_pen=25,active_until='2099-12-31')
             elif key=='rpc/cc_portal_public_catalog_v3':
                 tier=paid and req.headers.get('authorization')=='Bearer test-login'
-                response=[dict(id='11111111-1111-4111-8111-111111111111',service='Música',title='Plan de prueba',description='Oferta de ejemplo',
-                               duration_days=30,stock=6,price_pen=8 if tier else 10,public_price_pen=10,
+                response=[dict(id='11111111-1111-4111-8111-111111111111',service='Netflix',title='Netflix · 30 días',description='Oferta de ejemplo',
+                               duration_days=30,stock=6,price_pen=8 if tier else 15,public_price_pen=15,
                                distributor_price_pen=8 if tier else None,price_tier='DISTRIBUTOR' if tier else 'PUBLIC')]
             elif key in ['rpc/cc_finance_pay_membership','rpc/cc_portal_purchase_stream_product']:
                 errors.append('Unexpected write '+key)
@@ -82,6 +82,8 @@ def test(browser,width):
             v.evaluate('v=>{v.pause();v.currentTime=5}')
             page.wait_for_function("!document.querySelector('dialog.cc486-viewer video').seeking")
             expect(q('#cc486-steps')).to_contain_text('Netflix, Disney+ o ChatGPT')
+            expect(q('#cc486-steps')).to_contain_text('S/ 8 y ahorras S/ 7')
+            assert v.evaluate("v=>v.src.endsWith('stream.mp4?v=489')")
             shot('guia')
         page.keyboard.press('Escape')
         expect(q('.cc486-viewer')).to_have_count(0)
@@ -117,7 +119,7 @@ def test(browser,width):
     pay.evaluate('b=>{b.click();b.click()}')
     expect(dialog).to_have_count(0,timeout=10000)
     expect(public).to_contain_text('Precio distribuidor')
-    expect(public.locator('.cc486-saving')).to_contain_text('2.00')
+    expect(public.locator('.cc486-saving')).to_contain_text('7.00')
     expect(cta).to_have_count(0)
     assert len(payments)==1
     shot('distribuidor')

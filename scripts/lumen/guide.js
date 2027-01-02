@@ -2,8 +2,8 @@
 const demos={
  stream:{brand:'STREAM BULL’S',tone:'#bf9bff',glow:'#7346e6',title:['Elige mejor','en el catálogo'],out:['S/ 25 al año','Accede a precios de distribuidor'],steps:[
   ['Busca un servicio','Prueba con el nombre de la plataforma.','Catálogo','Buscar','Netflix','Disney+','ChatGPT','Buscar Netflix'],
-  ['Revisa la oferta','Compara el precio y la duración.','Netflix','Precio público','S/ 18.00','Duración','30 días','Ver condiciones'],
-  ['Tarifa de reseller','La membresía no incluye los servicios.','Membresía anual','STREAM BULL’S','S/ 25.00','Vigencia','1 año','Revisar suscripción']]},
+  ['Compara precios','La misma oferta, con y sin suscripción.','Netflix · 30 días','Precio público','S/ 15','Suscriptor','S/ 8','Ahorras S/ 7'],
+  ['Suscríbete','Los servicios se pagan por separado.','Membresía anual','STREAM BULL’S','S/ 25.00','Vigencia','1 año','Revisar suscripción']]},
  cobra:{brand:'COBRA YA',tone:'#ffd370',glow:'#cb7028',title:['De la cuota','al comprobante'],out:['Abono registrado','Saldo pendiente de S/ 35'],steps:[
   ['Revisa los vencidos','Filtra los préstamos por fecha.','Préstamos','Todos','Vencidos','Lucía R.   ·   Cuota 03','S/ 60.00','Abonar'],
   ['Registra el abono','Escribe lo que recibiste.','Lucía R.','Importe recibido','S/ 25.00','Saldo anterior','S/ 60.00','Revisar saldo'],
@@ -114,6 +114,33 @@ function chapter(t,i,p){
  c.save();c.translate(0,(1-slide)*68);c.globalAlpha*=slide;
  box(50,451,800,486,43,fillGradient(451,'#172c50','#101c33'),'#4b6386');
  label(name,92,522,44,'#fff',800,'left',605);
+ if(key==='stream'&&i===1){
+  // Illustrative offer only. No catalog data or price override.
+  const mint='#60f4d8';
+  box(592,491,215,62,31,'#392e59','#9675c7');
+  label('EJEMPLO',700,521,30,'#e4cfff',800,'center');
+  box(92,583,314,187,30,navy,'#415777');
+  label(k,249,631,32,muted,650,'center');
+  label(v,249,704,65,'#f1f6fd',800,'center');
+  const arrow=ease((p-.66)*2.25),gain=ease((p-1.02)*2.1),reveal=ease((p-1.85)*2.15);
+  c.save();c.globalAlpha*=arrow;
+  stroke([[425,677],[425+49*arrow,677]],mint,7);
+  stroke([[457,658],[476,677],[457,696]],mint,7);
+  c.restore();
+  c.save();c.globalAlpha*=gain;c.translate(0,25*(1-gain));
+  glow(650,678,197,mint,.17);
+  box(494,583,314,187,30,'#0c3543',mint);
+  label(l,651,631,33,'#cdfff4',700,'center');
+  label(m,651,704,75,mint,800,'center');
+  c.restore();
+  c.save();c.globalAlpha*=reveal;c.translate(0,19*(1-reveal));
+  box(92,801,716,99,29,fillGradient(814,'#4ef2cf','#97ebff'));
+  label(b,450,850,49,navy,800,'center');
+  c.restore();c.restore();
+  label('Los precios varían según la oferta.',450,993,32,muted,600,'center');
+  c.restore();
+  return;
+ }
  for(let j=0;j<3;j++)box(732+23*j,513,10,10,5,'#b6c4e6');
  const filter=key==='cobra'&&i===0,search=key==='stream'&&i===0;
  const selected=p>=1.55,showValue=ease((p-.48)*1.24),done=smooth((p-3.1)*3);
@@ -152,7 +179,7 @@ function chapter(t,i,p){
  if(filter)touch(675,646,p-1.1);
  touch(727,873,p-2.65);
  c.restore();
- label(key==='stream'?(['Ejemplos de búsqueda','Precio de ejemplo del 2 ene 2027','El ahorro depende de cada oferta.'][i]):'Datos de ejemplo',450,993,30,'#c1d1e7',600,'center');
+ label(key==='stream'?(i===0?'Ejemplos de búsqueda':'El ahorro depende de cada oferta.'):'Datos de ejemplo',450,993,30,'#c1d1e7',600,'center');
  c.restore();
 }
 function videoFrame(n){
