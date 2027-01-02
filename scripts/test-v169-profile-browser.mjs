@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {runChromeFixture} from './chrome-fixture.mjs';
 const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(fs.existsSync);
 assert.ok(chrome,'Chrome requerido');
 const js=fs.readFileSync('scripts/v166-portal-roles.js','utf8');
@@ -59,11 +59,8 @@ const html=[
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cc169-profile-'));
 try{
  const file=path.join(dir,'profile.html');fs.writeFileSync(file,html);
- const res=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
-  '--window-size=390,844','--virtual-time-budget=3300','--dump-dom','file://'+file],
-  {encoding:'utf8',timeout:25000,maxBuffer:12*1024*1024});
- assert.equal(res.status,0,'Chrome error: '+String(res.stderr).slice(-430));
- const mark=res.stdout.match(/<output id="profile-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
+ const output=await runChromeFixture(chrome,file,'profile-smoke');
+ const mark=output.match(/<output id="profile-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
  assert.ok(mark,'El perfil no ejecutó el smoke test');
  assert.equal(mark[1],'pass','Falló Mi perfil V169: '+mark[2]);
  console.log('PASS Mi perfil V169 · lectura y guardado mock, correo protegido, una ficha central.');

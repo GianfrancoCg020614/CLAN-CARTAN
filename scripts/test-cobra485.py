@@ -35,6 +35,7 @@ def check(browser,width):
                           dict(installment_number=2,due_on=at(n+30),amount=str(amt-amt//2),paid_total=str(max(0,paid-amt//2)))],
             payments=[],extensions=[],corrections=[]))
     receipts={}
+    fail_list=False
     def serve(route):
         req=route.request
         if not req.url.startswith(origin):return route.abort()
@@ -55,6 +56,7 @@ def check(browser,width):
         if key=='cy372_dashboard' and single:
             val.update(portfolios=[dict(currency='PEN',amount=42400)],currencies=['PEN'])
         if key in ('cy371_list','cy372_agenda'):
+            if fail_list:return route.fulfill(status=503,json={'message':'Technical error in fixture'})
             mode=b.get('p_kind','agenda')
             f=b.get('p_bucket',b.get('p_filter'))
             rows=[]
@@ -190,6 +192,25 @@ def check(browser,width):
     fits()
     go('clients')
     expect(q('.cy485-clients')).to_contain_text('Mariana')
+    search=q('#cy464-client-search [name=query]')
+    search.fill('Borrador')
+    page.evaluate("""() => {
+        window.keptRow=document.querySelector('.cy485-clients tr');
+        window.keptSearch=document.querySelector('#cy464-client-search input');
+        keptSearch.setSelectionRange(2,4);
+        return cy53.refresh();
+    }""")
+    assert page.evaluate("keptRow.isConnected && keptSearch===document.activeElement && keptSearch.selectionStart===2 && keptSearch.selectionEnd===4")
+    fail_list=True
+    page.evaluate("cy53.refresh()")
+    expect(q('#cy371content .cy371-empty')).to_have_count(1)
+    expect(q('#cy371status')).to_be_empty()
+    assert 'Technical error in fixture' not in q('#cy53layer').inner_text()
+    fail_list=False
+    page.evaluate("cy53.refresh()")
+    expect(q('.cy485-clients')).to_contain_text('Mariana')
+    expect(search).to_have_value('Borrador')
+    search.fill('')
     page.evaluate("CCTheme.set('light')")
     shot('clientes')
     fits()

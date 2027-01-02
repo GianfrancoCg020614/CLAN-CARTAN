@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {runChromeFixture} from './chrome-fixture.mjs';
 const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(fs.existsSync);
 assert.ok(chrome,'Chrome requerido');
 const js=fs.readFileSync('scripts/v169-catalogo-unico.js','utf8');
@@ -17,6 +17,7 @@ try{
   ]);
   const setup=[
    'window.__payments=[];window.__login=0;window.__profileOpen=0;',
+   'window.__draws=0;new MutationObserver(events=>{for(const event of events)for(const node of event.addedNodes)if(node.querySelector?.(".cc169-offer"))__draws++}).observe(document.querySelector(".v23-catalog-section"),{childList:true});',
    'window.__errors=[];window.onerror=(msg,src,line)=>window.__errors.push(String(msg)+" @"+line);',
    'window.cc166OpenProfile=()=>{window.__profileOpen++};',
    'window.fetch=async()=>({ok:true,json:async()=>'+offers+'});',
@@ -53,18 +54,17 @@ try{
    'const nameCorrect='+JSON.stringify(mode==='authenticated')+'?profileLink?.textContent==="Mi perfil":profileLink?.textContent==="Mi cuenta";',
    'if('+JSON.stringify(mode==='authenticated')+')profileLink?.click();',
    'const profileShortcut='+JSON.stringify(mode==='authenticated')+'?window.__profileOpen===1:window.__profileOpen===0;',
-   'const debug={errors:window.__errors,init:typeof window.cc169OpenCatalog,source:document.querySelector(".v23-catalog-section")?.dataset.cc169State,body:document.querySelector(".v23-catalog-section")?.textContent?.slice(0,230)};',
-   'const checks={correctOffers,noDemo,buyingCorrect,safeSample,nameCorrect,profileShortcut,noScroll:document.documentElement.scrollWidth<=innerWidth+5,debug};',
+   'const singleDraw=__draws===(offers.length?1:0);',
+   'const singleDuration=[...offers].every(card=>card.textContent.split("30 días").length===2);',
+   'const debug={errors:window.__errors,draws:__draws,init:typeof window.cc169OpenCatalog,body:document.querySelector(".v23-catalog-section")?.textContent?.slice(0,230)};',
+   'const checks={correctOffers,singleDraw,singleDuration,noDemo,buyingCorrect,safeSample,nameCorrect,profileShortcut,noScroll:document.documentElement.scrollWidth<=innerWidth+5,debug};',
    'const n=document.createElement("output");n.id="catalog-smoke";n.dataset.status=Object.values(checks).filter(x=>typeof x==="boolean").every(Boolean)?"pass":"fail";n.textContent=JSON.stringify(checks);document.body.append(n);',
    '}catch(e){const n=document.createElement("output");n.id="catalog-smoke";n.dataset.status="fail";n.textContent=String(e);document.body.append(n)}},650);</script>',
    '</body></html>'
   ].join('\n');
   const file=path.join(dir,mode+'.html');fs.writeFileSync(file,fixture);
-  const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
-   '--window-size=390,844','--virtual-time-budget=2500','--dump-dom','file://'+file],
-   {encoding:'utf8',timeout:25000,maxBuffer:12*1024*1024});
-  assert.equal(run.status,0,mode+' Chrome: '+String(run.stderr).slice(-420));
-  const mark=run.stdout.match(/<output id="catalog-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
+  const output=await runChromeFixture(chrome,file,'catalog-smoke');
+  const mark=output.match(/<output id="catalog-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
   assert.ok(mark,'Prueba sin resultado '+mode);
   assert.equal(mark[1],'pass',mode+' '+mark[2]);
   console.log('PASS catálogo V169 '+mode+' · checkout verificado/anon/sin inventario ficticio');

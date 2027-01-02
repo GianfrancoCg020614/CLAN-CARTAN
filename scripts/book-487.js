@@ -22,20 +22,33 @@ const form=document.getElementById('claim');
 if(!form){
  window.cc487BookAdmin=async(host,api)=>{
   const owner=window.CC_V53_SESSION;
-  let status='pending',sequence=0;
-  const live=seq=>seq===sequence&&host.isConnected&&window.CC_V53_SESSION===owner&&!!owner?.jwt;
+  let status='pending',pages=[undefined],busy=false;
+  const live=()=>host.isConnected&&window.CC_V53_SESSION===owner&&!!owner?.jwt;
   const send=(p_action,p_data)=>api('rpc/cc487_book_admin','POST',{p_action,p_data});
   function button(text,fn){const b=node('button',text);b.type='button';b.className='cc166-secondary';b.onclick=fn;return b;}
   const message=node('p','');message.setAttribute('role','status');
   const content=node('section','');host.append(node('h2','Libro de Reclamaciones'),
    node('p','Responde por escrito en un máximo de 15 días hábiles improrrogables. Guarda el comprobante y registra la referencia aquí.'),message,content);
-  async function run(fn){
-   const seq=++sequence;message.textContent='Consultando…';
-   try{const result=await fn();if(!live(seq))return;message.textContent='';return result;}
-   catch{if(live(seq))message.textContent='No se pudo confirmar la operación. Actualiza la bandeja y comprueba tu acceso.';}
+  async function run(action,data){
+   if(busy||!live())return;
+   busy=true;content.inert=true;content.setAttribute('aria-busy','true');
+   message.textContent=action==='answered'?'Registrando…':'Consultando…';
+   try{
+    const result=await send(action,data);
+    if(!live())return;
+    if(action==='list'?!Array.isArray(result):!result)throw Error();
+    message.textContent='';return result;
+   }catch{
+    if(!live())return;
+    message.textContent=action==='answered'?'No se confirmó el registro. Revisa la bandeja antes de reintentar.':
+     'No se pudo completar la consulta. Revisa tu conexión o tu acceso.';
+    if(!content.childElementCount)content.append(button('Reintentar',()=>list()));
+   }finally{
+    busy=false;content.inert=false;content.removeAttribute('aria-busy');
+   }
   }
   async function open(folio){
-   const data=await run(()=>send('open',{folio}));if(!data)return;
+   const data=await run('open',{folio});if(!data)return;
    const sheet=node('article','');show(sheet,data);
    content.replaceChildren(button('← Volver a la bandeja',()=>list()),sheet);
    if(!data.respondido){
@@ -46,16 +59,23 @@ if(!form){
     response.append(label,confirm,node('p','Este botón solo registra la referencia. No envía un correo.'));
     response.onsubmit=async e=>{
      e.preventDefault();if(confirm.disabled||!ref.value.trim()||!window.confirm('¿Ya enviaste la respuesta al consumidor?'))return;
-     confirm.disabled=true;const r=await run(()=>send('answered',{folio,reference:ref.value.trim()}));confirm.disabled=false;
-     if(r)await list();
+     confirm.disabled=true;const r=await run('answered',{folio,reference:ref.value.trim()});confirm.disabled=false;
+     if(r){
+      // A failed refresh after a confirmed write must never offer a second submit.
+      content.replaceChildren(node('p','Respuesta registrada.'),button('Volver a la bandeja',()=>list()));
+      await list();
+     }
     };
     content.append(response);
    }
   }
-  async function list(before){
-   const data=await run(()=>send('list',{status,before}));if(!data)return;
-   const swap=button(status==='all'?'Solo pendientes':'Ver todas',()=>{status=status==='all'?'pending':'all';list();});
+  async function list(nextStatus=status,nextPages=pages){
+   const data=await run('list',{status:nextStatus,before:nextPages.at(-1)});if(!data)return;
+   // Commit navigation only after the requested page is available.
+   status=nextStatus;pages=nextPages;
+   const swap=button(status==='all'?'Solo pendientes':'Ver todas',()=>list(status==='all'?'pending':'all',[undefined]));
    content.replaceChildren(swap,button('Actualizar',()=>list()));
+   if(pages.length>1)content.append(button('Más recientes',()=>list(status,pages.slice(0,-1))));
    if(!data.length)content.append(node('p','No hay hojas en esta selección.'));
    for(const d of data){
     const row=node('article','');
@@ -63,9 +83,8 @@ if(!form){
       node('p',date(d.received_at)+' · '+(d.replied_at?'Respondido':'Pendiente')+(d.copy_state!=='accepted'?' · Revisar envío de copia':'')),
       button('Ver hoja',()=>open(d.folio)));content.append(row);
    }
-   if(data.length===20)content.append(button('Anteriores',()=>list(data.at(-1).folio)));
+   if(data.length===20)content.append(button('Anteriores',()=>list(status,[...pages,data.at(-1).folio])));
   }
-  host.prepend(button('Bandeja',()=>list()));
   await list();
  };
  return;

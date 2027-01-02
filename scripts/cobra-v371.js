@@ -104,7 +104,7 @@ function bindForm(node,kind,read,onSaved){
    const generation=epoch,sameDialog=modal===node&&node.isConnected;
    if(sameDialog){if(kind==='payment')modalHistory.length=0;closeModal();}
    const previous=modal;
-   await reload();
+   listKey='';await reload();
    if(generation!==epoch||!opened||!access?.allowed)return;
    if(sameDialog&&onSaved&&modal===previous)try{await onSaved(result);}catch(error){fail(error);}
    else if(kind==='payment')status('Abono registrado. Consulta el comprobante en Cobros.');
@@ -157,7 +157,7 @@ function setup(){
  window.cy53.refresh=reload;window.cy53.openDetail=loanDetail;window.cy53.closeDetail=closeModal;window.cy53.printDetail=()=>printLoan(currentLoan);
  window.cy54.refreshAuth=checkAccess;
  if(oldStatus)window.cy55.status=async function(){await oldStatus();if(opened)await checkAccess();};
- document.addEventListener('cc192-session-ended',()=>{owner='';if(opened)window.cy53.close();$('cy371content').replaceChildren();$('cy371summary').replaceChildren();});
+ document.addEventListener('cc192-session-ended',()=>{owner='';if(opened)window.cy53.close();clearBoard();});
  document.addEventListener('cc192-session-ready',()=>{if(opened&&owner!==session()?.userId)void open();});
  document.addEventListener('visibilitychange',()=>{if(opened&&!document.hidden)void checkAccess();});
  window.addEventListener('focus',()=>{if(opened)void checkAccess();});
@@ -168,7 +168,7 @@ function setup(){
 }
 async function open(){
  if(!session()?.jwt){window.cc77Auth?.(false);return;}
- if(owner!==session().userId){owner=session().userId;connectionPending=false;verifiedUntil=0;timeZone=readTimeZone();zoneLoaded=false;clockOffset=0;financialReport=null;epoch++;checking=false;access=null;clearModals();hideResults();searchSeq++;summary=null;rows=[];viewHistory.length=0;view='home';filter='active';currency='';portfolioCurrency='';page=0;query='';$('cy371search').value='';$('cy371summary').replaceChildren();$('cy371content').replaceChildren();}
+ if(owner!==session().userId){owner=session().userId;connectionPending=false;verifiedUntil=0;timeZone=readTimeZone();zoneLoaded=false;clockOffset=0;financialReport=null;epoch++;checking=false;access=null;clearModals();hideResults();searchSeq++;summary=null;rows=[];viewHistory.length=0;view='home';filter='active';currency='';portfolioCurrency='';page=0;query='';$('cy371search').value='';clearBoard();}
  else if(opened&&checking)return;
  opened=true;layer.style.display='block';layer.scrollTop=0;document.documentElement.dataset.ccActiveModule='cobra';
  // Synchronize the existing portal before leaving it; it must not reopen over this module.
@@ -197,7 +197,7 @@ async function checkAccess(force=false){
    clearTimeout(expiryTimer);if(a.expires_at&&!a.admin){const delay=Date.parse(a.expires_at)-Date.now();expiryTimer=setTimeout(()=>void checkAccess(),Math.max(100,Math.min(delay+150,2147483647)));}
    if(force||becameActive||summary?.local_date!==today())await reload();
   }else{
-   ++loadSeq;listRequest?.abort();clearModals();hideResults();summary=null;rows=[];$('cy371summary').replaceChildren();$('cy371content').replaceChildren();
+   clearModals();hideResults();summary=null;clearBoard();
    $('cy371gateStatus').textContent='Activa o renueva COBRA YA para consultar tu cartera. Tu información se conserva.';
    if(sub){sub.hidden=false;sub.style.display='block';}
    // Existing real-wallet/bonus screen; its listeners are preserved, including activation safeguards.
@@ -220,7 +220,7 @@ async function checkAccess(force=false){
    return;
   }
   connectionPending=transient&&sameOwner;
-  shell.hidden=true;gate.hidden=false;clearModals();hideResults();$('cy371summary').replaceChildren();$('cy371content').replaceChildren();
+  shell.hidden=true;gate.hidden=false;clearModals();hideResults();clearBoard();
   $('cy371gateStatus').textContent='No se pudo verificar la activación. Comprueba la conexión y vuelve a intentar.';
  }finally{if(generation===epoch)checking=false;}
 }
@@ -295,15 +295,59 @@ function markNav(){
   if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
  });
 }
-let listRequest;
+let listRequest,listKey='',controlsKey='';
+function clearBoard(){
+ ++loadSeq;listRequest?.abort();listKey=controlsKey='';rows=[];total=0;
+ for(const id of ['cy371summary','cy371content','cy371pages','cy371controls'])$(id).replaceChildren();
+ status('');
+}
+function boardError(error,description){
+ // The board already announces the error. Don't echo a second technical message.
+ const restricted=error.code==='42501'||error.status===401||error.status===403;
+ const notice=document.createElement('div');notice.className='cy371-empty';
+ notice.textContent=restricted?'Verifica tu acceso para continuar.':description;
+ $('cy371content').replaceChildren(notice);
+ $('cy371pages').replaceChildren();
+ if(restricted)void checkAccess();
+}
 async function loadList(){
  if(!access?.allowed)return;
- listRequest?.abort();$('cy371pages').replaceChildren();
+ listRequest?.abort();
  const seq=++loadSeq,generation=epoch;markNav();
  shell.querySelector('[data-action=previous-view]').hidden=!viewHistory.length;
+ if(['due','settings','reports'].includes(view)){
+  listKey=controlsKey='';$('cy371pages').replaceChildren();
+ }
  if(view==='due'){await loadAgenda(seq);return;}if(view==='settings'){renderSettings();return;}if(view==='reports'){await reports();return;}
- $('cy371content').innerHTML='<div class="cy371-empty">Cargando registros…</div>';
  const clients=view==='clients',payments=view==='payments';
+ // A refresh can update the rows without discarding text that hasn't been submitted.
+ const controls=JSON.stringify([epoch,view,filter,currency,query,sort,clients?null:summary.currencies||summary.portfolios.map(p=>p.currency)]);
+ const day=today(),key=JSON.stringify([controls,page,pageSize,day]);
+ const sameList=key===listKey&&!!$('cy485-total');
+ const content=$('cy371content');
+ if(controlsKey!==controls||!$('cy485-total')){
+  renderListControls(clients,payments);controlsKey=controls;
+ }
+ if(!sameList){
+  listKey='';$('cy371pages').replaceChildren();
+  content.innerHTML='<div class="cy371-empty">Cargando registros…</div>';
+ }
+ listRequest=new AbortController();
+ try{
+  const data=await api('cy371_list',{p_kind:clients?'clients':payments?'payments':'loans',p_filter:filter,p_currency:clients?null:currency||null,p_query:query,p_limit:pageSize,p_offset:page*pageSize,p_today:day,p_sort:sort},listRequest.signal);
+  if(seq!==loadSeq||generation!==epoch||!opened)return;
+  if(sameList&&total===data.total&&JSON.stringify(rows)===JSON.stringify(data.rows))return;
+  rows=data.rows;total=data.total;
+  if(page>0&&page*pageSize>=total){page=Math.max(0,Math.ceil(total/pageSize)-1);return loadList();}
+  $('cy485-total').textContent=total;renderRows(clients,payments);renderPages();
+  listKey=key;
+ }catch(e){
+  if(seq!==loadSeq||generation!==epoch||!opened)return;
+  listKey='';$('cy485-total').textContent='';
+  boardError(e,'No se pudieron cargar los registros. Comprueba tu conexión y pulsa Actualizar.');
+ }
+}
+function renderListControls(clients,payments){
  const quickFilters=(view==='home'||view==='loans')?[['all','grid','Todos'],['active','check','Activos'],['paid','pay','Pagados'],['late','alert','Vencidos'],['today','calendar','Hoy'],['soon','calendar','7 días']].map(([state,glyph,label])=>
   `<button type="button" data-action="loan-filter:${state}" aria-pressed="${filter===state}">${icon(glyph)}${label}</button>`
  ).join(''):'';
@@ -330,14 +374,6 @@ async function loadList(){
   }else void loadList();
  };
  if($('cy371sort')){$('cy371sort').value=sort;$('cy371sort').onchange=e=>{sort=e.target.value;page=0;void loadList();};}
- listRequest=new AbortController();
- try{
-  const data=await api('cy371_list',{p_kind:clients?'clients':payments?'payments':'loans',p_filter:filter,p_currency:clients?null:currency||null,p_query:query,p_limit:pageSize,p_offset:page*pageSize,p_today:today(),p_sort:sort},listRequest.signal);
-  if(seq!==loadSeq||generation!==epoch||!opened)return;
-  rows=data.rows;total=data.total;
-  if(page>0&&page*pageSize>=total){page=Math.max(0,Math.ceil(total/pageSize)-1);return loadList();}
-  $('cy485-total').textContent=total;renderRows(clients,payments);renderPages();
- }catch(e){if(seq!==loadSeq||generation!==epoch)return;$('cy371content').innerHTML='<div class="cy371-empty">No se pudieron cargar los registros. Comprueba tu conexión y pulsa Actualizar.</div>';$('cy371pages').replaceChildren();fail(e);}
 }
 const initials=name=>String(name||'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 function loanAvatar(x,showProgress){
@@ -433,7 +469,7 @@ async function loadAgenda(seq){
    <td data-label="Estado">${statePill({label,tone})}</td>${collectionActions(x.id,x.state!=='PAID',filter)}</tr>`;
  }).join('')}</tbody></table></div>`;
   renderPages();
- }catch(e){if(seq===loadSeq&&generation===epoch){$('cy371content').innerHTML='<div class="cy371-empty">No se pudo consultar la agenda. Pulsa Actualizar para reintentar.</div>';fail(e);}}
+ }catch(e){if(seq===loadSeq&&generation===epoch)boardError(e,'No se pudo consultar la agenda. Pulsa Actualizar para reintentar.');}
 }
 async function reports(){
  const seq=loadSeq,generation=epoch,request=++reportSeq;
@@ -445,7 +481,7 @@ async function reports(){
  try{
   const r=await api('cy372_financials',{p_start:start,p_end:end,p_timezone:timeZone});if(seq!==loadSeq||generation!==epoch||request!==reportSeq||view!=='reports')return;financialReport=r;
   renderFinancialReport(r);
- }catch(e){if(seq===loadSeq&&generation===epoch&&request===reportSeq){$('cy371content').innerHTML='<div class="cy371-empty">No se pudo consultar el reporte. Reintenta con «Consultar periodo».</div>';fail(e);}}
+ }catch(e){if(seq===loadSeq&&generation===epoch&&request===reportSeq)boardError(e,'No se pudo consultar el reporte. Reintenta con «Consultar periodo».');}
 }
 function financialChart(row){
  const series=[['Capital prestado',row.principal,'blue'],['Interés pactado',row.interest_agreed,'purple'],

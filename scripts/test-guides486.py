@@ -14,6 +14,7 @@ def test(browser,width):
     page=browser.new_page(viewport={'width':width,'height':844 if width<800 else 900},locale='es-PE',service_workers='block')
     page.set_default_timeout(7200)
     requests,errors,payments=[],[],[]
+    offline=False
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('dialog',lambda d:d.accept())
     def intercept(route):
@@ -39,6 +40,7 @@ def test(browser,width):
                 payments.append(data)
                 response=dict(service='STREAM_BULLS',status='ACTIVE',amount_pen=25,active_until='2099-12-31')
             elif key=='rpc/cc_portal_public_catalog_v3':
+                if offline:return route.fulfill(status=503,json={})
                 tier=paid and req.headers.get('authorization')=='Bearer test-login'
                 response=[dict(id='11111111-1111-4111-8111-111111111111',service='Netflix',title='Netflix · 30 días',description='Oferta de ejemplo',
                                duration_days=30,stock=6,price_pen=8 if tier else 15,public_price_pen=15,
@@ -99,6 +101,30 @@ def test(browser,width):
     expect(public).to_contain_text('Precio público')
     expect(public.locator('.cc486-saving')).to_have_count(0)
     shot('catalogo')
+    if width==390:
+        assert public.inner_text().count('30 días')==1
+        search=q('#cc117-search')
+        search.fill('Netflix')
+        expect(q('#cc423-suggestions option')).to_have_count(1)
+        page.evaluate("window.previousCard=document.querySelector('.cc169-offer')")
+        offline=True
+        page.evaluate('cc169RefreshCatalog(true)')
+        expect(public.locator('.cc169-buy')).to_be_disabled()
+        expect(q('.cc169-offline')).to_be_visible()
+        offline=False
+        page.evaluate('cc169RefreshCatalog(true)')
+        expect(public.locator('.cc169-buy')).to_be_enabled()
+        assert page.evaluate('previousCard.isConnected')
+        expect(search).to_be_focused()
+        offline=True
+        page.evaluate('cc169RefreshCatalog()')
+        expect(q('.cc169-result button')).to_have_count(1)
+        expect(q('.cc169-result button')).to_have_text('Volver a consultar')
+        offline=False
+        q('.cc169-result button').click()
+        expect(public).to_contain_text('Precio público')
+        expect(search).to_have_value('Netflix')
+        search.fill('')
     cta=q('#productos .cc486-subscribe')
     expect(cta).to_be_visible()
     cta.click()

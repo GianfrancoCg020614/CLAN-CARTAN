@@ -4857,7 +4857,8 @@ function controlNav(){
 function render(startAtTop=false){
  if(!app||!user)return;
  // A focus refresh or same-user JWT rotation must keep the live form and dialog.
- if(!startAtTop&&view==='book'&&catalogControl&&verified&&data.admin&&app.querySelector('.cc487-inbox form'))return;
+ if(!startAtTop&&view==='book'&&catalogControl&&verified&&data.admin&&panelSession===session()&&
+    user===session()?.userId&&app.querySelector('.cc487-inbox > section'))return;
  if(!startAtTop&&view==='external'&&!data.admin&&!app.hidden&&
     app.querySelector('#cc166-content .cc430-external :is(dialog[open],form.cc431-editor)'))return;
  // Refreshing the dashboard must not detach the owner of an active operations form.

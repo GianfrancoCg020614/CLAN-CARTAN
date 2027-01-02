@@ -78,6 +78,53 @@ def test(browser,width):
     pg.get_by_text('Registrar respuesta enviada').click()
     expect(q('section')).to_contain_text('No hay hojas')
     assert pg.evaluate('sent')==['list','open','answered','list']
+    # A failed request never commits a filter, moves a page or unlocks a second write.
+    pg.evaluate("""async () => {
+     const host=document.querySelector('main');
+     host.replaceChildren();
+     window.failNext=true;
+     window.historyCalls=[];
+     await cc487BookAdmin(host,async (path,method,body)=>{
+       const {p_action:action,p_data:data}=body;
+       historyCalls.push(body);
+       if(failNext){window.failNext=false;throw Error('fixture');}
+       await new Promise(r=>setTimeout(r,40));
+       if(action==='list'){
+         const row=folio=>({folio,tipo:'Reclamo',negocio:'Prueba',received_at:'2027-01-02T10:00:00Z'});
+         return data.before?[row(1)]:Array.from({length:20},(_,i)=>row(21-i));
+       }
+       if(action==='answered')window.failNext=true;
+       return {folio:data.folio,fecha:'2027-01-02T10:00:00Z',form:{nombre:'Ejemplo'}};
+     });
+    }""")
+    def action(name):return pg.get_by_role('button',name=name,exact=True)
+    action('Reintentar').click()
+    expect(action('Ver hoja')).to_have_count(20)
+    expect(action('Bandeja')).to_have_count(0)
+    pg.evaluate('window.failNext=true')
+    action('Ver todas').click()
+    expect(q('[role=status]')).to_contain_text('No se pudo')
+    action('Actualizar').click()
+    expect(action('Ver todas')).to_be_visible()
+    assert pg.evaluate('historyCalls.at(-1).p_data.status')=='pending'
+    action('Ver todas').click()
+    expect(action('Solo pendientes')).to_be_visible()
+    action('Anteriores').evaluate('b=>{b.click();b.click()}')
+    expect(action('Ver hoja')).to_have_count(1)
+    assert pg.evaluate('historyCalls.length')==6
+    action('Ver hoja').click()
+    action('← Volver a la bandeja').click()
+    expect(action('Más recientes')).to_be_visible()
+    assert pg.evaluate('historyCalls.at(-1).p_data')=={'status':'all','before':2}
+    action('Ver hoja').click()
+    q('form input').fill('Referencia 2')
+    action('Registrar respuesta enviada').click()
+    expect(q('section')).to_contain_text('Respuesta registrada.')
+    expect(q('form')).to_have_count(0)
+    action('Volver a la bandeja').click()
+    action('Más recientes').click()
+    expect(action('Ver hoja')).to_have_count(20)
+    assert pg.evaluate("historyCalls.filter(x=>x.p_action==='answered').length")==1
     assert not errors,errors
     print('PASS',width,'hoja, reintento, PDF, recuperación y bandeja simulada')
     pg.close()

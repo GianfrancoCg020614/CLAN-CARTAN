@@ -75,11 +75,12 @@
     }
     return rank;
   }
-  function updateSuggestions(input,query){
+  function updateSuggestions(input,query,matches){
     const suggestions=el('cc423-suggestions');
     if(!suggestions)return;
-    const list=query.trim()?rows.filter(row=>categoryMatches(row)&&score(row,query)).flatMap(row=>[service(row),normalize(row.seller_name).includes(normalize(query))&&row.seller_name]).filter(Boolean):[];
-    const choices=[...new Set(list)].sort((a,b)=>Number(normalize(b).includes(normalize(query)))-Number(normalize(a).includes(normalize(query))));
+    const key=normalize(query);
+    const list=key?matches.flatMap(row=>[service(row),normalize(row.seller_name).includes(key)&&row.seller_name]).filter(Boolean):[];
+    const choices=[...new Set(list)].sort((a,b)=>Number(normalize(b).includes(key))-Number(normalize(a).includes(key)));
     suggestions.replaceChildren(...choices.slice(0,7).map(title=>new Option(title,title)));
     const clear=el('cc423-clear');
     if(clear)clear.hidden=!input?.value;
@@ -148,7 +149,7 @@
         };
         bar.append(select);
       }
-      filter('Duración',[['','Toda duración'],...[...new Set(offers.map(o=>Number(o.duration_days)))].sort((a,b)=>a-b).map(n=>[String(n),n+' días'])],duration,v=>duration=v);
+      filter('Duración',[['','Toda duración'],...[...new Set(offers.map(o=>Number(o.duration_days)))].sort((a,b)=>a-b).map(n=>[String(n),dayLabel(n)])],duration,v=>duration=v);
       filter('Acceso',[['','Todo acceso'],...[...new Set(offers.map(type))].map(v=>[v,v])],access,v=>access=v);
       filter('Orden',[['price','Menor precio'],['duration','Mayor duración'],['seller','Proveedor A–Z']],sort,v=>sort=v);
       if(duration||access||sort!=='price')bar.append(button('Limpiar filtros',()=>{
@@ -198,6 +199,7 @@
   const flyerUrl=product=>FLYER_RE.test(product.flyer_path||'')
     ?ROOT+'/storage/v1/object/public/cc-stream-flyers/'+product.flyer_path:'';
   const seller=product=>String(product.seller_name||product.seller_display_name||'Proveedor de STREAM BULL’S').trim();
+  const dayLabel=n=>Number(n)===1?'1 día':n+' días';
   function flyer(product,cls,loading){
     const image=text('img',cls);
     image.src=flyerUrl(product);
@@ -229,7 +231,7 @@
     const details=text('dl','cc169-product-facts');
     const fact=(label,value)=>{const item=text('div','cc169-product-fact');item.append(text('dt','',label),text('dd','',value));details.append(item);};
     fact('Proveedor',seller(product));
-    fact('Vigencia',product.duration_days+' días');
+    fact('Vigencia',dayLabel(product.duration_days));
     fact('Entrega','Según condiciones de la publicación');
     fact('Modalidad','Acceso digital');
     const disclosure=text('details','cc399-conditions');
@@ -307,8 +309,11 @@
     if(serviceMark)heading.append(serviceMark);
     heading.append(button(product.title,()=>openProduct(product),'cc423-title-button'));
     body.append(heading,meta,byline);
-    const duration=Number(product.duration_days);
-    const details=[type(product)!=='Sin especificar'?type(product):'',duration>0?duration+(duration===1?' día':' días'):''].filter(Boolean);
+    const days=Number(product.duration_days),mode=type(product);
+    const title=' '+normalize(product.title)+' ';
+    // Compare complete words so that “130 días” never hides a 30-day term.
+    const details=[mode!=='Sin especificar'?mode:'',days>0?dayLabel(days):'']
+      .filter(label=>label&&!title.includes(' '+normalize(label)+' '));
     if(details.length)body.append(text('p','cc423-service-meta',details.join(' · ')));
     const priceBox=text('div','v23-card-price');
     const tier=product.price_tier==='DISTRIBUTOR';
@@ -378,22 +383,24 @@
       strip.dataset.categories=JSON.stringify(categories);
       strip.innerHTML=['Todos',...categories].map(cc117CategoryButton).join('');
     }
-    const state=revision+'|'+chosen+'|'+term+'|'+!!window.CC_V53_SESSION?.jwt+'|'+section.querySelectorAll('.cc169-result').length;
-    if(section.dataset.cc169State===state)return;
-    section.dataset.cc169State=state;
+    // The observer sees our own insertion. Only rebuild for a new state or a replaced view.
+    const state=JSON.stringify([revision,chosen,term]);
+    const current=section.querySelectorAll(':scope > .cc169-result');
+    if(current.length===1&&current[0].dataset.cc169State===state&&
+       !section.querySelector(':scope > :is(.v23-shop-note,.v23-product-grid,.v23-empty)'))return;
     // El contenido de demostración NO es inventario: reemplazarlo, nunca combinarlo.
     section.querySelectorAll('.v23-product-grid,.v23-empty,.cc169-result').forEach(n=>n.remove());
     const matches=rows.filter(categoryMatches).map(row=>({row,rank:score(row,term)}))
       .filter(x=>x.rank).sort((a,b)=>b.rank-a.rank).map(x=>x.row);
-    updateSuggestions(input,term);
+    updateSuggestions(input,term,matches);
     const count=section.querySelector('.v23-count');
     if(count)count.setAttribute('role','status');
-    if(count)count.textContent=loading?' Consultando…':loaded?matches.length+' producto'+(matches.length===1?'':'s'):' Sin verificación';
+    if(count)count.textContent=loaded?matches.length+' producto'+(matches.length===1?'':'s'):'';
     const holder=text('div','cc169-result');
-    if(loading&&!loaded)holder.append(text('p','cc169-status','Consultando publicaciones disponibles…'));
+    holder.dataset.cc169State=state;
+    if(loading&&!loaded)holder.append(text('p','cc169-status','Consultando publicaciones…'));
     else if(error) {
-      holder.append(text('p','cc169-status',error+' No se pueden confirmar compras hasta recuperar el catálogo.'));
-      holder.append(button('Volver a consultar',()=>{void refresh()},'btn'));
+      holder.append(text('p','cc169-status',error));
     } else if(!matches.length){
       holder.append(text('p','cc169-status',rows.length?
         'No encontramos servicios publicados para esta búsqueda.':
@@ -417,15 +424,14 @@
     updateAvailability(holder);
     if(authNotice)holder.append(text('p','cc169-status',authNotice));
     const controls=text('div','cc169-catalog-controls');
-    controls.append(button('↻ Actualizar catálogo',()=>{void refresh(true)},'btn cc169-refresh'));
+    if(!loading)controls.append(button(error?'Volver a consultar':'↻ Actualizar catálogo',()=>{void refresh(true)},'btn cc169-refresh'));
     if(rows.length&&window.cc391Usd)controls.append(window.cc391Usd.note());
     const book=text('a','cc487-catalog-book','Libro de Reclamaciones');
     book.href='/reclamaciones/';book.target='_blank';book.rel='noopener noreferrer';
-    holder.append(controls,book);
+    if(controls.childElementCount)holder.append(controls);
+    holder.append(book);
     const note=section.querySelector('.v23-shop-note');
     if(note)note.replaceWith(holder);else section.append(holder);
-    // Si un render antiguo reemplaza la sección, la siguiente observación reconstruye el catálogo.
-    section.dataset.cc169State=state;
   }
   function schedule(){
     if(scheduled)return;scheduled=true;
@@ -572,8 +578,8 @@
       revision++;error='';authNotice='';openCatalog();
     };
     window.cc169RefreshCatalog=refresh;
-    render();
     void refresh();
+    render();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
   else init();

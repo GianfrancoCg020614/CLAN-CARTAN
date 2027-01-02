@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {runChromeFixture} from './chrome-fixture.mjs';
 const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(fs.existsSync);
 assert.ok(chrome,'Chrome requerido');
 const js=fs.readFileSync('scripts/v169-catalogo-unico.js','utf8');
@@ -57,12 +57,9 @@ const html=[
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cc173-catalog-'));
 try{
  const file=path.join(dir,'catalog.html');fs.writeFileSync(file,html);
- const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
- '--window-size=390,844','--virtual-time-budget=2800','--dump-dom','file://'+file],
- {encoding:'utf8',timeout:28000,maxBuffer:12*1024*1024});
- assert.equal(run.status,0,'Chrome: '+String(run.stderr).slice(-700));
- const result=run.stdout.match(/<output id="cc173-catalog-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
- assert.ok(result,'Sin test V173 catálogo: '+run.stdout.slice(-500));
+ const output=await runChromeFixture(chrome,file,'cc173-catalog-smoke');
+ const result=output.match(/<output id="cc173-catalog-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
+ assert.ok(result,'Sin test V173 catálogo: '+output.slice(-500));
  assert.equal(result[1],'pass','Fallback catálogo: '+result[2]);
  console.log('PASS V173 · JWT caducado ve público, sesión renovada ve distribuidor, un catálogo y móvil.');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
