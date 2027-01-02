@@ -122,7 +122,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  if(!document.getElementById('cc169-public-catalog-script')){
   const script=document.createElement('script');script.id='cc169-public-catalog-script';
-  script.src='scripts/v169-catalogo-unico.js?v=479h1';
+  script.src='scripts/v169-catalogo-unico.js?v=487';
   script.async=false;document.head.append(script);
  }
 })();

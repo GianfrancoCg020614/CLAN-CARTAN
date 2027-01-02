@@ -21,7 +21,14 @@ assert.ok(!html.includes('onclick="cc94RequestTopup()"'),'Aún existe recarga fi
 assert.ok(html.includes("if(adminBtn)adminBtn.style.display='none'; // Accesible"),
  'El antiguo botón ADMIN aún aparece en el menú principal');
 assert.ok(html.includes('Los visitantes y afiliados ven precios públicos.'),'Precios públicos no explicados');
-assert.ok(html.includes('S/ 25 por mes')&&html.includes('S/ 20 por mes')&&html.includes('periodos anuales ya pagados'),'Condiciones mensuales e históricos no alineadas');
+const terms=fs.readFileSync('terminos/index.html','utf8');
+for(const content of [html,terms]){
+ assert.ok(content.includes('S/ 25 por un año (365 días)')&&!content.includes('S/ 25 por mes'),'Membresía anual de STREAM BULL’S');
+ assert.ok(content.includes('Las condiciones de las operaciones ya confirmadas se respetan.'),'Protección de periodos ya pagados');
+ assert.ok(!content.includes('S/ 20 por mes'),'La antigua tarifa mensual no debe anunciarse como vigente');
+}
+assert.ok(panel.includes("price(cost)+' · 30 días'")&&panel.includes("Plan anual · 365 días")&&panel.includes('code=eq.STREAM_365&is_active=eq.true'),'Vigencias y tarifas verificadas de los cuatro negocios');
+assert.ok(fs.readFileSync('scripts/v217-home.js','utf8').includes('S/ 25 al año'),'La portada muestra el precio anual');
 assert.ok(html.includes('COBRA YA, MI COCHERA y MI ALQUILER'),'Una cuenta para cuatro negocios');
 assert.ok(html.includes('id="cc93-affiliate" hidden'),'Marcador de compatibilidad no inactivo');
 assert.ok(/scripts\/v151-portal-polish[.]js[?]v=[0-9]+/.test(html),'El portal conserva versión antigua en caché');

@@ -10,7 +10,10 @@ const audit=fs.readFileSync('supabase/migrations/20261021074000_v158_wallet_audi
 const logo=fs.readFileSync('assets/mi-cochera-logo.svg','utf8');
 const readme=fs.readFileSync('docs/CONTINUIDAD-V157-LEMON-PRIMERO-ESTADO-PRESERVADO.md','utf8');
 function required(content,needle){assert.ok(content.includes(needle),'Missing: '+needle);}
-assert.match(html,/V(?:158|160|161)-20261021/);required(html,'cc158-cochera-card');
+// Validate the deployed module, independently of the registration terms revision.
+const release=html.match(/<meta name="cc-deploy-version" content="V(\d+)[a-z0-9]*-(\d{8})">/);
+assert.ok(release&&Number(release[1])>=158&&Number(release[2])>=20261021,'MI COCHERA requiere V158 o posterior');
+required(html,'cc158-cochera-card');
 required(html,'Ingresar a Mi Cochera');
 assert.match(html,/scripts\/v158-mi-cochera\.js\?v=\d+/, 'MI COCHERA: falta carga del módulo versionado');
 assert.match(html,/styles\/v158-mi-cochera\.css\?v=\d+/);
