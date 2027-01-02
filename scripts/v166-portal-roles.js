@@ -171,6 +171,12 @@ function openCatalog(){
  if(typeof window.cc77Store==='function'){app.hidden=true;window.cc77Store();addReturnControl();return;}
  notice('El catálogo público está temporalmente inaccesible.');
 }
+// An explicit second tap returns to the start without remounting a form.
+function focusCurrentSection(){
+ closePanelMenu();
+ const workspace=app?.querySelector('.cc166-workspace');
+ if(workspace)workspace.scrollTop=0;
+}
 function closePanelMenu(){
  app?.classList.remove('sb389-menu-open');if(streamContext&&matchMedia('(max-width:850px)').matches)app?.querySelector('.cc166-sidebar')?.setAttribute('inert','');app?.querySelector('[data-sb389-menu]')?.setAttribute('aria-expanded',String(!matchMedia('(max-width:850px)').matches&&!app?.classList.contains('sb389-collapsed')));
  app?.classList.remove('cc308-menu-open');
@@ -476,7 +482,7 @@ function renderNav(){
   for(const [id,icon,labelText] of items){
    const selected=view===id||(id==='businesses'&&view.startsWith('business:'))||
     (id==='stream-operations'&&view==='business:STREAM_BULLS');
-   const b=button('',()=>view===id?closePanelMenu():nav(id),'cc166-navitem'+(selected?' selected':''));
+   const b=button('',()=>view===id?focusCurrentSection():nav(id),'cc166-navitem'+(selected?' selected':''));
    b.setAttribute('aria-current',selected?'page':'false');
    b.setAttribute('aria-label',labelText);b.title=labelText;
    const iconHolder=make('span','cc407-nav-icon');
@@ -512,7 +518,7 @@ function renderNav(){
   for(const [id,label] of labels){
    const item=itemsById.get(id);
    if(!item)continue;
-   const link=button('',()=>view===id?closePanelMenu():nav(id),'sp-mobile-link');
+   const link=button('',()=>view===id?focusCurrentSection():nav(id),'sp-mobile-link');
    const glyph=make('span','');
    glyph.setAttribute('aria-hidden','true');
    glyph.append(window.CCIcons?.node(navIcons[id])||item[1]);
@@ -727,7 +733,7 @@ function adminSectionTabs(items,current,choose){
  const nav=make('nav','cc175-tabs');nav.setAttribute('aria-label','Secciones de administración');
  for(const [id,label] of items){
   const selected=current===id;
-  const b=button(label,()=>{if(id===current)return;navigationHistory.push({view,walletTab,stream:streamContext});choose(id);},'cc175-tab'+(selected?' selected':''));
+  const b=button(label,()=>{if(id===current)return focusCurrentSection();navigationHistory.push({view,walletTab,stream:streamContext});choose(id);},'cc175-tab'+(selected?' selected':''));
   b.setAttribute('aria-pressed',String(selected));nav.append(b);
  }
  return nav;
@@ -2079,7 +2085,22 @@ function reviewCheckout(item,offer,wallet){
   'Se descontará el importe de tu billetera CLAN CARTAN. Si se requiere activación, podrás contactar al vendedor desde el comprobante.');
  const submit=addPanelIcon(button(insufficient?'Recargar billetera':'Pagar '+price(amount),()=>node.close(insufficient?'wallet':'pay'),'cc-sale-submit'),'wallet');
  const cancel=button('Cancelar',()=>node.close(),'cc-checkout-cancel');
- node.append(head,details,bill,note,submit,cancel);
+ const rules=make('details','cc487-conditions');
+ const terms=make('p','','');
+ const policy=make('a','','Términos de CLAN CARTAN');
+ policy.href='/terminos/';policy.target='_blank';policy.rel='noopener noreferrer';
+ rules.append(make('summary','','Condiciones de la compra'),terms,policy);
+ let loading=false;
+ rules.addEventListener('toggle',async()=>{
+  if(!rules.open||loading)return;
+  loading=true;terms.textContent='Consultando condiciones del proveedor…';
+  try{
+   const result=await api('rpc/cc422_catalog_terms','POST',{p_product_id:item.id});
+   if(result!==null&&typeof result!=='string')throw Error();
+   terms.textContent=result||'El proveedor no añadió condiciones específicas.';
+  }catch{loading=false;terms.textContent='No pudimos consultar las condiciones. Cierra y abre esta sección para reintentar antes de pagar.';}
+ });
+ node.append(head,details,bill,note,rules,submit,cancel);
  document.body.append(node);
  return new Promise(resolve=>{
   const stop=()=>{if(node.open)node.close();};
@@ -2733,6 +2754,10 @@ function publish(page){
   service.closest('label').after(...fields);
   window.ccCatalogArt?.picker(form);
  }
+ const reminder=make('p','cc166-note','Publica solo servicios con autorización de distribución. Indica quién vende, qué incluye el precio, las restricciones de uso y el plazo de entrega. ');
+ const policies=make('a','','Revisar los términos');
+ policies.href='/terminos/';policies.target='_blank';policies.rel='noopener noreferrer';
+ reminder.append(policies);form.append(reminder);
  const save=make('button','cc166-primary','Publicar servicio');save.type='submit';form.append(save);
  form.addEventListener('submit',e=>{e.preventDefault();void publishSave(new FormData(form),save);});
  window.cc170Flyers?.attachForm(form);
@@ -4743,7 +4768,7 @@ function controlNav(){
  showFinder=null;
  const items=!verified?[]:data.admin?
   [['listings','Publicaciones'],['home','Resumen'],['categories','Categorías'],['admin','Usuarios'],['businesses','Plataformas'],['courtesy','Cortesías'],['external','Cuentas externas'],
-   ['finance','Finanzas'],['recharges','Recargas'],['bonuses','Bonos'],['support','Soporte'],['approvals','Súper resellers'],['sales','Pedidos'],['delivery-admin','Entregas y códigos']]:
+   ['finance','Finanzas'],['recharges','Recargas'],['bonuses','Bonos'],['support','Soporte'],['book','Libro de Reclamaciones'],['approvals','Súper resellers'],['sales','Pedidos'],['delivery-admin','Entregas y códigos']]:
   data.super?[['publish','Mis publicaciones'],['delivery','Mis cuentas'],['sales','Mis ventas'],['mailboxes','Mis correos'],['delivery-requests','Solicitudes']]:[];
  const page=el('cc166-content');
  app.dataset.catalog='true';
@@ -4772,7 +4797,7 @@ function controlNav(){
  const business=data.admin&&(services.some(([code])=>view==='business:'+code)||['stream-operations','recharge-mail','attention'].includes(view));
  if(!business&&!items.some(([id])=>view===id)&&!(view==='supplier-onboarding'&&!data.admin))view=items[0][0];
  const current=business?'businesses':view==='supplier-onboarding'?'publish':view;
- const symbols={...navIcons,listings:'store',categories:'grid',businesses:'building',courtesy:'gift',sales:'bag',bonuses:'coins'};
+ const symbols={...navIcons,book:'file',listings:'store',categories:'grid',businesses:'building',courtesy:'gift',sales:'bag',bonuses:'coins'};
  const shortcuts=data.admin?['listings','admin','sales','recharges']:['publish','delivery','sales','delivery-requests'];
  const shortNames={listings:'Catálogo',publish:'Publicar',sales:'Pedidos',delivery:'Mis cuentas','delivery-requests':'Solicitudes'};
  const tabs=make('nav','cc-control-tabs');
@@ -4832,6 +4857,7 @@ function controlNav(){
 function render(startAtTop=false){
  if(!app||!user)return;
  // A focus refresh or same-user JWT rotation must keep the live form and dialog.
+ if(!startAtTop&&view==='book'&&catalogControl&&verified&&data.admin&&app.querySelector('.cc487-inbox form'))return;
  if(!startAtTop&&view==='external'&&!data.admin&&!app.hidden&&
     app.querySelector('#cc166-content .cc430-external :is(dialog[open],form.cc431-editor)'))return;
  // Refreshing the dashboard must not detach the owner of an active operations form.
@@ -4881,6 +4907,13 @@ function render(startAtTop=false){
  if(view.startsWith('business:')){businessPage(page,view.slice('business:'.length));return;}
  switch(view){
  case 'categories':if(catalogControl&&verified&&data.admin)manageCategories(page);break;
+ case 'book':
+  if(catalogControl&&verified&&data.admin){
+   const host=make('section','cc487-inbox');page.append(host);
+   if(window.cc487BookAdmin)void window.cc487BookAdmin(host,api);
+   else host.textContent='No cargó la bandeja. Vuelve a abrir el panel.';
+  }
+  break;
  case 'listings':if(catalogControl&&verified&&data.admin)controlListings(page);break;
  case 'stream-operations':streamOperations(page);break;
  case 'external':if(verified)externalControl(page);else title(page,'Cuentas externas','Verificando tu acceso…');break;

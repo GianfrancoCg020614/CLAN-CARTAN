@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>Libro de Reclamaciones · CLAN CARTAN</title>
+<link rel="stylesheet" href="/styles/public-487.css?v=487">
+<script defer src="/scripts/book-487.js?v=487"></script>
+</head>
+<body><main>
+<a class="brand" href="/"><img width="40" height="40" alt="" src="/assets/cartan-app.svg">CLAN CARTAN</a>
+<header><h1>Libro de Reclamaciones</h1>
+<p>CLAN CARTAN E.I.R.L. · RUC 20612272078<br>Establecimiento virtual · www.clancartan.com</p>
+<p>Recibirás una respuesta por escrito en un plazo máximo de <strong>15 días hábiles improrrogables</strong>. Puedes presentar tu hoja sin iniciar sesión y sin costo.</p></header>
+<noscript>Activa JavaScript para registrar la hoja o solicita asistencia a clancartan@gmail.com.</noscript>
+<form id="recover" hidden>
+<h2>Abre tu constancia</h2><label>Número del documento registrado<input name="documento" maxlength="32" required autocomplete="off"></label>
+<button>Ver mi hoja</button> <a href="/reclamaciones/">Presentar otra hoja</a>
+</form>
+<form id="claim" autocomplete="off">
+<h2>Hoja de reclamación</h2>
+<p>Los campos son obligatorios salvo indicación. Verifica el correo antes de enviar. Evita incluir contraseñas, códigos de acceso o datos de tarjetas.</p>
+<fieldset><legend>1. Identificación del consumidor</legend>
+<label class="wide">Nombres y apellidos<input name="nombre" autocomplete="name" maxlength="180" required></label>
+<label>Tipo de documento<select name="identificacion" required><option>DNI</option><option>CE</option><option>Pasaporte</option><option>Otro</option></select></label>
+<label>Número de documento<input name="documento" minlength="3" maxlength="32" required></label>
+<label class="wide">Domicilio completo<input name="domicilio" autocomplete="street-address" maxlength="350" required></label>
+<label>Teléfono<input name="telefono" type="tel" autocomplete="tel" minlength="5" maxlength="32" required></label>
+<label>Correo para la respuesta<input name="correo" type="email" maxlength="254" autocomplete="email" required></label>
+<label>¿Eres menor de edad?<select name="menor"><option>No</option><option>Sí</option></select></label>
+<label hidden>Nombre del padre, madre o tutor<input name="representante" maxlength="180"></label>
+</fieldset>
+<fieldset><legend>2. Producto o servicio contratado</legend>
+<label>Negocio<select name="negocio"><option>CLAN CARTAN</option><option>STREAM BULL’S</option><option>COBRA YA</option><option>MI COCHERA</option><option>MI ALQUILER</option></select></label>
+<label>Tipo<select name="bien"><option>Servicio</option><option>Producto</option></select></label>
+<label class="wide">Monto reclamado en soles, si corresponde<input inputmode="decimal" placeholder="0.00" name="monto" pattern="[0-9]{1,12}([.,][0-9]{1,2})?" maxlength="15"></label>
+<label class="wide">Descripción del producto o servicio<textarea name="descripcion" rows="2" maxlength="600" required></textarea></label></fieldset>
+<fieldset><legend>3. Motivo y pedido</legend>
+<label class="wide">Tipo de solicitud<select name="tipo" required><option value="">Selecciona una opción</option><option>Reclamo</option><option>Queja</option></select></label>
+<p class="wide">El <strong>reclamo</strong> expresa disconformidad con un producto o servicio. La <strong>queja</strong> se refiere a la atención recibida u otro malestar sin relación directa con el producto o servicio.</p>
+<label class="wide">Detalle de lo sucedido<textarea name="detalle" maxlength="3500" rows="5" required></textarea></label>
+<label class="wide">¿Qué solución solicitas?<textarea name="pedido" rows="3" maxlength="2200" required></textarea></label>
+</fieldset>
+<p>La presentación de esta hoja no impide acudir a otras vías de solución de controversias ni es requisito previo para denunciar ante Indecopi.</p>
+<p>Usaremos estos datos para registrar tu caso, responderte y conservar la hoja por al menos dos años conforme a ley. Consulta la <a href="/privacidad/" target="_blank" rel="noopener">Política de privacidad</a>. Tu envío deja constancia de tu declaración electrónica. No necesitas adjuntar tu firma.</p>
+<button type="submit">Registrar y ver mi copia</button>
+</form>
+<p role="status" aria-live="polite" id="book-status"></p>
+<section hidden id="receipt" tabindex="-1"><div id="sheet"></div><button type="button" id="print">Imprimir o guardar PDF</button> <a href="/reclamaciones/">Nueva hoja</a></section>
+<footer>Si necesitas ayuda para registrar tu hoja, escribe a <a href="mailto:clancartan@gmail.com">clancartan@gmail.com</a>. <a href="/">Volver al inicio</a></footer>
+</main></body></html>

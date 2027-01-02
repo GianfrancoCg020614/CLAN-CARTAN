@@ -15,6 +15,7 @@ export function sellerFixture(mode='super'){
   inspectFile:()=>{__inspectCalls++;return new Promise(resolve=>window.__resolveInspect=resolve)},upload:async()=>{__uploads++}};
  window.cc169OpenCatalog=()=>{__catalog++;document.querySelector('#cc166-panel').hidden=true};window.open=url=>{__whatsapp=url;return {}};
  const original=cc80.api;cc80.api=async(p,m,b)=>{
+  if(p.startsWith('cc_user_details?'))return [{phone_e164:'+51912345678'}];
   if(p.startsWith('cc_portal_stream_products?'))return __products;
   if(p==='rpc/cc_portal_my_stream_orders')return orders;
   if(p==='rpc/cc_portal_publish_stream_product_v2'){__mutations.push({p,b});return new Promise(resolve=>window.__resolvePublish=()=>{const id='10000000-0000-4000-8000-000000000001';__products.push({id,seller_id:'fixture-user',title:b.p_title,service:b.p_service,price_pen:b.p_price_pen,stock:b.p_stock,status:'ACTIVE'});resolve(id);});}
@@ -27,14 +28,14 @@ export function sellerFixture(mode='super'){
  try{
  if(${JSON.stringify(mode)}==='super'){
   go('Mis publicaciones');let form=q('#cc166-publish-form');
-  for(const [key,value] of Object.entries({title:'Servicio ficticio',days:'30',price:'12',distributor:'8',cost:'6',stock:'5',whatsapp:'51912345678',description:'Descripción de prueba'}))form.elements.namedItem(key).value=value;
+  for(const [key,value] of Object.entries({title:'Servicio ficticio',days:'30',price:'12',distributor:'8',cost:'6',stock:'5',description:'Descripción de prueba'}))form.elements.namedItem(key).value=value;
   const transfer=new DataTransfer();transfer.items.add(new File([new Uint8Array([137,80,78,71,13,10,26,10])],'fixture.png',{type:'image/png'}));form.elements.namedItem('flyer').files=transfer.files;
   const originalForm=form;window.cc166RefreshPanel();await wait(130);form=q('#cc166-publish-form');
   checks.publicationDraft=form.elements.namedItem('title').value==='Servicio ficticio'&&form.elements.namedItem('price').value==='12';
   checks.flyerPreserved=form===originalForm&&form.elements.namedItem('flyer').files[0]?.name==='fixture.png';
   submit(form);submit(form);await wait(30);checks.oneValidation=__inspectCalls===1;
   if(window.__resolveInspect)window.__resolveInspect();await wait(30);
-  checks.singlePublication=__mutations.filter(x=>x.p.includes('publish_stream')).length===1;
+  checks.registeredPhone=__mutations[0]?.b.p_whatsapp==='51912345678';checks.singlePublication=__mutations.filter(x=>x.p.includes('publish_stream')).length===1;
   window.cc166RefreshPanel();await wait(130);form=q('#cc166-publish-form');checks.publicationBusy=form.querySelector('button[type=submit]').disabled;
   submit(form);await wait(20);checks.stillSinglePublication=__mutations.filter(x=>x.p.includes('publish_stream')).length===1;
   if(window.__resolvePublish)window.__resolvePublish();await wait(150);
@@ -45,18 +46,18 @@ export function sellerFixture(mode='super'){
   delivery=q('[data-delivery-order="seller-pending"]');checks.deliveryBusy=delivery?.disabled===true;
   delivery?.dispatchEvent(new Event('click'));await wait(20);checks.singleDelivery=__mutations.filter(x=>x.p.includes('mark_stream')).length===1;
   if(window.__resolveDelivery)window.__resolveDelivery();await wait(150);delivery=q('[data-delivery-order="seller-pending"]');
-  checks.deliveryConfirmed=delivery?.disabled===true&&delivery?.textContent==='Entregado'&&q('#cc166-content').textContent.includes('Entrega marcada como completada.');
+  checks.deliveryConfirmed=!delivery&&q('.cc-book-sale[data-tone=active] .cc480-badge')?.textContent==='Entregado'&&q('#cc166-content').textContent.includes('Entrega marcada como completada.');
  }else{
   go('Negocios');all('#cc166-content button').find(x=>x.textContent==='Recargar billetera').click();await wait(50);
   checks.rechargeRoute=q('.cc175-tab.selected')?.textContent==='Recarga manual';
-  q('.cc177-back').click();checks.rechargeBack=q('.cc166-section-title h2')?.textContent.startsWith('Negocios');
+  q('.cc177-back').click();checks.rechargeBack=q('.cc166-section-title h2')?.textContent==='Mis negocios'&&all('.cc167-tabs button').length===4;
   go('Mis compras');checks.onlyOwnPurchases=all('.cc167-order-row').length===2&&!q('#cc166-content').textContent.includes('Pedido ajeno');
   const filter=q('[aria-label="Filtrar mis compras por estado"]');if(filter){filter.value='REFUNDED';filter.dispatchEvent(new Event('change'));}
-  checks.emptyFilter=all('.cc167-order-row').length===0&&q('#cc166-content').textContent.includes('No hay compras con este estado.');
+  checks.emptyFilter=all('.cc167-order-row').length===0&&q('.cc-book-empty:not([hidden]) strong')?.textContent==='No hay pedidos en este estado.';
   window.cc166RefreshPanel();await wait(130);checks.purchaseFilterPreserved=q('[aria-label="Filtrar mis compras por estado"]')?.value==='REFUNDED';
   const next=q('[aria-label="Filtrar mis compras por estado"]');if(next){next.value='PAID_AWAITING_DELIVERY';next.dispatchEvent(new Event('change'));}
   checks.pendingPurchase=all('.cc167-order-row').length===1&&q('.cc167-order-row')?.textContent.includes('own-pending');
-  [...document.querySelectorAll('.cc167-order-row button')].find(b=>b.textContent==='Notificar vendedor')?.click();checks.sellerContact=__whatsapp.startsWith('https://wa.me/51912345678?text=');
+  const chat=q('.cc167-order-row a.cc-sale-wa');checks.sellerContact=chat?.href.startsWith('https://wa.me/51912345678?text=')&&decodeURIComponent(chat.href).includes('own-pending')&&chat.rel.includes('noreferrer');
   go('Catálogo');checks.catalogOpens=__catalog===1&&q('#cc166-panel').hidden;
   q('#cc177-return-panel button')?.click();checks.catalogReturn=!q('#cc166-panel').hidden;
   checks.noSellerControls=!all('.cc166-navitem').some(x=>/Mis publicaciones|Mis ventas|Usuarios/.test(x.textContent));

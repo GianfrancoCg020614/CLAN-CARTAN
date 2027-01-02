@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {runChromeFixture} from './chrome-fixture.mjs';
 const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(fs.existsSync);
 assert.ok(chrome,'Chrome requerido');
 const js=fs.readFileSync('scripts/v166-portal-roles.js','utf8');
@@ -32,11 +32,11 @@ const probe=[
  'const dashboardTabs=document.querySelectorAll("#cc166-content .cc167-tab").length===0;',
  '[...document.querySelectorAll(".cc166-navitem")].find(b=>b.textContent.includes("Negocios"))?.click();',
  'const tab=document.querySelectorAll("#cc166-content .cc167-tab")[1];tab?.click();',
- 'const oldBusiness=x("cc166-content")?.textContent.includes("COBRA YA");',
+ 'const business=()=>document.querySelector(".cc167-tab[aria-pressed=true] strong")?.textContent==="COBRA YA"&&document.querySelector(".cc484-membership")?.textContent.includes("COBRA YA");const oldBusiness=!!business();',
  'const previousJwt=window.CC_V53_SESSION.jwt;',
  'window.CC_V53_SESSION.jwt="jwt-after";window.cc166OpenPanel();',
  'setTimeout(()=>{try{',
- 'const stayedBusiness=x("cc166-content")?.querySelector(".cc166-section-title h2")?.textContent==="COBRA YA";',
+ 'const stayedBusiness=!!business();',
  'const newSessionUsed=previousJwt!==window.CC_V53_SESSION.jwt;',
  'const stillOnePanel=document.querySelectorAll("#cc166-panel").length===1&&initialCount===1;',
  'window.cc166OpenStreamMembership();',
@@ -65,12 +65,9 @@ const html=[
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cc173-session-'));
 try{
  const file=path.join(dir,'session.html');fs.writeFileSync(file,html);
- const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
- '--window-size=390,844','--virtual-time-budget=2800','--dump-dom','file://'+file],
- {encoding:'utf8',timeout:28000,maxBuffer:12*1024*1024});
- assert.equal(run.status,0,'Chrome falló: '+String(run.stderr).slice(-450));
- const result=run.stdout.match(/<output id="cc173-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
- assert.ok(result,'Sin resultado de sesión V173: '+run.stdout.slice(-470));
+ const output=await runChromeFixture(chrome,file,'cc173-smoke');
+ const result=output.match(/<output id="cc173-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
+ assert.ok(result,'Sin resultado de sesión V173: '+output.slice(-470));
  assert.equal(result[1],'pass','V173: '+result[2]);
  console.log('PASS V174 · mismo panel tras renovación JWT, negocios sin redundancia y acceso invitado.');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}

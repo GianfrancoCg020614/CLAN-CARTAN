@@ -46,7 +46,8 @@ try{
    const landscape=await evaluate("getComputedStyle(document.querySelector('#cc77home')).backgroundImage");
    assert.match(landscape,theme==='light'?/day-landscape-v305\.avif/:/night-landscape-v304\.avif/);
    const banner=await evaluate("getComputedStyle(document.querySelector('#cc77home .cc77intro'),'::before').backgroundImage");
-   assert.match(banner,theme==='light'?/day-landscape-v305\.avif/:/cc-home-moon-v450\.webp/);
+   assert.match(banner,theme==='light'?/day-landscape-v305\.avif/:/night-landscape-v304\.avif/);
+   assert.ok(await evaluate("document.querySelector('.cc77intro .cc487-scene img')?.naturalWidth>=800"),'Emblema tridimensional sin cargar');
    const cardBackgrounds=await evaluate("[...document.querySelectorAll('#cc77home .cc77cards>article')].map(card=>getComputedStyle(card).backgroundImage)");
    assert.equal(new Set(cardBackgrounds).size,4,'Cada negocio debe tener un fondo propio');
    const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(`artifacts/v304/${width}-${theme}.png`,Buffer.from(shot.data,'base64'));results.push(check);

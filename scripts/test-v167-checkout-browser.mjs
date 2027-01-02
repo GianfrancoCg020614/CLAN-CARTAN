@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {runChromeFixture} from './chrome-fixture.mjs';
 const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(fs.existsSync);
 assert.ok(chrome,'Chrome requerido');
 const panel=fs.readFileSync('scripts/v166-portal-roles.js','utf8');
@@ -48,7 +48,7 @@ const check=[
  'const usedOriginal=window.__catalogOpen>=1&&$("#cc166-panel")?.hidden===true;',
  'const singleCatalog=$$(".cc169-offer").length===1&&$$(".cc167-product").length===0;',
  'const button=$(".cc169-offer .cc169-buy");button?.click();',
- 'setTimeout(()=>{if(!window.__calls.length) $(".cc-checkout .cc-sale-submit")?.click()},100);',
+ 'let consent=false;setTimeout(()=>{const pay=$(".cc-checkout[open] .cc-sale-submit");consent=!!pay&&window.__calls.length===0;pay?.click();pay?.click()},100);',
  'setTimeout(()=>{',
  'const chargedOnce=window.__calls.length===1;',
  'const payload=window.__calls[0]?.body;',
@@ -57,7 +57,7 @@ const check=[
  'const notify=[...$$(".cc167-receipt a.cc-sale-wa")].some(b=>b.textContent.includes("WhatsApp"));',
  'const noOverflow=document.documentElement.scrollWidth<=innerWidth+5;',
  'const debug={count:$(".cc169-offer").length,status:$(".cc169-status")?.textContent?.slice(0,130)||null,catalogText:$("#productos")?.textContent?.slice(0,250)||null,bridge:typeof window.cc169OpenCatalog};',
- 'const checks={role,noPublish,noDuplicateTabs,top,usedOriginal,singleCatalog,chargedOnce,correctPrice,receipt,notify,noOverflow,debug};',
+ 'const checks={role,noPublish,noDuplicateTabs,top,usedOriginal,singleCatalog,consent,chargedOnce,correctPrice,receipt,notify,noOverflow,debug};',
  'const out=document.createElement("output");out.id="cc167-smoke";out.dataset.status=Object.values(checks).filter(v=>typeof v==="boolean").every(Boolean)?"pass":"fail";out.textContent=JSON.stringify(checks);document.body.append(out);',
  '},650);',
  '},270);',
@@ -79,22 +79,9 @@ const html=[
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cc169-checkout-'));
 try{
  const file=path.join(dir,'checkout.html');fs.writeFileSync(file,html);
- const run=spawnSync('python3',['-c',`
-import sys
-from playwright.sync_api import sync_playwright
-with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=sys.argv[1],args=['--no-sandbox'])
- page=browser.new_page(viewport=dict(width=390,height=844))
- page.on('pageerror',lambda e:print(e,file=sys.stderr))
- page.route('**/*',lambda r:r.fulfill(path=sys.argv[2]) if r.request.url=='https://example.test/' else r.abort())
- page.goto('https://example.test/',wait_until='domcontentloaded')
- page.wait_for_timeout(2500)
- print(page.content())
- browser.close()
-`,chrome,file],{encoding:'utf8',timeout:30000,maxBuffer:12*1024*1024});
- assert.equal(run.status,0,'Chrome falló: '+String(run.stderr).slice(-500));
- const mark=run.stdout.match(/<output id="cc167-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
- assert.ok(mark,'No se ejecutó checkout sintético. Estado: '+(run.stdout.match(/<output id="cc167-debug"[^>]*>[^<]*/)?.[0]||'ausente')+' / HTML: '+run.stdout.slice(-1700));
+ const output=await runChromeFixture(chrome,file,'cc167-smoke');
+ const mark=output.match(/<output id="cc167-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
+ assert.ok(mark,'No se ejecutó checkout sintético. Estado: '+(output.match(/<output id="cc167-debug"[^>]*>[^<]*/)?.[0]||'ausente')+' / HTML: '+output.slice(-1700));
  assert.equal(mark[1],'pass','Fallo en compra desde catálogo único: '+mark[2]);
  console.log('PASS checkout V169 · AFILIADO compra desde catálogo público, recibo y WhatsApp.');
 }finally{fs.rmSync(dir,{force:true,recursive:true});}

@@ -419,7 +419,9 @@
     const controls=text('div','cc169-catalog-controls');
     controls.append(button('↻ Actualizar catálogo',()=>{void refresh(true)},'btn cc169-refresh'));
     if(rows.length&&window.cc391Usd)controls.append(window.cc391Usd.note());
-    holder.append(controls);
+    const book=text('a','cc487-catalog-book','Libro de Reclamaciones');
+    book.href='/reclamaciones/';book.target='_blank';book.rel='noopener noreferrer';
+    holder.append(controls,book);
     const note=section.querySelector('.v23-shop-note');
     if(note)note.replaceWith(holder);else section.append(holder);
     // Si un render antiguo reemplaza la sección, la siguiente observación reconstruye el catálogo.

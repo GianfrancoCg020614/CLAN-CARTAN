@@ -62,7 +62,11 @@ def test(browser,width):
     page.evaluate("CCTheme.set('dark')")
     page.wait_for_timeout(1100)
     page.evaluate("document.querySelector('.cc447-directory').scrollIntoView()")
+    expect(q('.cc487-book-link')).to_be_visible()
+    expect(q('.cc217-stream')).to_contain_text('S/ 25 al año')
     shot('inicio')
+    page.evaluate("document.querySelector('#cc77home').scrollTo({top:0,behavior:'instant'})")
+    shot('portada')
     assert not requests
     for key in ['cobra','cochera','alquiler','stream']:
         btn=q('.cc217-'+key+' .cc486-watch')
@@ -71,10 +75,13 @@ def test(browser,width):
         v=q('dialog.cc486-viewer video')
         expect(v).to_be_visible()
         page.wait_for_function("document.querySelector('.cc486-viewer video')?.currentTime>0.1")
-        assert v.evaluate('v=>v.duration')==12
+        assert v.evaluate('v=>v.duration===20 && v.videoWidth===900 && v.videoHeight===1120 && v.muted && v.controls')
+        assert v.evaluate("v=>v.poster.endsWith('.jpg?v=487')")
         assert requests[-1]==key+'.mp4'
         if key=='stream':
-            v.evaluate('v=>{v.currentTime=6;v.pause()}')
+            v.evaluate('v=>{v.pause();v.currentTime=5}')
+            page.wait_for_function("!document.querySelector('dialog.cc486-viewer video').seeking")
+            expect(q('#cc486-steps')).to_contain_text('Netflix, Disney+ o ChatGPT')
             shot('guia')
         page.keyboard.press('Escape')
         expect(q('.cc486-viewer')).to_have_count(0)

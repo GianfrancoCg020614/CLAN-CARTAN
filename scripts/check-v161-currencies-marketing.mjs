@@ -11,7 +11,7 @@ test(html,'Autorizo comunicaciones publicitarias de CLAN CARTAN por correo y Wha
 test(html,"marketing_consent:document.getElementById('cc161-marketing').checked");
 test(html,"invite_business:invitationCode?(invitationCode.startsWith('CLAN')?null");
 test(html,"preferred_service:document.getElementById('cc111-business').value");
-test(html,"terms_version:'V161-20261021'");
+test(html,"terms_version:'V487-20270102'");
 test(html,'scripts/v161-global-currency-flags.js?v=161');
 test(html,'scripts/v161-marketing-account.js?v=161');
 test(html,'cc161MountMarketingConsent?.()');

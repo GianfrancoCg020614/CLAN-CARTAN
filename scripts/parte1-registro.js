@@ -5,9 +5,9 @@
 (function(root){
 'use strict';
 const POLICY=Object.freeze({
- termsVersion:'V161-20261021',
- privacyVersion:'V161-20261021',
- dataProcessingVersion:'V164-20261023'
+ termsVersion:'V487-20270102',
+ privacyVersion:'V487-20270102',
+ dataProcessingVersion:'V487-20270102'
 });
 const trim=value=>String(value??'').trim();
 const allowed=new Set(['STREAM_BULLS','COBRA_YA','MI_COCHERA','MI_ALQUILER']);

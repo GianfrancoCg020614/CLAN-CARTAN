@@ -1,11 +1,23 @@
 import {spawn} from 'node:child_process';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
 
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 // Wait for the actual asynchronous result. Virtual time can finish while Blob I/O is pending.
 export async function runChromeFixture(chrome,file,marker,{timeout=25000}={}){
+ // Serve only the synthetic document on a fresh loopback origin. Some Chrome
+ // installations block file: navigation, and checkout needs a secure context.
+ const body=await readFile(file);
+ const server=createServer((req,res)=>{
+  if(req.method!=='GET'||req.url!=='/'){res.writeHead(404).end();return;}
+  res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store',
+    'content-security-policy':"connect-src 'none'; form-action 'none'; frame-src 'none'; img-src data: blob:"});
+  res.end(body);
+ });
+ await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port+'/';
  const browser=spawn(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
   '--no-first-run','--remote-debugging-port=0','--window-size=390,844',
   '--user-data-dir='+path.join(path.dirname(file),'chrome-profile'),'about:blank'],
@@ -25,7 +37,7 @@ export async function runChromeFixture(chrome,file,marker,{timeout=25000}={}){
    });
   });
   const debug=new URL(endpoint);
-  const targetResponse=await fetch('http://'+debug.host+'/json/new?'+pathToFileURL(file).href,
+  const targetResponse=await fetch('http://'+debug.host+'/json/new?'+encodeURIComponent(origin),
    {method:'PUT',signal:AbortSignal.timeout(5000)});
   if(!targetResponse.ok)throw Error('Cannot open Chrome fixture: '+targetResponse.status);
   const target=await targetResponse.json();
@@ -59,6 +71,7 @@ export async function runChromeFixture(chrome,file,marker,{timeout=25000}={}){
   }
   throw Error('Fixture did not finish: '+await evaluate('document.body?.innerHTML.slice(-2000)'));
  }finally{
+  server.close();server.closeAllConnections();
   socket?.close();
   if(browser.exitCode===null){
    browser.kill('SIGTERM');

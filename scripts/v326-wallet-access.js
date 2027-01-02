@@ -76,7 +76,7 @@ function catalogAction(){
  if(!b){
   b=node('button','cc326-distributor-cta cc486-subscribe');
   b.type='button';
-  b.append(node('strong','','Suscribirme'),node('span','','Ver precios de distribuidor'));
+  b.append(node('strong','','Suscribirme'),node('span','','S/ 25 al año · Precio de distribuidor'));
   b.addEventListener('click',()=>void open());host.append(b);
  }
 }
@@ -95,7 +95,7 @@ function drawDialog(){
  set(dialog.querySelector('[data-field=balance]'),balance===null?(error||'Consultando…'):money(balance));
  set(dialog.querySelector('[data-field=shortfall]'),needsReview||shortfall===null?'Por verificar':money(shortfall));
  pay.disabled=paying||quoting||needsReview||balance===null||shortfall>0;
- set(pay,paying?'Procesando…':'Activar por '+money(quote.amount));
+ set(pay,paying?'Procesando…':'Activar un año por '+money(quote.amount));
  const recharge=dialog.querySelector('[data-action=recharge]');recharge.hidden=recovery||shortfall===0;recharge.disabled=paying;
  dialog.querySelector('[data-action=close]').disabled=paying;
  set(dialog.querySelector('[data-pending]'),context()?.pendingRecharge?'Recarga en verificación. Solo puedes utilizar el saldo ya confirmado.':'');

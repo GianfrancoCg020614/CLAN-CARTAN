@@ -1,0 +1,32 @@
+@font-face{font-family:Jakarta;src:url(/assets/lumen/jakarta.woff2) format("woff2");font-weight:200 800;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;padding:0 16px 40px;font:16px/1.56 system-ui,sans-serif;color:#c5d7ec;background:radial-gradient(ellipse 80% 540px at 80% 0,#23356a,transparent),#071123;color-scheme:dark}
+main{max-width:810px;margin:auto}
+.brand{display:flex;gap:10px;align-items:center;margin:26px 0;font:800 19px Jakarta,system-ui;color:white;text-decoration:none;letter-spacing:-.04em}
+.brand img{border-radius:12px}
+header{border-radius:24px;padding:clamp(16px,4vw,34px);background:linear-gradient(125deg,#163851bd,#16295291);border:1px solid #365575}
+h1,h2,legend{color:#f6f9ff;font:800 21px/1.25 Jakarta,system-ui,sans-serif;letter-spacing:-.036em}
+h1{font-size:clamp(27px,5vw,39px);margin:0}
+h2{margin:25px 0 12px}
+p{margin:10px 0;text-wrap:pretty}
+strong{color:white}a{color:#6aefd7;text-underline-offset:.2em;overflow-wrap:anywhere}
+label{display:grid;align-content:start;font-weight:650;color:#dcecff;gap:6px;min-width:0}
+fieldset{border:1px solid #334b6c;border-radius:19px;background:#101e35;padding:18px;margin:26px 0 15px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;min-width:0}
+legend{max-width:100%;font-size:18px;padding:0 6px 0 3px}
+input,select,textarea,button{width:100%;min-width:0;font:400 16px/1.44 system-ui;border-radius:12px;padding:12px;background:#08162c;color:#fff;border:1px solid #415879}
+textarea{resize:vertical}
+button{background:linear-gradient(115deg,#72f4d9,#43d7df);font-weight:800;color:#062532;border:none;cursor:pointer;margin:10px 0}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid #78cdfc;outline-offset:3px}
+[hidden]{display:none!important}
+.wide{grid-column:1/-1}
+footer{padding:20px 0;border-top:1px solid #344462;margin-top:24px}
+footer a{display:inline-block;padding:7px 5px}
+#book-status:not(:empty){padding:14px 16px;border:1px solid #ab8248;border-radius:15px;color:#ffe094}
+#sheet{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:590px){fieldset{grid-template-columns:minmax(0,1fr);padding:14px}}
+@media print{
+ body,body *{color:#111!important;background:white!important;border:none!important;box-shadow:none!important;font-size:11pt}
+ .brand,footer,#book-status,button,#receipt>a{display:none!important}header{padding:0}h1{font-size:18pt}h2{font-size:15pt}
+ p{margin:6pt 0}#sheet{line-height:1.32}p{break-inside:avoid}
+}

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {runChromeFixture} from './chrome-fixture.mjs';
 const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(fs.existsSync);
 assert.ok(chrome,'Chrome requerido');
 const js=fs.readFileSync('scripts/v166-portal-roles.js','utf8');
@@ -17,6 +17,7 @@ const setup=[
  'window.__products=[];window.__prices=[];',
  'window.__prompts=["16","10"];window.prompt=()=>window.__prompts.shift()??null;',
  'window.cc80={open(){},api:async(path,method,data)=>{',
+ 'if(path.startsWith("cc_user_details?"))return [{phone_e164:"+51912345678"}];',
  'if(path.startsWith("cc_admins?"))return [];',
  'if(path.startsWith("cc_memberships?"))return [{id:"member",business_id:"stream",role:"SUPER_RESELLER",status:"ACTIVE"}];',
  'if(path.startsWith("cc_subscriptions?"))return [{membership_id:"member",status:"ACTIVE",start_at:"2026-01-01",end_at:"2099-12-31"}];',
@@ -46,13 +47,13 @@ const probe=[
  'const nav=[...$$(".cc166-navitem")].find(b=>b.textContent.toLowerCase().includes("publicaciones"));nav?.click();',
  'const form=$("#cc166-publish-form");',
  'const twoFields=!!form?.elements.namedItem("price")&&!!form?.elements.namedItem("distributor");',
- 'const values={title:"Netflix 30 días",price:"12.00",distributor:"8.00",cost:"6.00",stock:"5",whatsapp:"51912345678"};',
+ 'const values={title:"Netflix 30 días",price:"12.00",distributor:"8.00",cost:"6.00",stock:"5",days:"30"};',
  'for(const [name,value] of Object.entries(values))if(form?.elements.namedItem(name))form.elements.namedItem(name).value=value;',
  'form?.requestSubmit();',
  'setTimeout(()=>{try{',
  'const publishedOnce=window.__publishes.length===1&&window.__products.length===1;',
  'const body=window.__publishes[0]||{};',
- 'const pricesSent=body.p_price_pen===12&&body.p_distributor_price_pen===8&&body.p_cost_pen===6;',
+ 'const pricesSent=body.p_whatsapp==="51912345678"&&body.p_price_pen===12&&body.p_distributor_price_pen===8&&body.p_cost_pen===6;',
  'const publishedView=$("#cc166-content")?.textContent.includes("Público S/ 12.00")&&',
  '$("#cc166-content")?.textContent.includes("Distribuidor S/ 8.00");',
  'const edit=[...$$(".cc167-stock-row button")].find(b=>b.textContent.includes("Editar precios"));edit?.click();',
@@ -82,12 +83,9 @@ const html=['<!doctype html><html lang="es"><head><meta name="viewport" content=
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cc172-publish-'));
 try{
  const file=path.join(dir,'test.html');fs.writeFileSync(file,html);
- const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu',
- '--disable-dev-shm-usage','--window-size=390,844','--virtual-time-budget=3700','--dump-dom','file://'+file],
- {encoding:'utf8',timeout:30000,maxBuffer:15*1024*1024});
- assert.equal(run.status,0,'Chrome: '+String(run.stderr).slice(-600));
- const m=run.stdout.match(/<output id="cc172-publish-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
- assert.ok(m,'No se ejecutó test de publicación: '+run.stdout.slice(-450));
+ const output=await runChromeFixture(chrome,file,'cc172-publish-smoke');
+ const m=output.match(/<output id="cc172-publish-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
+ assert.ok(m,'No se ejecutó test de publicación: '+output.slice(-450));
  assert.equal(m[1],'pass','V172 Publicación: '+m[2]);
  console.log('PASS V172 · Publicación con 2 tarifas, edición sobre producto único, sin transacciones reales.');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}

@@ -12,7 +12,7 @@ const required=[
  'registrationPending',
  "const ccParte1LegalReady=()=>document.getElementById('cc-v81-terms').checked&&document.getElementById('cc164-privacy').checked",
  'data_processing_accepted:document.getElementById',
- "data_processing_version:'V164-20261023'",
+ "data_processing_version:'V487-20270102'",
  "window.CC_PART1_REGISTRATION?.validate",
  "async function signIn(event)",
  "async function register(event)",

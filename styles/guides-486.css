@@ -74,7 +74,7 @@
  body:has(.cc486-viewer[open]){overflow:hidden!important}
  dialog.cc486-viewer{
   position:fixed!important;inset:0!important;margin:auto!important;padding:0 0 12px!important;
-  width:min(500px,calc(100vw - 24px),max(340px,100dvh - 185px))!important;
+  width:min(500px,calc(100vw - 24px),max(300px,80dvh - 152px))!important;
   max-width:calc(100vw - 24px)!important;max-height:calc(100dvh - 30px)!important;
   overflow:auto!important;overscroll-behavior:contain;border:1px solid #405375!important;border-radius:22px!important;
   color:#f5f7ff!important;background:#0a1123!important;box-shadow:0 16px 66px #0009!important;text-align:left
@@ -87,7 +87,7 @@
   background:#1c2941!important;border:1px solid #455475!important;height:44px!important;min-height:44px!important;
   width:44px!important;color:#fff!important;font-size:23px!important;line-height:1!important;padding:0!important;border-radius:15px!important
  }
- dialog.cc486-viewer video:not([hidden]){display:block!important;aspect-ratio:1;max-height:70dvh;width:100%;background:#0a1123;object-fit:contain}
+ dialog.cc486-viewer video:not([hidden]){display:block!important;aspect-ratio:45/56;max-height:70dvh;width:100%;background:#0a1123;object-fit:contain}
  dialog.cc486-viewer video[hidden]{display:none!important}
  dialog.cc486-viewer details{border:0!important;background:transparent!important;padding:0!important;margin:0 18px!important;font:500 14px/1.5 system-ui;color:#c8d6f1}
  dialog.cc486-viewer summary{padding:13px 0!important;cursor:pointer;color:#c8d6f1!important}

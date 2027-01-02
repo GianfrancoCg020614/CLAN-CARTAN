@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import {runChromeFixture} from './chrome-fixture.mjs';
 const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(fs.existsSync);
 assert.ok(chrome,'Es obligatorio Chrome / Chromium para verificar V166');
 const js=fs.readFileSync('scripts/v166-portal-roles.js','utf8');
@@ -35,13 +35,13 @@ try{
    '[...document.querySelectorAll(".cc166-navitem")].find(b=>b.textContent.toLowerCase().includes("negocios"))?.click();',
    'const tabCount=document.querySelectorAll("#cc166-content .cc167-tab").length;',
    'document.querySelectorAll("#cc166-content .cc167-tab")[1]?.click();',
-   'const scopedBusiness=tabCount===0||document.querySelector("#cc166-content .cc166-section-title h2")?.textContent.startsWith("COBRA YA")&&!document.querySelector("#cc166-content .cc167-product");',
+   'const scopedBusiness=document.querySelector(".cc167-tab[aria-pressed=true] strong")?.textContent==="COBRA YA"&&!![...document.querySelectorAll("#cc166-content .cc484-membership, #cc166-content .cc166-section-title h2")].some(n=>n.textContent.includes("COBRA YA"))&&!document.querySelector("#cc166-content .cc167-product");',
    '[...document.querySelectorAll(".cc166-navitem")].find(b=>(b.textContent.includes("Inicio")||b.textContent.includes("Resumen")))?.click();',
    'const launcher=x("cc166-open-button");const launcherInstalled=!!launcher;',
    'panel?.querySelector(".cc166-x")?.click();const closes=panel?.hidden===true;',
    'launcher?.click();const reopens=panel?.hidden===false;',
    'const role=x("cc166-role")?.textContent||"";',
-   'const superCenter=!!x("cc166-content")?.textContent.includes("Centro Súper reseller");',
+   'const superCenter=!!x("cc166-content")?.textContent.includes("Mi negocio STREAM BULL’S")&&x("cc166-content")?.textContent.includes("Publicar servicio")&&x("cc166-content")?.textContent.includes("Mis ventas");',
    'const pendingSuperNotice=!!x("cc166-content")?.textContent.includes("Súper reseller · membresía pendiente");',
    'let noLegacyAdmin=[...document.querySelectorAll("#cc166-panel button")].every(b=>!b.textContent.includes("Administración anterior"));',
    'if(role.includes("ADMIN")){[...document.querySelectorAll(".cc166-navitem")].find(b=>b.textContent.includes("Usuarios"))?.click();noLegacyAdmin=noLegacyAdmin&&[...document.querySelectorAll("#cc166-panel button")].every(b=>!b.textContent.includes("Administración anterior"));[...document.querySelectorAll(".cc166-navitem")].find(b=>(b.textContent.includes("Inicio")||b.textContent.includes("Resumen")))?.click();}',
@@ -77,9 +77,8 @@ try{
   ].join('\n');
   const html=['<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">','<style>',css,'</style></head><body>',home,'<script>',setup,'</script>','<script>',js,'</script>','<script>',check,'</script></body></html>'].join('\n');
   const file=path.join(dir,mode+'.html');fs.writeFileSync(file,html);
-  const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--window-size=390,844','--virtual-time-budget=3000','--dump-dom','file://'+file],{encoding:'utf8',timeout:25000,maxBuffer:10*1024*1024});
-  assert.equal(run.status,0,'Chrome falló ('+mode+'): '+String(run.stderr).slice(-300));
-  const m=run.stdout.match(/<output id="cc166-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
+  const output=await runChromeFixture(chrome,file,'cc166-smoke');
+  const m=output.match(/<output id="cc166-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
   assert.ok(m,'No se ejecutó la prueba '+mode);
   assert.equal(m[1],'pass','Panel '+mode+' inválido: '+m[2]);
   console.log('PASS rol '+mode+' en Chrome móvil; saldo real, navegación y módulos originales intactos.');

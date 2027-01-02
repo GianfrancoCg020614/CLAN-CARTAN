@@ -2,10 +2,10 @@
 (function(){
 'use strict';
 const names=[
- {key:'cobra',matcher:/cobra\s*ya|cobraya/i,title:'COBRA YA',tag:'Control de préstamos',description:'Registra abonos y revisa qué cuotas vencen hoy.'},
- {key:'cochera',matcher:/mi\s*cochera/i,title:'MI COCHERA',tag:'Control de carritos',description:'Gestiona tus carritos, tarifas diarias y cobros.'},
- {key:'alquiler',matcher:/mi\s*alquiler/i,title:'MI ALQUILER',tag:'Habitaciones y locales',description:'Organiza tus inmuebles, contratos y mensualidades.'},
- {key:'stream',matcher:/stream\s*bull/i,title:"STREAM BULL'S",tag:'Servicios digitales',description:'Compara ofertas con precio público o de distribuidor.'}
+ {key:'cobra',matcher:/cobra\s*ya|cobraya/i,title:'COBRA YA',tag:'Control de préstamos',description:'Identifica las cuotas de hoy y registra cada abono.'},
+ {key:'cochera',matcher:/mi\s*cochera/i,title:'MI COCHERA',tag:'Control de carritos',description:'Revisa qué carritos deben y cobra la tarifa del día.'},
+ {key:'alquiler',matcher:/mi\s*alquiler/i,title:'MI ALQUILER',tag:'Habitaciones y locales',description:'Consulta tus contratos y cobra cada renta a tiempo.'},
+ {key:'stream',matcher:/stream\s*bull/i,title:"STREAM BULL'S",tag:'Servicios digitales',description:'Accede a precios de distribuidor por S/ 25 al año.'}
 ];
 let busy=false;
 function apply(){

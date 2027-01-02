@@ -46,9 +46,9 @@ export function operationsFixture(){
  checks.decisionMessageSurvivesRefresh=q('#cc166-content').textContent.includes('Recarga verificada y acreditada por el servidor.');
  checks.queueUpdated=!q('.cc176-recharge-record');
  go('Supervisar pedidos');await wait(50);
- checks.reportsCollapsed=q('#cc194-liquidaciones')?.open===false;
+ checks.reportsCollapsed=q('.cc-book-finance')?.open===false;
  checks.menuNameStable=all('.cc166-navitem').some(x=>x.textContent.includes('Supervisar pedidos'));
- const filter=q('[aria-label="Filtrar pedidos por estado"]');checks.ordersTranslated=q('#cc166-content').textContent.includes('Pendiente de entrega')&&!q('#cc166-content').textContent.includes('PAID_AWAITING_DELIVERY');
+ const filter=q('[aria-label="Filtrar pedidos por estado"]');checks.ordersTranslated=q('.cc-book-sale[data-tone=soon] .cc480-badge')?.textContent==='Por entregar'&&!q('#cc166-content').textContent.includes('PAID_AWAITING_DELIVERY');
  filter.value='FULFILLED';filter.dispatchEvent(new Event('change'));
  checks.orderFilter=all('.cc167-order-row').length===1&&q('.cc167-order-row').textContent.includes('fixture-done');
  window.cc166RefreshPanel();await wait(150);checks.filterPreserved=q('[aria-label="Filtrar pedidos por estado"]').value==='FULFILLED'&&all('.cc167-order-row').length===1;

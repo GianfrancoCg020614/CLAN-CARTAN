@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {runChromeFixture} from './chrome-fixture.mjs';
 const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/usr/bin/chromium-browser'].find(fs.existsSync);
 assert.ok(chrome,'Chrome requerido');
 const js=fs.readFileSync('scripts/v169-catalogo-unico.js','utf8');
@@ -26,6 +26,7 @@ try{
    'window.cc166PurchaseProductFromCatalog=(id,button,amount)=>window.__checkout.push({id,amount});',
    'window.cc77Auth=()=>window.__login++;',
    'window.fetch=async(url,options)=>{window.__catalogRequests.push({url,headers:options.headers});',
+   'if(url.endsWith("/cc_catalog_facets"))return {ok:true,json:async()=>({categories:[],products:[]})};',
    'if(url.endsWith("/cc424_catalog_suppliers"))return {ok:true,json:async()=>[{product_id:"synthetic-product",public_id:"Proveedor sintético"}]};',
    'return {ok:true,json:async()=>['+JSON.stringify(row)+']};};'
   ].join('\n');
@@ -40,7 +41,8 @@ try{
    'const publicReference=!card?.querySelector(".cc172-public-reference")&&(!'+JSON.stringify(eligible)+'||!card?.textContent.includes("S/ 12.00"));',
    'const rq=window.__catalogRequests.filter(r=>r.url.endsWith("/cc_portal_public_catalog_v3"));',
    'const identityRequests=window.__catalogRequests.filter(r=>r.url.endsWith("/cc424_catalog_suppliers"));',
-   'const rightRpc=rq.length>=1&&identityRequests.length>=1&&rq.length+identityRequests.length===window.__catalogRequests.length;',
+   'const facets=window.__catalogRequests.filter(r=>r.url.endsWith("/cc_catalog_facets"));',
+   'const rightRpc=rq.length>=1&&identityRequests.length>=1&&facets.length>=1&&facets.every(r=>!r.headers.Authorization)&&rq.length+identityRequests.length+facets.length===window.__catalogRequests.length;',
    'const identityIsPublic=identityRequests.every(r=>!r.headers.Authorization)&&card?.textContent.includes("Proveedor sintético");',
    'const bearerCorrect='+JSON.stringify(logged)+'?rq.some(r=>r.headers.Authorization==="Bearer signed-session-TEST"):rq.every(r=>!r.headers.Authorization);',
    'const buy=card?.querySelector(".cc169-buy");buy?.click();',
@@ -61,12 +63,9 @@ try{
    '</body></html>'
   ].join('\n');
   const file=path.join(dir,mode+'.html');fs.writeFileSync(file,html);
-  const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage',
-   '--window-size=390,844','--virtual-time-budget=2600','--dump-dom','file://'+file],
-   {encoding:'utf8',timeout:25000,maxBuffer:12*1024*1024});
-  assert.equal(run.status,0,'Chrome '+mode+': '+String(run.stderr).slice(-400));
-  const result=run.stdout.match(/<output id="cc172-tier-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
-  assert.ok(result,'Sin resultado '+mode+': '+run.stdout.slice(-500));
+  const output=await runChromeFixture(chrome,file,'cc172-tier-smoke');
+  const result=output.match(/<output id="cc172-tier-smoke" data-status="(pass|fail)">([^<]*)<\/output>/);
+  assert.ok(result,'Sin resultado '+mode+': '+output.slice(-500));
   assert.equal(result[1],'pass',mode+' '+result[2]);
   console.log('PASS V172 · '+mode+' ve '+(eligible?'precio distribuidor':'precio público')+' y checkout correcto.');
  }
